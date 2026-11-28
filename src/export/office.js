@@ -422,7 +422,29 @@ export const docxFile = async (ctx, document, { png }) => {
 
 // --- PowerPoint ---------------------------------------------------------------------------------
 
-/** A PowerPoint template: one slide master per layout, its fields as placeholders, a sample slide each. */
+/** Remove only the generated slide-master declarations whose package parts do not exist. */
+const repairPptxMasterDeclarations = async (bytes) => {
+  const { unzipSync, zipSync, strFromU8, strToU8 } = await import('fflate')
+  const parts = unzipSync(bytes)
+  const manifest = parts['[Content_Types].xml']
+  if (!manifest) return bytes
+  const source = strFromU8(manifest)
+  // PptxGenJS 4.0.1 declares one numbered master per slide, but writes a single
+  // master plus the named layouts. Keep every actual part and relationship intact,
+  // including additional real masters if a later library version writes them.
+  const corrected = source.replace(/<Override\b[^>]*\/>/g, (entry) => {
+    const path = /\bPartName="([^"]+)"/.exec(entry)?.[1]
+    const type = /\bContentType="([^"]+)"/.exec(entry)?.[1]
+    return type === 'application/vnd.openxmlformats-officedocument.presentationml.slideMaster+xml'
+      && /^\/ppt\/slideMasters\/slideMaster\d+\.xml$/.test(path ?? '')
+      && !Object.hasOwn(parts, path.slice(1)) ? '' : entry
+  })
+  if (corrected === source) return bytes
+  parts['[Content_Types].xml'] = strToU8(corrected)
+  return zipSync(parts, { level: 0 })
+}
+
+/** A PowerPoint template: one reusable layout per template, editable placeholders, and a sample slide each. */
 export const pptxFile = async (ctx, document, { png }) => {
   const { default: PptxGenJS } = await import('pptxgenjs')
   const pptx = new PptxGenJS()
@@ -468,7 +490,7 @@ export const pptxFile = async (ctx, document, { png }) => {
     const slide = pptx.addSlide({ masterName: name })
     for (const item of placeholders) slide.addText(item.text, { placeholder: item.name })
   }
-  return new Uint8Array(await pptx.write({ outputType: 'uint8array' }))
+  return repairPptxMasterDeclarations(new Uint8Array(await pptx.write({ outputType: 'uint8array' })))
 }
 
 // --- Email signature ----------------------------------------------------------------------------
