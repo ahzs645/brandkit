@@ -296,7 +296,7 @@ export const App = () => {
       if (notices.length) setError(notices.join(' '))
       // On arrival the address may point into a guide or manual; a later switch of brand starts fresh.
       // A shared link drops anything it does not offer (a revision, a view of the workshop).
-      writeUrl({ brand: next.brand.id, ...(SHARED && { revision: null, view: view === 'overview' ? null : view }) }, { keep: keepView ? ['book', 'page', 'guide', 'template', 'signature', 'study', 'pattern'] : [] })
+      writeUrl({ brand: next.brand.id, ...(SHARED && { revision: null, view: view === 'overview' ? null : view }) }, { keep: keepView ? ['book', 'page', 'guide', 'template', 'signature', 'study', 'pattern', 'connected'] : [] })
       if (!SHARED) try { localStorage.setItem('brandkit:last', next.brand.id) } catch { /* fine */ }
     } catch (problem) {
       setError(problem.message)

@@ -1,0 +1,245 @@
+{
+  "source": {
+    "file": "BC Hydro Graphic Standards Manual - 1983.pdf",
+    "sha256": "ca5e1bc22d8908d69b7f56e75ff84bbfbe7e7e2a4f45260d44bc7372ff775b18",
+    "page_count": 48,
+    "page_size_pt": [
+      612,
+      792
+    ],
+    "coordinates": "PDF page coordinates in points, top-left origin, y increases downward",
+    "rasterization": {
+      "pixels_per_point": 4,
+      "native_scan_pixel_pitch_pt": 0.24,
+      "recommended_measurement_tolerance_pt": 0.5
+    },
+    "printed_font_evidence": "Scanned page image plus invisible OCR. OCR font names and OCR text boxes are not printed-typeface or layout evidence."
+  },
+  "regions": {
+    "anatomy": {
+      "page": 2,
+      "folio": 1,
+      "crop_pt": [
+        280,
+        630,
+        550,
+        733
+      ]
+    },
+    "letterhead": {
+      "page": 16,
+      "folio": 15,
+      "crop_pt": [
+        308,
+        0,
+        612,
+        114
+      ]
+    },
+    "envelope": {
+      "page": 16,
+      "folio": 15,
+      "crop_pt": [
+        244,
+        232,
+        603,
+        568
+      ]
+    },
+    "card": {
+      "page": 16,
+      "folio": 15,
+      "crop_pt": [
+        239,
+        563,
+        612,
+        735
+      ]
+    }
+  },
+  "source_measurements": {
+    "anatomy": {
+      "signature_ink_left_pt": 292,
+      "signature_ink_right_pt": 465.75,
+      "symbol_ink_bounds_pt": [
+        292,
+        667.75,
+        323,
+        698.75
+      ],
+      "cap_top_rule_y_pt": 670.25,
+      "x_height_rule_y_pt": 679,
+      "baseline_rule_y_pt": 697.25,
+      "descender_rule_y_pt": 704,
+      "note": "Anatomy values apart from symbol bounds are approximate visual registration; do not replace intrinsic typography metrics with OCR bounds."
+    },
+    "letterhead": {
+      "symbol_ink_bounds_pt": [
+        318,
+        62.75,
+        337.5,
+        82.25
+      ],
+      "B_ink_left_pt": 340,
+      "signature_ink_right_pt": 427,
+      "signature_baseline_rule_y_pt": 81.0,
+      "address_ink_left_pt": 341.25,
+      "telex_ink_left_pt": 341.25,
+      "top_witness_line_y_pt": 20.25,
+      "right_witness_x_pt": 591.5,
+      "left_witness_x_pt": 318.25,
+      "width_label_witness_right_x_pt": 426.5,
+      "address_baseline_rule_y_pt": 94.75
+    },
+    "envelope": {
+      "paper_top_edge_y_pt": 261.25,
+      "paper_left_edge_x_pt": 282.5,
+      "paper_bottom_edge_y_pt": 558.4,
+      "symbol_ink_bounds_pt": [
+        318.25,
+        296.75,
+        338,
+        316
+      ],
+      "signature_ink_right_pt": 427,
+      "signature_baseline_rule_y_pt": 314.75,
+      "B_ink_left_pt": 340.5,
+      "return_ink_left_pt": 341.5,
+      "width_label_witness_left_x_pt": 318.6,
+      "width_label_witness_right_x_pt": 426.72
+    },
+    "card": {
+      "paper_bounds_pt": [
+        245.6,
+        585.125,
+        498,
+        728.625
+      ],
+      "symbol_ink_bounds_pt": [
+        318.5,
+        611.75,
+        338,
+        631.25
+      ],
+      "signature_ink_right_pt": 426.75,
+      "signature_baseline_rule_y_pt": 629.75,
+      "B_ink_left_pt": 340.75,
+      "name_ink_left_pt": 344,
+      "name_baseline_rule_y_pt": 665.875,
+      "details_ink_left_pt": 344,
+      "last_details_baseline_rule_y_pt": 710.875,
+      "phone_baseline_y_pt": 710.875,
+      "phone_right_edge_x_pt": 318.5,
+      "width_label_witness_left_x_pt": 318.84,
+      "width_label_witness_right_x_pt": 426.72
+    }
+  },
+  "declared_constraints": {
+    "letterhead": {
+      "signature_width_in": 1.5,
+      "signature_left_from_paper_right_in": 4,
+      "signature_baseline_from_paper_top_in": 1,
+      "address_baseline_below_signature_baseline_in": 0.1875,
+      "address_font_pt": 10,
+      "address_leading_pt": 11,
+      "text_align": "Address aligned under B; observed ink offset +1.25pt may be optical sidebearing."
+    },
+    "envelope": {
+      "signature_width_in": 1.5,
+      "signature_left_from_paper_left_in": 0.5,
+      "signature_baseline_from_paper_top_in": 0.75,
+      "form_left_from_paper_left_in": 0.25,
+      "form_baseline_from_paper_top_in": 0.25,
+      "form_font_pt": 6,
+      "return_font_pt": 10,
+      "text_align": "Return statement aligned under B; observed ink offset +1pt may be optical sidebearing."
+    },
+    "card": {
+      "paper_size_in": [
+        3.5,
+        2
+      ],
+      "signature_width_in": 1.5,
+      "signature_left_from_paper_left_in": 1,
+      "signature_left_from_paper_right_in": 2.5,
+      "signature_baseline_from_paper_top_in": 0.625,
+      "name_baseline_from_paper_top_in": 1.125,
+      "name_font_pt": 12,
+      "details_font_pt": 8,
+      "details_leading_pt": 9,
+      "last_details_baseline_from_paper_bottom_in": 0.25,
+      "phone_align": "Right edge at symbol left; baseline equals last details line.",
+      "text_align": "Name and details share left edge; observed ink is +3.25pt from B left."
+    }
+  },
+  "literal_source_labels": {
+    "signature_width": "1½″",
+    "letterhead_span": "4″",
+    "letterhead_height": "1″",
+    "address_gap": "3/16″",
+    "envelope_margin": "½″",
+    "envelope_height": "¾″",
+    "form_offset": "¼″",
+    "card_right_span": "2½″",
+    "card_signature_height": "⅝″",
+    "card_name_height": "1⅛″",
+    "card_bottom_gap": "¼″",
+    "name_size": "12 point",
+    "details_size": "8 on 9 point"
+  },
+  "scan_conflicts": [
+    {
+      "region": "letterhead",
+      "declared": "4″ left-to-right dimension",
+      "measured_witness_span_pt": 273.25,
+      "declared_span_pt": 288,
+      "interpretation": "The drawn witness span is shorter than the labelled production dimension. Do not stretch artwork to force a page crop overlay; distinguish template paper geometry from manual presentation geometry."
+    },
+    {
+      "region": "letterhead",
+      "declared": "1″ from top to signature baseline",
+      "measured_witness_span_pt": 60.75,
+      "declared_span_pt": 72,
+      "interpretation": "Top witness line is not a reliable physical paper edge. Use stated production dimension in template; retain independently observed source witness coordinates for comparison."
+    },
+    {
+      "region": "card",
+      "declared": "3.5″ × 2″ full-size card",
+      "measured_edge_span_pt": [
+        252.4,
+        143.5
+      ],
+      "declared_span_pt": [
+        252,
+        144
+      ],
+      "interpretation": "Within about0.5pt of stated dimensions; source scan/capture and stroke-center uncertainty. Do not anisotropically scale a native logo to absorb this."
+    }
+  ],
+  "before_reconstruction": {
+    "circle_H02_pt": [
+      31.236,
+      31.236
+    ],
+    "circle_H16_pt": [
+      19.5634815,
+      17.1035294
+    ],
+    "circle_H16_aspect_ratio": 1.1438127,
+    "signature_H16_width_pt": 109.0039099,
+    "signature_H16_B_cap_height_pt": 15.0188,
+    "expected_uniform_108pt_signature_circle_diameter_pt": 19.383304725310477,
+    "expected_uniform_108pt_signature_B_cap_height_pt": 17.020671774011884,
+    "phone_baseline_pt": 714,
+    "details_baseline_pt": 708,
+    "independent_labels": true
+  },
+  "registration_policy": "All before pairs and overlays use identical PDF page coordinates at4pixels/point. No individual element fit, arbitrary crop resize, rotation or anisotropic correction. Any later intentional translation for a physical template must be disclosed separately from the fixed-page overlay.",
+  "artifacts": {
+    "source_crop": "source-{region}-4x.png",
+    "before_crop": "reconstruction-{region}-4x.png",
+    "before_pair": "pair-before-{region}.png",
+    "before_overlay": "overlay-before-{region}-4x.png",
+    "before_difference": "difference-before-{region}-4x.png"
+  }
+}

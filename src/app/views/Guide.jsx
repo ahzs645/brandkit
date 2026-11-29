@@ -4,6 +4,7 @@ import { guidePages, guideSheets } from '../../engine/guide.js'
 import { download, pdf, zip } from '../../export/render.js'
 import { ManualLibrary } from '../../manuals/ManualLibrary.jsx'
 import { ManualSources } from './Sources.jsx'
+import { ConnectedManual } from './ConnectedManual.jsx'
 
 const pdfPage = (svg, page) => ({ svg, width: page.width * 0.75, height: page.height * 0.75, unit: 'pt' })
 
@@ -16,6 +17,8 @@ export const Guide = ({ brand, fonts, openManual }) => {
     return { pages, sheets }
   }, [ctx])
   const [busy, setBusy] = useState(null)
+  const [connected, setConnected] = useState(() => new URLSearchParams(globalThis.location?.search).has('connected'))
+  const hasConnectedManual = brand.id === 'bc-hydro-1983'
 
   // Object URLs are made and revoked in one effect (see useSvgUrl in ../ui.jsx for why).
   const [books, setBooks] = useState(null)
@@ -45,9 +48,11 @@ export const Guide = ({ brand, fonts, openManual }) => {
   }
 
   if (!books) return null
+  if (hasConnectedManual && connected) return <div className="view"><p><button type="button" className="button button--quiet" onClick={() => { setConnected(false); const url = new URL(location.href); url.searchParams.delete('connected'); history.replaceState(null, '', url) }}>← Brand guide</button></p><ConnectedManual brand={brand} fonts={fonts} openManual={openManual} /></div>
   if (!books.length) return <div className="view"><p className="panel">This brand has no guide pages defined. Add a <code>guide</code> section to its brand.json.</p></div>
   return (
     <div className="view">
+      {hasConnectedManual && <section className="panel cm-page-entry"><div><strong>Source diagrams with live measurements</strong><p>Inspect the four Hydro manual examples, edit their actual elements, and compare them with the original scan.</p></div><button type="button" className="button" onClick={() => { setConnected(true); const url = new URL(location.href); url.searchParams.set('connected', 'card'); history.replaceState(null, '', url) }}>Inspect connected diagrams</button></section>}
       {!fonts && <p className="notice">Loading the brand’s fonts: until they arrive, the pages use stand-in type.</p>}
       <ManualLibrary key={`${brand.id}-${Boolean(fonts)}`} books={books} families={[{ id: 'brand', title: brand.name, books: books.map((book) => book.id) }]}
         heading="Brand guide" urlState={{ set: { view: 'guide' }, book: 'book', page: 'page' }}

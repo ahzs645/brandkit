@@ -40,7 +40,7 @@ export const Manuals = ({ brand, openBuilt, brandIndex }) => {
           ? <>The manuals {brand.name} is rebuilt from. <button type="button" className="link" onClick={() => setEverything(true)}>Show every manual</button></>
           : <>Identity manuals rebuilt page by page, 1977 to 1983.{own.length > 0 && <> <button type="button" className="link" onClick={() => setEverything(false)}>Only {brand.name}’s</button></>}</>}
         footnote={BC_FOOTNOTE} urlState={{ set: { view: 'manuals' }, book: 'guide', page: 'page' }} label="Manual library"
-        pageAside={(book, page) => <BuiltFrom book={book} page={page} openBuilt={openBuilt} index={brandIndex} />} />
+        pageAside={(book, page) => <>{brand?.id === 'bc-hydro-1983' && book.id === 'hydro' && ['H02', 'H16'].includes(page.id) && <p className="notice"><a href={`?brand=${encodeURIComponent(brand.id)}&view=guide&connected=${page.id === 'H02' ? 'anatomy' : 'card'}`}>Inspect the connected reconstruction and original scan</a></p>}<BuiltFrom book={book} page={page} openBuilt={openBuilt} index={brandIndex} /></>} />
     </div>
   )
 }
