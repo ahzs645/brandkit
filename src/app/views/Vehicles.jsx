@@ -15,6 +15,7 @@ import { BACKDROP_LABELS, FLEET, WRAP_GRAPHIC_LABELS, backdrop, brandColours, fl
 import { VEHICLE_MODELS, lengthOf } from '../../mockups/vehicle-models.js'
 import { coverOptionsFor, SIDE_OPTIONS, configurationSummary } from '../../mockups/vehicle-configuration.js'
 import { VehicleCatalog } from '../../mockups/VehicleCatalog.jsx'
+import { stageStyle } from '../../mockups/stage-backdrop.js'
 import { StudioTabs, Swatches } from '../../mockups/StudioChrome.jsx'
 import { MockupProjects } from '../../mockups/MockupProjects.jsx'
 import { readMockupDraft } from '../../mockups/mockup-draft.js'
@@ -274,7 +275,7 @@ export const Vehicles = ({ brand, fonts, source }) => {
           </div>
         </div>
         {recovery && <div className="mockup__recovery" role="status"><p>{recovery.message}</p>{recovery.raw !== null && <button type="button" className="button button--quiet" onClick={() => download(recovery.raw, `${brand.id}-vehicle-recovered-draft.json`, 'application/json')}>Download recovered draft</button>}</div>}
-        <div ref={stage} className="vehicle-stage" data-mode={snap?.mode ?? 'edit'} data-projection={snap?.projection} data-renderer={snap?.renderer} data-backdrop={project?.backdrop ?? 'studio'}>
+        <div ref={stage} className="mockup__stage3d vehicle-stage" style={stageStyle(backdrop(project?.backdrop ?? 'studio', brand))} data-mode={snap?.mode ?? 'edit'} data-projection={snap?.projection} data-renderer={snap?.renderer} data-backdrop={project?.backdrop ?? 'studio'}>
           <div className="mockup__views vehicle-stage__views" role="group" aria-label="Camera">
             {VIEWS.filter(([id]) => snap?.projection !== 'orthographic' || id !== 'angle').map(([id, label]) => <button key={id} type="button" disabled={!editable} aria-pressed={snap?.view === id} onClick={() => run('cameraView')(id)}>{label}</button>)}
           </div>
@@ -372,6 +373,12 @@ export const Vehicles = ({ brand, fonts, source }) => {
           </>}
           <input ref={wrapInput} type="file" hidden accept="image/png,image/jpeg,image/webp,image/svg+xml,.svg" onChange={fileChosen((file) => studio.current?.upload(file, { target: 'wrap' }))} />
         </section>
+
+        <section>
+          <h2>Scene</h2>
+          <Segmented label="Backdrop" value={project?.backdrop ?? 'studio'} onChange={run('setBackdrop')} options={Object.entries(BACKDROP_LABELS).map(([value, label]) => ({ value, label }))} />
+          <p className="field__hint">Behind the vehicle on the stage and in every export. Clothing has the same backdrops.</p>
+        </section>
         </fieldset>
         </div>
 
@@ -447,10 +454,7 @@ export const Vehicles = ({ brand, fonts, source }) => {
 
         <div role="tabpanel" id="vehicle-panel-review" aria-labelledby="vehicle-tab-review" hidden={panel !== 'review'}>
         <MockupProjects brandId={brand.id} kind="vehicle" project={project} disabled={!editable} resetKey={projectsResetKey} defaultName={`${brand.name} vehicle`} onOpen={(next) => studio.current?.applyProject(next, 'Saved project opened.')} onStatus={(text, error) => setMessage({ text, error })} />
-        <fieldset className="vehicles__fieldset" disabled={!editable}><section>
-          <h2>Scene</h2>
-          <Segmented label="Backdrop" value={project?.backdrop ?? 'studio'} onChange={run('setBackdrop')} options={Object.entries(BACKDROP_LABELS).map(([value, label]) => ({ value, label }))} />
-        </section>
+        <fieldset className="vehicles__fieldset" disabled={!editable}>
         <section><h2>Design handoff</h2><p className="field__hint">Export a four-view sheet with the selected configuration and each artwork layer’s dimensions.</p><button type="button" className="button" disabled={!editable} onClick={exportReview}>{reviewBusy ? 'Rendering review sheet…' : 'Export review sheet'}</button><p className="field__hint">This is a visual approval aid. Production templates and actual vehicle dimensions still need to be checked.</p></section>
         </fieldset>
         </div>

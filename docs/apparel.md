@@ -31,6 +31,7 @@ beside it.
 | **Decoration areas** | Left and right chest (clear of the zip), back (below the hood), left and right outer sleeve. A layer too large for its area is reported as unplaced until it is resized or moved. |
 | **Methods** | Screen print and DTF/DTG as flat ink; embroidery with a light relief cue; patch with a backing and edge. Appearance previews, not production files. |
 | **Brand designs** | A brand's own designs in `apparel.designs` are listed under **Brand designs**; a new draft opens on the first. |
+| **Backdrop** | Studio, Dark, Brand (tinted from the primary colour) or Outdoor: the same backdrops as Vehicles, drawn the same way on the stage, in the software renderer and in every export. |
 | **Views** | **3D** (perspective, orbit) or **2D views** (parallel front, back, left and right sleeve) of the same mesh. |
 | **Keeping work** | A draft in the browser per brand, undo/redo, named projects in the browser with revision checks (shared with Vehicles), **Save mockup** and **Open…** as JSON. |
 | **Exports** | **Export PNG** of the current camera; **Export review sheet**: front and back renders of the model with each layer's size and method, as an SVG. |
@@ -51,7 +52,7 @@ a copy of the 3D model.
 ## Using the tab
 
 1. **Product:** choose a garment from the library, or start from one of the brand's designs.
-2. **Configure:** set the preview size and the garment colour.
+2. **Configure:** set the preview size, the garment colour and the backdrop.
 3. **Artwork:** select a layer or **+ Add layer**; choose its artwork, area and method, and set its
    width, offsets and rotation. **Lock** a layer to keep it from changing; hide it with ◉.
 4. **Review:** save the design as a named project, reopen an alternative, or **Export review
@@ -73,6 +74,7 @@ logos. The full format is in [brand-schema.md → Clothing](brand-schema.md#clot
     "product": "zip-hoodie",
     "colour": "primary",
     "size": "M",
+    "backdrop": "studio",
     "layers": [
       { "name": "Chest", "logo": "symbol/white", "area": "left-chest", "method": "embroidery", "width": 70 },
       { "name": "Back", "area": "back", "width": 240, "y": -20 }

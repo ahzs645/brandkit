@@ -1,3 +1,4 @@
+import { BACKDROPS } from './vehicle-layout.js'
 // Physical artwork dimensions are independent of the selected preview scale.
 // The only garment is an imported, authored mesh. Sizes are visual scales, not
 // supplier grading or measured production specifications.
@@ -66,7 +67,7 @@ export const createApparelLayer = ({ logo = '', aspect = 3.5, area = 'left-chest
 }, product)
 export const createApparelProject = ({ logo = '', aspect = 3.5 } = {}) => {
   const layer = createApparelLayer({ logo, aspect })
-  return { schema: APPAREL_SCHEMA, assetId: APPAREL_ASSET_ID, assetVersion: 1, surfaceVersion: 2, product: 'zip-hoodie', size: 'M', colour: '#162a49', layers: [layer], selectedLayerId: layer.id, view: 'angle', mode: '3d' }
+  return { schema: APPAREL_SCHEMA, assetId: APPAREL_ASSET_ID, assetVersion: 1, surfaceVersion: 2, product: 'zip-hoodie', size: 'M', colour: '#162a49', backdrop: 'studio', layers: [layer], selectedLayerId: layer.id, view: 'angle', mode: '3d' }
 }
 export const validateApparelProject = (input, { logos } = {}) => {
   if (record(input) && input.schema === 'brandkit-apparel-mockup/1') throw new Error('This draft uses the retired illustrative garment. Its artwork is preserved in the recovered JSON; it cannot be silently mapped onto the imported hoodie.')
@@ -74,6 +75,8 @@ export const validateApparelProject = (input, { logos } = {}) => {
   if (input.assetId !== APPAREL_ASSET_ID || input.assetVersion !== 1 || input.surfaceVersion !== 2) throw new Error('This clothing asset or placement version is not supported.')
   if (!Object.hasOwn(APPAREL_PRODUCTS, input.product) || !Object.hasOwn(APPAREL_SIZES, input.size)) throw new Error('Unknown garment or preview size.')
   if (typeof input.colour !== 'string' || !/^#[\da-f]{6}$/i.test(input.colour)) throw new Error('Invalid garment colour.')
+  // Older mockups have no backdrop: they open on the studio backdrop they were made on.
+  if (input.backdrop != null && !BACKDROPS.includes(input.backdrop)) throw new Error('Unknown backdrop.')
   if (!Array.isArray(input.layers) || input.layers.length > 24) throw new Error('Use at most 24 artwork layers.')
   const ids = new Set()
   const layers = input.layers.map((layer) => {
@@ -90,7 +93,7 @@ export const validateApparelProject = (input, { logos } = {}) => {
   if (selectedLayerId !== null && !ids.has(selectedLayerId)) throw new Error('The selected artwork layer is missing.')
   if (!Object.hasOwn(APPAREL_VIEWS, input.view) || !['3d', 'flat'].includes(input.mode)) throw new Error('Invalid clothing preview view.')
   const design = typeof input.design === 'string' && /^[a-z0-9][a-z0-9-]{0,99}$/.test(input.design) ? { design: input.design } : {}
-  return { schema: APPAREL_SCHEMA, assetId: APPAREL_ASSET_ID, assetVersion: 1, surfaceVersion: 2, product: input.product, size: input.size, colour: input.colour.toLowerCase(), layers, selectedLayerId, view: input.mode === 'flat' && input.view === 'angle' ? 'front' : input.view, mode: input.mode, ...design }
+  return { schema: APPAREL_SCHEMA, assetId: APPAREL_ASSET_ID, assetVersion: 1, surfaceVersion: 2, product: input.product, size: input.size, colour: input.colour.toLowerCase(), backdrop: input.backdrop ?? 'studio', layers, selectedLayerId, view: input.mode === 'flat' && input.view === 'angle' ? 'front' : input.view, mode: input.mode, ...design }
 }
 export const apparelPlacement = (project, layer) => {
   const area = apparelAreas(project.product)[layer.area]

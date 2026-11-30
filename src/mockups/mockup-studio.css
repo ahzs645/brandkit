@@ -20,6 +20,11 @@
 .mockup__recovery { display: grid; gap: 8px; margin: 0; padding: 10px 14px; font-size: 12.5px; border-bottom: 1px solid var(--line); }
 .mockup__recovery p { margin: 0; }
 
+/* A 3D stage (Vehicles, Clothing): the same size, and the same backdrop (set inline from
+   backdrop() in vehicle-artwork.js, as the scene draws it) until the model has loaded. */
+.mockup__stage3d { position: relative; height: min(66vh, 640px); min-height: 340px; overflow: hidden; background: linear-gradient(#f7f8fa, #d6dbe1); }
+.mockup__stage3d[data-backdrop='dark'] .mockup__views button:not([aria-pressed='true']) { background: rgba(255, 255, 255, 0.16); color: #f1f3f5; }
+
 /* Camera views, laid over the top left of a 3D stage. */
 .mockup__views { position: absolute; z-index: 1; top: 10px; left: 10px; display: flex; flex-wrap: wrap; gap: 4px; }
 .mockup__views button { min-height: var(--control-h-sm); border: 0; padding: 4px 12px; border-radius: 999px; background: rgba(255, 255, 255, 0.86); color: #16181c; font-size: var(--button-font-sm); line-height: 1.25; cursor: pointer; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.12); }
@@ -94,11 +99,13 @@
 @media (min-width: 1001px) { .mockup__controls--tabs { max-height: calc(100vh - var(--masthead-h) - 36px); overflow: auto; } .mockup__tabs { position: sticky; top: 0; z-index: 3; } }
 @media (max-width: 1000px) {
   .mockup { grid-template-columns: minmax(0, 1fr); }
+  .mockup__stage3d { height: 56vh; }
   .mockup__stage-panel { position: static; }
   .model-catalog__cards { grid-template-columns: repeat(auto-fit, minmax(145px, 1fr)); }
 }
 @media (max-width: 600px) {
   .mockup__actions, .mockup__history { margin-left: 0; }
+  .mockup__stage3d { height: 44vh; min-height: 280px; }
   .mockup__toolbar { gap: 7px; padding: 9px; }
   .mockup__footer { font-size: 10px; padding: 8px 10px; }
   .mockup__footer .mockup__hint { display: none; }

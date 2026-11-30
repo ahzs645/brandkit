@@ -7,7 +7,7 @@
 //
 //   "apparel": { "designs": [{
 //     "id": "staff-hoodie", "label": "Staff hoodie", "description": "…",
-//     "product": "zip-hoodie", "colour": "primary", "size": "M",
+//     "product": "zip-hoodie", "colour": "primary", "size": "M", "backdrop": "studio",
 //     "layers": [
 //       { "name": "Chest", "logo": "symbol/white", "area": "left-chest", "method": "embroidery", "width": 70 },
 //       { "name": "Back", "area": "back", "width": 240, "y": -20 }
@@ -19,6 +19,7 @@
 // `rotation` (degrees); `logo` is a logo id as the Clothing tab lists it (the brand's first logo
 // when it is left out or not found), and `method` how it is applied.
 
+import { BACKDROPS } from './vehicle-layout.js'
 import { APPAREL_ASSET_ID, APPAREL_METHODS, APPAREL_PRODUCTS, APPAREL_SCHEMA, APPAREL_SIZES, apparelAreas, createApparelLayer, fitApparelLayer } from './apparel-layout.js'
 
 const resolve = (brand, value, seen = new Set()) => {
@@ -51,6 +52,7 @@ export const apparelDesignProblems = (brand) => {
     const product = design.product ?? 'zip-hoodie'
     need(Object.hasOwn(APPAREL_PRODUCTS, product), `names a \`product\` brandkit does not have (${Object.keys(APPAREL_PRODUCTS).join(', ')}).`)
     need(design.colour == null || resolve(brand, design.colour), 'has a `colour` that is not a colour of the brand or #rrggbb.')
+    need(design.backdrop == null || BACKDROPS.includes(design.backdrop), `has a \`backdrop\` that is not one of ${BACKDROPS.join(', ')}.`)
     need(design.size == null || Object.hasOwn(APPAREL_SIZES, design.size), `has a \`size\` that is not one of ${Object.keys(APPAREL_SIZES).join(', ')}.`)
     if (!Array.isArray(design.layers)) { need(design.layers == null, 'needs `layers` to be a list.'); continue }
     need(design.layers.length <= 24, 'has more than 24 layers.')
@@ -85,7 +87,7 @@ export const apparelDesignProject = (brand, design, { logos = [], aspectOf = () 
   const first = layers[0]
   return {
     schema: APPAREL_SCHEMA, assetId: APPAREL_ASSET_ID, assetVersion: 1, surfaceVersion: 2,
-    product, size: design.size ?? 'M', colour: resolve(brand, design.colour ?? '') ?? '#162a49',
+    product, size: design.size ?? 'M', colour: resolve(brand, design.colour ?? '') ?? '#162a49', backdrop: design.backdrop ?? 'studio',
     layers, selectedLayerId: first?.id ?? null,
     view: first && apparelAreas(product)[first.area]?.surface === 'back' ? 'back' : 'angle', mode: '3d'
   }

@@ -70,9 +70,9 @@ the product adapter.
    imported-model liveries. New drafts use the first eligible livery, otherwise the imported
    pickup with an open bed and fleet lettering. Favourites and recently used vehicles help find
    it again. Use **3D** or **2D views** above the stage to choose the projection.
-2. **Configure:** choose **Open bed** or **Tonneau cover** for the pickup, then set body paint and
-   any wrap. Both choices use the same source asset; its existing bed floor, walls and tailgate
-   stay in place. Canopy sides, racks and separate canopy paint are legacy controls, shown only
+2. **Configure:** choose **Open bed** or **Tonneau cover** for the pickup, then set body paint,
+   any wrap and the backdrop (the same backdrops as Clothing). Both cover choices use the same
+   source asset; its existing bed floor, walls and tailgate stay in place. Canopy sides, racks and separate canopy paint are legacy controls, shown only
    for a previously saved procedural truck.
 3. **Artwork:** choose a layer or select **Add layer**. Set its source, name, visibility and lock;
    choose its surface and adjust the placement. A layer can use a brand logo, the fleet layout,
@@ -83,7 +83,7 @@ the product adapter.
    at its original placement, or choose **New surface → Place on selected surface** to remap it.
    A different surface is reviewed explicitly before changing an existing placement. Locked
    layers cannot be repositioned until unlocked.
-5. **Review:** choose a backdrop, name and save the design, reopen an alternative, or export a
+5. **Review:** name and save the design, reopen an alternative, or export a
    review sheet. **Update saved** replaces the selected saved revision; **Save as new** keeps a
    separate alternative. A stale update from another tab is rejected, with instructions to
    reopen or save a new project.

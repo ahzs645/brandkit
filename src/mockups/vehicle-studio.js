@@ -16,6 +16,7 @@ import { buildWorkTruck } from './work-truck.js'
 import { defaultConfiguration, normalizeConfiguration } from './vehicle-configuration.js'
 import { createModelPreviewRenderer, fitModelPerspectiveCamera } from './model-preview.js'
 import { configureImportedPickup } from './imported-pickup.js'
+import { gradientTexture } from './stage-backdrop.js'
 
 const SVG_NS = 'http://www.w3.org/2000/svg'
 const HISTORY_LIMIT = 30
@@ -125,22 +126,6 @@ const checkUpload = async (file) => {
   const dataUrl = await readFile(file)
   const loaded = await loadImage(dataUrl)
   return { name: file.name.slice(0, 120), dataUrl, aspect: loaded.aspect }
-}
-
-/** A vertical gradient for the stage's background. */
-const gradientTexture = (top, bottom) => {
-  const canvas = document.createElement('canvas')
-  canvas.width = 2
-  canvas.height = 512
-  const context = canvas.getContext('2d')
-  const gradient = context.createLinearGradient(0, 0, 0, 512)
-  gradient.addColorStop(0, top)
-  gradient.addColorStop(1, bottom)
-  context.fillStyle = gradient
-  context.fillRect(0, 0, 2, 512)
-  const texture = new THREE.CanvasTexture(canvas)
-  texture.colorSpace = THREE.SRGBColorSpace
-  return texture
 }
 
 /** A ground that fades out towards its edge, for the outdoor backdrop. */

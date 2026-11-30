@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { download } from '../../export/render.js'
-import { vehicleLogos, svgAspect, brandColours } from '../../mockups/vehicle-artwork.js'
+import { BACKDROP_LABELS, backdrop, vehicleLogos, svgAspect, brandColours } from '../../mockups/vehicle-artwork.js'
+import { stageStyle } from '../../mockups/stage-backdrop.js'
 import { APPAREL_ASSET, APPAREL_PRODUCTS, APPAREL_SIZES, APPAREL_METHODS, APPAREL_VIEWS, apparelAreas, apparelLayerStatus, copyApparelLayer, createApparelLayer, createApparelProject, fitApparelLayer, validateApparelProject } from '../../mockups/apparel-layout.js'
 import { MockupProjects } from '../../mockups/MockupProjects.jsx'
 import { ModelCatalog } from '../../mockups/ModelCatalog.jsx'
@@ -67,7 +68,7 @@ export const Clothing = ({ brand, fonts }) => {
     import('../../mockups/apparel-studio.js').then(({ createApparelStudio }) => {
       if (!live) return
       try {
-        instance = createApparelStudio({ container: stage.current, onReady: (ready) => { if (live) setModelReady(ready) }, onStatus: (text, error) => { if (live) { status(text, error); if (!error) setRenderError('') } } })
+        instance = createApparelStudio({ container: stage.current, backdropFor: (id) => backdrop(id, brand), onReady: (ready) => { if (live) setModelReady(ready) }, onStatus: (text, error) => { if (live) { status(text, error); if (!error) setRenderError('') } } })
         editor.current = instance; setPreviewReady(true)
       } catch (error) {
         setRenderError(error.message)
@@ -191,7 +192,7 @@ export const Clothing = ({ brand, fonts }) => {
         </div>
       </div>
       {restored.recovery && <div className="mockup__recovery" role="status"><p>{restored.recovery.message}</p>{restored.recovery.raw !== null && <button type="button" className="button button--quiet" disabled={exporting} onClick={() => download(restored.recovery.raw, `${brand.id}-clothing-recovered-draft.json`, 'application/json')}>Download recovered draft</button>}</div>}
-      <div className="apparel__preview">
+      <div className="mockup__stage3d apparel__preview" data-backdrop={project.backdrop} style={stageStyle(backdrop(project.backdrop, brand))}>
         <div ref={stage} className="apparel-stage" />
         {!renderError && <div className="mockup__views" role="group" aria-label="Garment view">{views.map(([id, label]) => <button key={id} type="button" disabled={exporting} aria-pressed={project.view === id || (project.mode === 'flat' && project.view === 'angle' && id === 'front')} onClick={() => change((next) => ({ ...next, view: id, mode: id === 'angle' ? '3d' : next.mode }), false)}>{label}</button>)}</div>}
         {renderError && <div className="apparel__fallback"><p>{renderError}</p><p>The garment asset must load before a preview or image export is available.</p></div>}
@@ -224,6 +225,11 @@ export const Clothing = ({ brand, fonts }) => {
           <span className="field__label">Garment colour <code>{project.colour.toUpperCase()}</code></span>
           <Swatches label="Garment colour" colours={swatches} value={project.colour} onPick={(colour) => change((next) => ({ ...next, colour }))} />
           <p className="mockup__note"><strong>Decoration areas follow the garment</strong>Chest artwork stays clear of the centre zip; back artwork starts below the hood. Each design follows the imported surface in 3D and 2D.</p>
+        </section>
+        <section>
+          <h2>Scene</h2>
+          <Segmented label="Backdrop" value={project.backdrop} onChange={(next) => change((state) => ({ ...state, backdrop: next }))} options={Object.entries(BACKDROP_LABELS).map(([value, label]) => ({ value, label }))} />
+          <p className="field__hint">Behind the garment on the stage and in every export. Vehicles has the same backdrops.</p>
         </section>
       </div>
 

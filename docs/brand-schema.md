@@ -1114,6 +1114,7 @@ mockup on the first. [apparel.md](apparel.md) is the full guide.
 | `product` | The garment: `zip-hoodie` (the default). |
 | `colour` | The garment colour: a colour key or role of the brand, or `#rrggbb`. Default navy. |
 | `size` | The preview size: `S`, `M` (default), `L`, `XL` or `XXL`. A visual scale, not supplier grading. |
+| `backdrop` | `studio` (default), `dark`, `brand` or `outdoor`, as for a livery. |
 | `layers` | Up to 24, each with an `area` (`left-chest`, `right-chest`, `back`, `left-sleeve`, `right-sleeve`), a `width` in millimetres (10 to 600), optional `x` and `y` (mm from the area's centre, within 300) and `rotation` (degrees), a `logo` (a logo id as the tab lists it; the brand's first logo where it is left out or not found), a `method` (`print`, `dtf`, `embroidery`, `patch`; default `print`) and a `name`. A layer too large for its area is made to fit. |
 
 Designs are checked with the rest of the brand (`brandkit check`).

@@ -1,8 +1,7 @@
 /* Clothing: what is inside its stage and its layer list. The frame around them (toolbar, tools,
    status, footer, tabs, swatches, catalogue) is mockup-studio.css, shared with Devices and
    Vehicles. */
-.apparel__preview { position: relative; background: radial-gradient(ellipse at 48% 32%, #fcfbf7 0, #eeede7 64%, #e3e4df 100%); }
-.apparel-stage { height: min(66vh, 640px); min-height: 340px; position: relative; width: 100%; }
+.apparel-stage { position: absolute; inset: 0; }
 .apparel-stage canvas { display: block; width: 100%; height: 100%; touch-action: none; }
 .apparel__fallback { position: absolute; inset: 0; display: grid; place-content: center; padding: 30px; gap: 16px; text-align: center; background: var(--surface); color: var(--ink); }
 .apparel__fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
@@ -23,5 +22,3 @@
 .apparel__spec dt { color: var(--ink-muted); }
 .apparel__spec dd { margin: 0; text-align: right; }
 
-@media (max-width: 1000px) { .apparel-stage { height: 56vh; } }
-@media (max-width: 600px) { .apparel-stage { height: 44vh; min-height: 300px; } }

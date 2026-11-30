@@ -57,3 +57,13 @@ test('a design layer too large for its area is fitted, and an unknown logo falls
   assert.ok(project.layers[0].widthMm <= 110)
   assert.equal(apparelLayerStatus(project, project.layers[0]).placed, true)
 })
+
+test('clothing uses the vehicles’ backdrops: older mockups open on Studio, unknown ones are refused', () => {
+  const project = apparelDesignProject({ ...brand }, { id: 'x', backdrop: 'dark', layers: [] }, { logos })
+  assert.equal(project.backdrop, 'dark')
+  const { backdrop: _, ...older } = project
+  assert.equal(validateApparelProject(older).backdrop, 'studio')
+  assert.equal(validateApparelProject({ ...project, backdrop: 'brand' }).backdrop, 'brand')
+  assert.throws(() => validateApparelProject({ ...project, backdrop: 'beach' }), /backdrop/)
+  assert.match(apparelDesignProblems({ apparel: { designs: [{ id: 'y', backdrop: 'beach' }] } }).join(), /backdrop/)
+})
