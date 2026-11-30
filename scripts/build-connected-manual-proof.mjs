@@ -8,14 +8,15 @@ import { fileURLToPath } from 'node:url'
 import { build } from 'vite'
 import react from '@vitejs/plugin-react'
 import { loadBrandFontsFromDisk, findAsset } from '../src/fonts/node.js'
-import { CONNECTED_MANUAL_DIAGRAMS, connectedManualDiagram } from '../src/engine/connected-manual.js'
+import { connectedDiagramChoices, renderConnectedDiagram, connectedOptionsFrom } from '../src/engine/connected-manual-registry.js'
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..')
-const usage = `Usage: node scripts/build-connected-manual-proof.mjs --brand BRAND_FOLDER --sources SOURCE_ASSETS_JSON --out OUTPUT_HTML
+const usage = `Usage: node scripts/build-connected-manual-proof.mjs --brand BRAND_FOLDER --out OUTPUT_HTML [--sources SOURCE_ASSETS_JSON] [--diagrams IDS]
 
 --brand    Folder containing brand.json and the fonts it names.
---sources  JSON keyed by diagram ID: {src, crop, page, label, beforeSrc?}.
+--sources  Required for Hydro original-scan comparisons. JSON keyed by diagram ID: {src, crop, page, label, beforeSrc?}.
            Image paths may be absolute or relative to this JSON; data URLs also work.
+--diagrams Optional comma-separated IDs to export; the HTML still contains every application.
 --out      Self-contained HTML. SVGs, measured models and reusable options are written beside it.
 `
 const arguments_ = process.argv.slice(2)
@@ -23,12 +24,12 @@ const options = {}
 for (let index = 0; index < arguments_.length; index++) {
   const argument = arguments_[index]
   if (argument === '--help' || argument === '-h') { console.log(usage); process.exit(0) }
-  if (!['--brand', '--sources', '--out'].includes(argument)) throw new Error(`Unknown option: ${argument}\n${usage}`)
+  if (!['--brand', '--sources', '--out', '--diagrams'].includes(argument)) throw new Error(`Unknown option: ${argument}\n${usage}`)
   const value = arguments_[++index]
   if (!value || value.startsWith('--')) throw new Error(`${argument} needs a value.`)
-  options[argument.slice(2)] = resolve(value)
+  options[argument.slice(2)] = argument === '--diagrams' ? value : resolve(value)
 }
-for (const name of ['brand', 'sources', 'out']) if (!options[name]) throw new Error(`--${name} is required.\n${usage}`)
+for (const name of ['brand', 'out']) if (!options[name]) throw new Error(`--${name} is required.\n${usage}`)
 if (!/\.html?$/i.test(options.out)) throw new Error('--out must name an .html file.')
 
 const hash = bytes => createHash('sha256').update(bytes).digest('hex')
@@ -51,9 +52,12 @@ const embedImage = async (value, label) => {
 
 const brandBytes = await readFile(join(options.brand, 'brand.json'))
 const brand = JSON.parse(brandBytes)
-const sourceInput = JSON.parse(await readFile(options.sources, 'utf8'))
+const descriptors = connectedDiagramChoices(brand)
+if (!descriptors.length) throw new Error('This brand has no connected manual adapter.')
+if (brand.id === 'bc-hydro-1983' && !options.sources) throw new Error('--sources is required for the Hydro source comparisons.')
+const sourceInput = options.sources ? JSON.parse(await readFile(options.sources, 'utf8')) : {}
 const sourceAssets = {}
-for (const descriptor of CONNECTED_MANUAL_DIAGRAMS) {
+for (const descriptor of brand.id === 'bc-hydro-1983' ? descriptors : descriptors.filter(item => sourceInput[item.id])) {
   const source = sourceInput[descriptor.id]
   if (!source || typeof source !== 'object') throw new Error(`The source assets JSON has no ${descriptor.id} entry.`)
   sourceAssets[descriptor.id] = {
@@ -75,23 +79,14 @@ if (!fonts.has('body')) throw new Error('The source brand must supply a loadable
 
 // The saved options come from actual controls, and replay through the same public engine.
 // They are not separately maintained diagram presets or pre-rendered demonstration states.
-const defaultsFrom = model => {
-  const result = {}
-  for (const control of model.controls) {
-    // A derived control (anatomy type size, for example) is an alternate way to edit its
-    // source property. Persist one source of truth, avoiding a rounded forward/inverse loop.
-    if (control.coupledTo && model.controls.some(source => source.key === control.coupledTo)) continue
-    if (control.key.startsWith('values.')) (result.values ??= {})[control.field ?? control.key.slice(7)] = control.value
-    else result[control.key] = control.value
-  }
-  return result
-}
-const diagrams = CONNECTED_MANUAL_DIAGRAMS.map(descriptor => {
-  const rendered = connectedManualDiagram({ brand, fonts }, descriptor.id)
-  const defaults = defaultsFrom(rendered.model)
-  const replay = connectedManualDiagram({ brand, fonts }, descriptor.id, defaults)
+const selectedIds = options.diagrams?.split(',').filter(Boolean)
+if (selectedIds?.some(id => !descriptors.some(item => item.id === id))) throw new Error('Unknown diagram requested by --diagrams.')
+const diagrams = descriptors.filter(item => !selectedIds || selectedIds.includes(item.id)).map(descriptor => {
+  const rendered = renderConnectedDiagram({ brand, fonts }, descriptor.id)
+  const defaults = connectedOptionsFrom(rendered.model)
+  const replay = renderConnectedDiagram({ brand, fonts }, descriptor.id, defaults)
   if (replay.svg !== rendered.svg) throw new Error(`${descriptor.id}: exported source options do not reproduce the default diagram.`)
-  return { ...descriptor, rendered, config: { schema: 'brandkit.connected-manual@1', diagram: descriptor.id, options: defaults } }
+  return { ...descriptor, rendered, config: { schema: 'brandkit.connected-manual@1', brandId: brand.id, diagram: descriptor.id, options: defaults } }
 })
 
 // Ignore the site's Vite config: this build has one entry, one inlined CSS sheet, and no
@@ -160,7 +155,7 @@ const manifest = {
   schema: 'brandkit.connected-manual-proof-build@1',
   brand: brand.id,
   brandSourceSha256: hash(brandBytes),
-  sourcePdfSha256: [...new Set(diagrams.map(diagram => diagram.rendered.model.source.pdfSha256))],
+  sourcePdfSha256: [...new Set(diagrams.map(diagram => diagram.rendered.model.source.pdfSha256).filter(Boolean))],
   offline: true,
   sourceOptionsReplay: 'Exact SVG equality checked for each exported default option document',
   assets: assetManifest,

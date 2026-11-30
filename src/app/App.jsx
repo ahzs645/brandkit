@@ -296,7 +296,7 @@ export const App = () => {
       if (notices.length) setError(notices.join(' '))
       // On arrival the address may point into a guide or manual; a later switch of brand starts fresh.
       // A shared link drops anything it does not offer (a revision, a view of the workshop).
-      writeUrl({ brand: next.brand.id, ...(SHARED && { revision: null, view: view === 'overview' ? null : view }) }, { keep: keepView ? ['book', 'page', 'guide', 'template', 'signature', 'study', 'pattern', 'connected'] : [] })
+      writeUrl({ brand: next.brand.id, ...(SHARED && { revision: null, view: view === 'overview' ? null : view }) }, { keep: keepView ? ['book', 'page', 'guide', 'template', 'signature', 'study', 'pattern', 'connected', 'builder'] : [] })
       if (!SHARED) try { localStorage.setItem('brandkit:last', next.brand.id) } catch { /* fine */ }
     } catch (problem) {
       setError(problem.message)
@@ -620,7 +620,7 @@ export const App = () => {
             {view === 'devices' && <Devices key={brand.id} brand={brand} fonts={fonts} source={source} />}
             {view === 'documents' && <Documents key={brand.id} brand={brand} fonts={fonts} source={source} />}
             {view === 'pack' && <ClientPack key={brand.id} brand={brand} fonts={fonts} brands={brandIds.map((id) => ({ id, name: brandName(id) }))} loadBrand={loadBrand} />}
-            {view === 'guide' && <Guide brand={brand} fonts={fonts} openManual={openManual} />}
+            {view === 'guide' && <Guide key={brand.id} brand={brand} fonts={fonts} openManual={openManual} />}
             {view === 'motion' && <Motion key={brand.id} brand={brand} source={source} initialStudy={params().get('study')} onSelect={(id) => writeUrl({ study: id })} />}
             {view === 'kit' && <Kit brand={brand} fonts={fonts} source={source} />}
             {view === 'brand' && <BrandEditor brand={base} onChange={update} onSave={save} saved={Boolean(saved[brand.id]) && !changed}

@@ -13,6 +13,10 @@
 .cm-nav { display: flex; gap: 6px; padding: 15px 24px; border-bottom: 1px solid var(--cm-line); flex-wrap: wrap; background: #fff; }
 .cm-nav button { background: none; border: 1px solid transparent; padding: 8px 14px; border-radius: 6px; color: #506054; }
 .cm-nav button[aria-pressed='true'] { background: #e8f0e8; color: #16472d; border-color: #bed0bf; font-weight: 650; }
+.cm-template-search, .cm-template-select { display: grid; gap: 5px; color: var(--cm-muted); font-size: 11px; flex: 1 1 230px; }
+.cm-template-select { flex-basis: 330px; }
+.cm-template-search input, .cm-template-select select { border: 1px solid #cbd5c9; border-radius: 5px; background: #fff; color: var(--cm-ink); padding: 8px 10px; width: 100%; min-width: 0; font-size: 13px; }
+.cm-nav > .cm-muted { align-self: end; padding: 9px 2px; }
 .cm-layout { display: grid; grid-template-columns: minmax(0,1fr) 300px; align-items: start; }
 .cm-main { min-width: 0; padding: 20px 24px 25px; }
 .cm-toolbar { display: flex; flex-wrap: wrap; gap: 10px; justify-content: space-between; align-items: center; margin-bottom: 15px; }

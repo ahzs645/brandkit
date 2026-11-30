@@ -54,7 +54,13 @@
     },
     "./pack/catalog-cli": "./src/pack/catalog-cli.js",
     "./recipes": "./src/recipes/index.js",
-    "./recipes/node": "./src/recipes/node.js"
+    "./recipes/node": "./src/recipes/node.js",
+    "./guide-builder": "./src/app/views/GuideBuilder.jsx",
+    "./connected-manual": "./src/app/views/ConnectedManual.jsx",
+    "./connected-manual/engine": "./src/engine/connected-manual-registry.js",
+    "./guide-templates": "./src/engine/guide-templates.js",
+    "./manual-templates": "./src/engine/manual-templates.js",
+    "./guide-export": "./src/export/guide-templates.js"
   },
   "files": [
     "bin",
@@ -119,6 +125,7 @@
     "playwright": "1.54.0",
     "pptxgenjs": "^4.0.1",
     "svg2pdf.js": "^2.8.1",
+    "svgpath": "2.6.0",
     "three": "0.187.0",
     "webm-muxer": "^5.1.4"
   },

@@ -72,3 +72,45 @@ Settings use `brandkit.connected-manual@1`. The inspector can save and reload th
 Map the brand's actual signature parts, text roles and application templates first. Declare the page's physical constraints and presentation routes separately. Make optional rules depend on available target elements. Retain source provenance and identify inferred dimensions. Then verify changes to width, placement, content and typography before accepting the template.
 
 A brand without measurable signature anchors or the required application template fails explicitly. It does not silently substitute Hydro's artwork. The generic measurement engine is reusable; the four audited page definitions are specifically the Hydro manual's definitions.
+
+## Province of British Columbia applications
+
+The Province adapter connects **all 113 applications in the supplied `bc-province-1977` pack**: 38 physical stationery, publication, advertising, uniform, vehicle and sign layouts; 73 illustrated applications; and two explorations. It renders the selected existing template, including its source citations, instead of using renamed Hydro diagrams. This scope is distinct from the 108 reconstructed Province manual pages and the recovered guide-page templates; see [Province source coverage](province-source-audit.md).
+
+Use the shared registry for either brand:
+
+```js
+import {
+  connectedDiagramChoices,
+  renderConnectedDiagram,
+  connectedOptionsFrom,
+  readConnectedSettings
+} from 'brandkit/connected-manual/engine'
+
+const choices = connectedDiagramChoices(brand)
+const card = renderConnectedDiagram({ brand, fonts }, 'gu-card', {
+  elementOverrides: { name: { sizePt: 10 } },
+  values: { name: 'Alex Morgan' }
+})
+```
+
+Province diagrams keep each template's coordinate system. Physical layouts use **millimetres**; illustrations and explorations use **drawing pixels**. Geometric controls, bounds and overflow distances identify those units. `sizePt`, `leadingPt` and signature `points` controls explicitly use points. Width/height limits on fitted signatures and illustrations preserve the existing renderer's aspect-ratio fitting. A pixel illustration does not establish fabrication dimensions.
+
+Visible SVG objects carry `data-element-id`; their measured rules carry `data-annotation-id` and `data-target-ids`. Symbol paths, signature lettering and illustration branding zones remain actual visible targets. Font metrics come from loaded font outlines; nested signature metrics capture the same font calls and transforms that draw the lettering. Logical placement boxes and actual ink bounds remain distinct. Paragraph checks report content that `maxLines` would omit, and containment checks report ink outside the trim. Empty application text removes its dependent measurements. Illustration fields follow the existing renderer's different empty-input behavior: they restore each zone's authored defaults.
+
+The returned `referenceSvg`, `referenceViewBox`, `referenceLabel` and fixed `sourcePlacement` compare current edits with the **unchanged authored application reconstruction**. They are not original scans. `model.source.referenceKind` is `reconstructed-template`; every application retains its manual-page references. Checks identify their evidence in `measurement.provenance` and `requirementKind`:
+
+- **`template-baseline`** checks compare with authored defaults and label deviations “template baseline.”
+- **`manual-transcription`** checks use explicit statements already recorded in the supplied pack, such as the 29 mm letterhead rule, the card's 9/7 point sizes and the vehicle's 5-inch symbol. Labels identify these as transcriptions, and `independentlyVerifiedAgainstOriginalScan` remains `false`.
+
+Ambiguous grid numbers and positions measured from undimensioned drawings are not promoted into newly verified historical requirements. Substitute fonts and the unreconstructed historical reverse symbol remain documented limitations.
+
+`connectedOptionsFrom(model)` produces replayable settings; `readConnectedSettings(ctx, data)` validates imported values against the selected brand and diagram's actual controls. Fixed signature fields and unused illustration fields are excluded. Saving defaults preserves distinct illustration-zone text instead of replacing it with a generic brand placeholder.
+
+Focused checks run without downloading historical brand packs:
+
+```sh
+node --test test/connected-province.test.js test/connected-manual-registry.test.js
+```
+
+They cover actual geometry and type changes, source/baseline labels, visible targets, empty and truncated text, native units, SVG curve parsing, settings round trips and rejected unknown controls. A separate integration run against the supplied Province pack checked all 113 default models, every visible measurement target, all 305 exposed text controls and unchanged source data. The baseline retained identical visible shape attributes and nested transforms to each native application. That vector comparison does not claim original-scan fidelity or identical rasterization in every renderer.

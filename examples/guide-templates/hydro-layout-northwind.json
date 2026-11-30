@@ -1,0 +1,39 @@
+{
+  "format": "brandkit-authored-guide-settings",
+  "version": 1,
+  "templateId": "bc-hydro-1983-authored-guide",
+  "brandId": "northwind",
+  "options": {
+    "sections": [
+      "guide-01",
+      "guide-05",
+      "guide-07"
+    ],
+    "sheets": [],
+    "values": {
+      "meta.status": "DRAFT TEMPLATE ADAPTATION / REVIEW BEFORE RELEASE",
+      "identity.title": "One brand, four arrangements.",
+      "identity.intro": "Examples from the northwind pack show two logo families in horizontal and stacked arrangements.",
+      "identity.rule": "Use these generated examples to review the available arrangements. Confirm usage rules with the brand owner before release.",
+      "logos.standard": "family:northwind:horizontal",
+      "logos.gas": "family:northwind:stacked",
+      "logos.rail": "family:nw:horizontal",
+      "logos.formal": "family:nw:stacked",
+      "paints.corporate": "colour:ink",
+      "typography.title": "Inter and Space Mono.",
+      "typography.intro": "The target pack supplies Inter for body copy, Inter Display for headlines and Space Mono for labels.",
+      "typography.lowercase": "abcdefghijklmnopqrstuv",
+      "typography.uppercase-numerals": "ABCDEFGHIJKLM 1234567890",
+      "typography.italic.font": "display",
+      "typography.italic": "Inter Display Medium",
+      "typography.bold": "Inter SemiBold",
+      "typography.note": "This demonstration uses only fonts supplied by the target pack. There is no italic role in this pack; the third specimen uses its display role.",
+      "stationery.title": "Everyday applications.",
+      "stationery.intro": "These examples are generated from northwind templates, including their own editable sample copy.",
+      "stationery.letterhead.asset": "templates/letterhead-a4",
+      "stationery.envelope.asset": "templates/business-card-front",
+      "stationery.card.asset": "templates/business-card-back",
+      "stationery.form.asset": "templates/social-post"
+    }
+  }
+}
