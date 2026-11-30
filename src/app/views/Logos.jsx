@@ -1,8 +1,11 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { icon, logoDocument, symbolDocument } from '../../engine/artwork.js'
 import { colour, colourName, isDark } from '../../engine/brand.js'
-import { Downloads, SvgImage } from '../ui.jsx'
+import { hasMisuse, misuseExamples, placementExamples } from '../../engine/misuse.js'
+import { grade, ratioLabel } from '../colours.js'
+import { Downloads, Segmented, SvgImage } from '../ui.jsx'
 import { SignatureLogos } from './Signatures.jsx'
+import '../logo-guidance.css'
 
 const LAYOUTS = ['horizontal', 'stacked', 'wordmark']
 
@@ -35,8 +38,85 @@ const SupportingAssets = ({ brand }) => {
   </>
 }
 
+const CORNERS = [{ value: 'top-left', label: 'Top left' }, { value: 'bottom-left', label: 'Bottom left' }]
+
+/** What each placement example shows, in a line. */
+const placementNote = (example) => (example.good
+  ? { head: 'Do', text: `Use the ${example.paint.label.toLowerCase()} logo on a dark photograph, in a quiet corner with room around it.` }
+  : example.id === 'bright'
+    ? { head: 'Avoid bright on bright', text: `The ${example.paint.label.toLowerCase()} logo fades into a light photograph.` }
+    : { head: 'Avoid dark on dark', text: `The ${example.paint.label.toLowerCase()} logo sinks into a dark photograph.` })
+
+/** A tick or a cross in a small disc, drawn so it looks the same in every font. */
+const Mark = ({ good }) => (
+  <svg className={`logo-use__mark logo-use__mark--${good ? 'do' : 'dont'}`} viewBox="0 0 18 18" aria-hidden="true">
+    <circle cx="9" cy="9" r="9" />
+    <path d={good ? 'M5 9.4l2.6 2.6L13 6.6' : 'M6 6l6 6M12 6l-6 6'} fill="none" stroke="#fff" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+  </svg>
+)
+
+/** The logo on photographs made from the brand's colours: the pairing that reads, and two that do not. */
+const HowToUse = ({ brand }) => {
+  const [corner, setCorner] = useState('top-left')
+  // A logo the engine cannot draw on its own (a symbol-only policy, say) shows no examples.
+  const examples = useMemo(() => { try { return placementExamples({ brand }, { corner }) } catch { return [] } }, [brand, corner])
+  if (!examples.length) return null
+  return (
+    <section className="panel logo-guidance">
+      <div className="panel__head logo-guidance__head">
+        <div className="logo-guidance__intro">
+          <h2>How to use</h2>
+          <p>On a photograph, put the logo in a calm corner, clear of faces and detail, in the colour that stands out most from what is behind it.</p>
+        </div>
+        <Segmented label="Corner" value={corner} options={CORNERS} onChange={setCorner} />
+      </div>
+      <div className="logo-use">
+        {examples.map((example) => {
+          const note = placementNote(example)
+          return (
+            <figure key={example.id} className={`logo-use__item logo-use__item--${example.good ? 'do' : 'dont'}`}>
+              <SvgImage svg={example.svg} alt={`${note.head}: ${note.text}`} />
+              <figcaption>
+                <strong><Mark good={example.good} />{note.head}</strong>
+                <span>{note.text}</span>
+                <code title="Contrast between the logo and the photograph behind it">{ratioLabel(example.ratio)} · {grade(example.ratio) === 'Fail' ? 'too low' : grade(example.ratio)}</code>
+              </figcaption>
+            </figure>
+          )
+        })}
+      </div>
+    </section>
+  )
+}
+
+/** The misuse tiles, drawn from the brand's own logo, each with its rule and a download. */
+const HowNotToUse = ({ brand }) => {
+  const tiles = useMemo(() => (hasMisuse(brand) ? misuseExamples({ brand }) : []), [brand])
+  if (!tiles.length) return null
+  return (
+    <section className="panel logo-guidance">
+      <div className="panel__head">
+        <h2>How not to use</h2>
+        <p>Use the logo as supplied. Each of these changes weakens it, so never make them.</p>
+      </div>
+      <div className="misuse-grid">
+        {tiles.map((tile) => (
+          <figure key={tile.id} className="misuse-card">
+            <SvgImage svg={tile.svg} alt={tile.label} />
+            <figcaption>
+              <strong>{tile.label}</strong>
+              <span>{tile.text}</span>
+              <Downloads make={() => misuseExamples({ brand }, { ids: [tile.id] })[0].svg} name={`${brand.id}-misuse-${tile.id}`} width={tile.width * 2} formats={['svg', 'png']} />
+            </figcaption>
+          </figure>
+        ))}
+      </div>
+    </section>
+  )
+}
+
 export const Logos = ({ brand, fonts, source, openManual }) => {
-  if (!brand.families?.length) return <SignatureLogos brand={brand} fonts={fonts} openManual={openManual} after={<SupportingAssets brand={brand} />} />
+  if (!brand.families?.length) return <SignatureLogos brand={brand} fonts={fonts} openManual={openManual} after={<><SupportingAssets brand={brand} /><HowToUse brand={brand} /><HowNotToUse brand={brand} /></>} />
   const ctx = { brand }
   const colours = brand.logoColours.filter((key) => key !== 'currentColor')
   return (
@@ -67,6 +147,8 @@ export const Logos = ({ brand, fonts, source, openManual }) => {
         </div>
       </section>
       <SupportingAssets brand={brand} />
+      <HowToUse brand={brand} />
+      <HowNotToUse brand={brand} />
     </div>
   )
 }

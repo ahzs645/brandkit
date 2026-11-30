@@ -6,11 +6,21 @@ A brand is one JSON document: its colours and their roles, the symbol's geometry
 outlines, lockup proportions, typefaces, and every template and guide page as a list of elements.
 brandkit draws the whole kit from it:
 
+- **Guidelines for readers**: what a brand guide says in words, beside the files. The Overview
+  shows the brand's mission, values, what the guide is for and who it is for, the story of the
+  logo (designer, year, key colour, grid), every social profile (searchable, filtered by type,
+  with a copy-link button), press questions and contact details, and the type's weights and a
+  seven-step fluid type scale (Display to Caption, as `--step-5` to `--step--1` CSS to copy).
+  Each part is shown only when the brand writes it; see
+  [Guidelines content](docs/brand-schema.md#guidelines-content).
 - **Logos**: every family in horizontal, stacked, wordmark and symbol layouts, in each colour, as
   SVG, PNG and PDF, plus editable-text alternatives. Or, for an identity that composes its
   signatures, every signature in every colourway, set for every department (a ministry, a
   division) it defines. A brand with a motion library also has its logo animations here, playing
-  in place, each downloadable as an animated SVG.
+  in place, each downloadable as an animated SVG. Below them, **How to use** puts the logo on
+  photographs in the brand's colours (the pairing that reads and two that do not, with their
+  contrast) and **How not to use** draws each misuse (crop, fade, recolour, distort, effects,
+  rotate) from the brand's real logo, each as SVG and PNG.
 - **Products**: for a brand with a product family (`products`), every product's name set beside
   the parent logo, which is embedded exactly as it is and never redrawn. A product differs only by
   its name, descriptor, accent and pictogram; the lockup arrangement (endorsed, label, product-led,
@@ -23,14 +33,20 @@ brandkit draws the whole kit from it:
   [Product families](docs/brand-schema.md#product-families).
 - **Colour**: every colour with hex, RGB, CMYK and Pantone (the manual's recipe where it gives
   one, otherwise converted and marked so), the role pairs text is set in graded against WCAG 2,
-  every text-on-ground pair, and tints in 20% steps. Edit brand warns as a role change drops a
-  pair below AA.
+  every text-on-ground pair, and tints in 20% steps. Each colour says in plain words what it is
+  for, and has ten shades, 50 to 900, to copy. Edit brand warns as a role change drops a pair
+  below AA.
 - **Motion**: for a brand with a motion library (`motion.page`), its studies in a list like the
   templates', the chosen one playing on a stage with Replay, Pause and repeat, beside its timing
   and use, then the shared tokens (copied as CSS or W3C design tokens), rules and guardrails.
   Studies drawn in SVG export as MP4 or WebM (in four frame shapes) and GIF, made in the browser;
   a motion pack zips the tokens, rules, animated SVGs and library page. The two BC identities
   carry example libraries (`scripts/brands/bc-motion.mjs`), made from their own artwork.
+- **Imagery**: for a brand that says how it uses pictures (`imagery`), its image policy and do
+  and don't lists beside a bench: choose a picture (or use a sample drawn in the brand's colours),
+  cut it to one of the brand's formats (hero, square, portrait, banner, story), give it a
+  treatment (pixelate, dither or duotone in brand colours), sign it with the logo that reads best
+  in a left corner, and export a PNG. The picture is read in the browser and never uploaded.
 - **Templates**: business cards (front and back, with trim and safe area), letterhead, envelopes,
   social posts and banners, presentation covers. Fill in the fields once and download SVG (text
   still editable), PNG or PDF, or all of them zipped. Variants of one thing are one item: a card's
@@ -57,7 +73,15 @@ brandkit draws the whole kit from it:
   click. SVG, PNG and PDF exports stay in Templates. The package API is documented in
   [docs/template-printer.md](docs/template-printer.md).
 - **The brand guide**: eight framed pages, logo reference sheets and a one-page overview, as SVG
-  and as one PDF, read in the same viewer as the manual library.
+  and as one PDF, read in the same viewer as the manual library. A brand that lists its logo
+  misuses (`logoMisuse`) gains a last page, "How not to use the logo", drawn from its own logo.
+- **The brand site**: a small static website of the guidelines in the kit's `site/` folder:
+  numbered sections (01 Overview, 02 Logo, 03 Colour, 04 Typography, 05 Imagery, 06 Social
+  profiles, 07 Downloads) with sub-anchors, a home board that sums each one up, previous and next
+  cards, light and dark, in the brand's own colours and faces. Its logos and fonts link to the
+  kit's own files and nothing is fetched from elsewhere. Sections the brand has nothing for are
+  left out and the numbering closes up. The **Download kit** tab previews it and downloads it on
+  its own as a zip.
 - **Motion**: for a brand that defines it, a motion library (timing tokens, rules and animated
   studies of the logo, loading states and interface) shown in the app's **Motion** tab and carried
   in the kit as `motion/`, with a reusable `motion.css`. First Form has one.
@@ -73,7 +97,7 @@ brandkit draws the whole kit from it:
 - **Vehicles**: four imported 3D assets for new designs—a crew-cab pickup, hatchback and two
   SUVs—with catalogue thumbnails rendered from their source models. The pickup's **Open bed**
   and **Tonneau cover** choices hide or show its original cover components. **3D** and **2D
-  elevations** share the same meshes and artwork; the latter uses an orthographic camera. When
+  views** share the same meshes and artwork; the latter uses an orthographic camera. When
   WebGL is unavailable, a software 3D renderer draws that same scene with simpler lighting.
   Independent artwork layers support original brand logos, fleet lettering, brand files and
   uploads, with placement, rotation, visibility and locking. A **wrap** covers the painted body
@@ -87,6 +111,13 @@ brandkit draws the whole kit from it:
   These are generic visualization assets, with no qualified F-150, Tacoma or canopy SKU and no
   production cutting template. A brand can carry `vehicles.liveries`; see
   [docs/vehicles.md](docs/vehicles.md) for the workflow, compatibility and asset intake.
+- **Clothing**: an imported 3D garment (a fitted zip hoodie from MakeHuman's CC-BY asset packs)
+  with the brand's own logos projected onto its surface as independent layers: chest, back and
+  sleeve areas sized in millimetres, print, DTF, embroidery and patch previews, colour and preview
+  size, 3D and 2D views of the same mesh, named browser projects, JSON, PNG and a front/back
+  review sheet. A brand can carry its own designs in `apparel.designs`; see
+  [docs/apparel.md](docs/apparel.md). Devices, Vehicles and Clothing share one layout: the stage
+  with Open…, Save mockup and Export PNG above it, and the settings beside it.
 - **Devices**: the brand's screens in device frames: 102 to choose from. 21 are brandkit's own
   (phones, tablets, laptops, monitors, windows, watches and a television, drawn in code so a
   scene can mix them freely, in five finishes and two orientations); the rest are named devices
@@ -96,7 +127,8 @@ brandkit draws the whole kit from it:
   export a PNG or SVG. Drawn in the browser; nothing is uploaded. A brand can carry its own
   mockups and frames (`devices.mockups`, `devices.frames`); see [docs/devices.md](docs/devices.md).
 - **The kit itself**: every file in one zip (several hundred for a full identity) with an offline `index.html` to browse them,
-  and `source/brand.json` so the kit can be rebuilt.
+  the brand site, the misuse tiles as `guidelines/misuse/*.svg`, and `source/brand.json` so the
+  kit can be rebuilt.
 
 Nothing is uploaded: the drawing, the PNGs (canvas), the PDFs (jsPDF and svg2pdf) and the zip
 (fflate) are all made in the page.
@@ -283,7 +315,7 @@ dependencies automatically; a source submodule host installs them itself.
 
 | Import | What it is |
 | --- | --- |
-| `brandkit` / `brandkit/engine` | The engine: `renderTemplate`, `lockup`, `guidePages`, `planKit`, `buildKit`, `createStarterBrand`… Plain functions over strings; no DOM, runs in Node. |
+| `brandkit` / `brandkit/engine` | The engine: `renderTemplate`, `lockup`, `guidePages`, `planKit`, `buildKit`, `createStarterBrand`, the guideline readers (`aboutOf`, `socialOf`, `typeScale`…), `misuseExamples` and `brandSite`… Plain functions over strings; no DOM, runs in Node. |
 | `brandkit/fonts` | `loadBrandFonts`, `createFontProvider`: opentype.js faces as the measure-and-outline provider the engine takes. A host may pass its own provider instead. |
 | `brandkit/export` | `rasterise`, `pdf`, `ico`, `zip`, `download`, `createBrowserRenderer`. |
 | `brandkit/studio` | `<TemplateStudio brand fonts />`: the template list, preview, fields and downloads. |

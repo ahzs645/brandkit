@@ -15,10 +15,13 @@ import { BACKDROP_LABELS, FLEET, WRAP_GRAPHIC_LABELS, backdrop, brandColours, fl
 import { VEHICLE_MODELS, lengthOf } from '../../mockups/vehicle-models.js'
 import { coverOptionsFor, SIDE_OPTIONS, configurationSummary } from '../../mockups/vehicle-configuration.js'
 import { VehicleCatalog } from '../../mockups/VehicleCatalog.jsx'
+import { stageStyle } from '../../mockups/stage-backdrop.js'
+import { StudioTabs, Swatches } from '../../mockups/StudioChrome.jsx'
 import { MockupProjects } from '../../mockups/MockupProjects.jsx'
 import { readMockupDraft } from '../../mockups/mockup-draft.js'
 import { vehicleReviewSheet } from '../../mockups/vehicle-review-sheet.js'
 import { VEHICLE_FILE_TYPES, liveryFiles, liveryProject } from '../../mockups/vehicle-livery.js'
+import '../../mockups/mockup-studio.css'
 import '../../mockups/vehicles.css'
 
 const KIND_OPTIONS = [
@@ -84,16 +87,6 @@ const savedDraft = (brand, logos, patterns) => readMockupDraft({
   key: storageKey(brand),
   validate: (raw) => validateProject(raw, { logos: logos.map((logo) => logo.id), patterns: patterns.map((entry) => entry.id), files: liveryFiles(brand) })
 })
-
-/** A row of colour swatches with a picker for any other colour. */
-const Swatches = ({ label, colours, value, onPick, onLive, onCommit }) => (
-  <div className="vehicles__paint" role="group" aria-label={label}>
-    {colours.map(([hex, name]) => <button key={hex} type="button" className="vehicles__swatch" style={{ '--swatch': hex }} aria-label={`${name}`} title={name} aria-pressed={value === hex} onClick={() => onPick(hex)} />)}
-    <label className="vehicles__swatch vehicles__swatch--custom" title="Another colour">
-      <input type="color" aria-label={`${label}: another colour`} value={value ?? '#ffffff'} onChange={(event) => onLive(event.target.value)} onBlur={onCommit} />
-    </label>
-  </div>
-)
 
 const Range = ({ label, value, shown, min, max, step, disabled, onLive, onCommit }) => (
   <label className="field">
@@ -253,57 +246,59 @@ export const Vehicles = ({ brand, fonts, source }) => {
   if (failed) return <div className="view"><section className="panel"><h2>Vehicles</h2><p className="notice notice--error" role="alert">{failed}</p></section></div>
 
   return (
-    <div className="view vehicles">
-      <section className="panel vehicles__stage-panel" aria-label="Vehicle mockup">
-        <header className="vehicles__summary"><div><span className="vehicles__eyebrow">VEHICLE STUDIO</span><h1>{project ? VEHICLE_MODELS[project.model]?.label : 'Your brand, on the road'}</h1><p>{project ? configurationSummary(project.model, project.configuration) : 'Preparing your design…'}</p></div><span className="vehicles__fidelity">{project && VEHICLE_MODELS[project.model]?.legacy ? 'Legacy asset' : 'Imported 3D model'}</span></header>
-        {recovery && <div className="notice" role="status"><p>{recovery.message}</p>{recovery.raw !== null && <button type="button" className="button button--quiet" onClick={() => download(recovery.raw, `${brand.id}-vehicle-recovered-draft.json`, 'application/json')}>Download recovered draft</button>}</div>}
-        <div className="vehicles__toolbar">
-          <fieldset className="vehicles__projection" disabled={!editable}><Segmented label="Model projection" value={snap?.projection ?? 'perspective'} onChange={run('setProjection')} options={[
-            { value: 'perspective', label: '3D', title: 'Rotate the imported three-dimensional model' },
-            { value: 'orthographic', label: '2D elevations', title: 'Parallel views of the same 3D geometry and artwork' }
-          ]} /></fieldset>
-          {snap?.projection === 'orthographic' ? <span className="vehicles__projection-note">Same model · parallel views</span> : <fieldset className="vehicles__projection" disabled={!editable}><Segmented label="What dragging does" value={snap?.mode ?? 'edit'} onChange={run('setMode')} options={[
-            { value: 'edit', label: 'Edit artwork', title: 'Drag the logo; corners resize it, the round handle turns it' },
-            { value: 'view', label: 'Rotate', title: 'Drag to turn the vehicle; scroll or pinch to zoom' }
-          ]} /></fieldset>}
-          <div className="vehicles__history">
-            <button type="button" className="button button--quiet" onClick={run('undo')} disabled={!snap?.canUndo || snap?.busy || reviewBusy} title="Undo (Ctrl+Z)">Undo</button>
-            <button type="button" className="button button--quiet" onClick={run('redo')} disabled={!snap?.canRedo || snap?.busy || reviewBusy} title="Redo (Ctrl+Shift+Z)">Redo</button>
-          </div>
-          <div className="vehicles__files">
+    <div className="view mockup vehicles">
+      <section className="panel mockup__stage-panel" aria-label="Vehicle mockup">
+        <div className="mockup__toolbar">
+          <div className="mockup__title"><strong>{project ? VEHICLE_MODELS[project.model]?.label : 'Vehicle'}</strong><span>{project ? `${configurationSummary(project.model, project.configuration)} · ${project.layers?.length ?? 0} artwork ${project.layers?.length === 1 ? 'layer' : 'layers'}${VEHICLE_MODELS[project.model]?.legacy ? ' · legacy asset' : ''}` : 'Preparing the vehicle…'}</span></div>
+          <div className="mockup__actions vehicles__files">
             <button type="button" className="button button--quiet" onClick={() => openInput.current?.click()} disabled={!editable}>Open…</button>
             <input ref={openInput} type="file" accept=".json,application/json" hidden onChange={fileChosen(async (file) => {
               if (file.size > 20 * 1024 * 1024) { setMessage({ text: 'That file is too large to be a mockup.', error: true }); return }
               if (await studio.current?.openProject(await file.text())) setProjectsResetKey((key) => key + 1)
             })} />
-            <button type="button" className="button button--quiet" onClick={save} disabled={!editable}>Save JSON</button>
+            <button type="button" className="button button--quiet" onClick={save} disabled={!editable}>Save mockup</button>
             <button type="button" className="button" onClick={exportImage} disabled={!editable}>Export PNG</button>
           </div>
         </div>
-        <div ref={stage} className="vehicle-stage" data-mode={snap?.mode ?? 'edit'} data-projection={snap?.projection} data-renderer={snap?.renderer} data-backdrop={project?.backdrop ?? 'studio'}>
-          <div className="vehicle-stage__views" role="group" aria-label="Camera">
+        <div className="mockup__tools">
+          <fieldset disabled={!editable}><Segmented label="Model projection" value={snap?.projection ?? 'perspective'} onChange={run('setProjection')} options={[
+            { value: 'perspective', label: '3D', title: 'Rotate the imported three-dimensional model' },
+            { value: 'orthographic', label: '2D views', title: 'Parallel elevations of the same 3D geometry and artwork' }
+          ]} /></fieldset>
+          {snap?.projection === 'orthographic' ? <span className="mockup__tools-note">Same model · parallel views</span> : <fieldset disabled={!editable}><Segmented label="What dragging does" value={snap?.mode ?? 'edit'} onChange={run('setMode')} options={[
+            { value: 'edit', label: 'Edit artwork', title: 'Drag the logo; corners resize it, the round handle turns it' },
+            { value: 'view', label: 'Rotate', title: 'Drag to turn the vehicle; scroll or pinch to zoom' }
+          ]} /></fieldset>}
+          <div className="mockup__history">
+            <button type="button" className="button button--quiet" onClick={run('undo')} disabled={!snap?.canUndo || snap?.busy || reviewBusy} title="Undo (Ctrl+Z)">Undo</button>
+            <button type="button" className="button button--quiet" onClick={run('redo')} disabled={!snap?.canRedo || snap?.busy || reviewBusy} title="Redo (Ctrl+Shift+Z)">Redo</button>
+          </div>
+        </div>
+        {recovery && <div className="mockup__recovery" role="status"><p>{recovery.message}</p>{recovery.raw !== null && <button type="button" className="button button--quiet" onClick={() => download(recovery.raw, `${brand.id}-vehicle-recovered-draft.json`, 'application/json')}>Download recovered draft</button>}</div>}
+        <div ref={stage} className="mockup__stage3d vehicle-stage" style={stageStyle(backdrop(project?.backdrop ?? 'studio', brand))} data-mode={snap?.mode ?? 'edit'} data-projection={snap?.projection} data-renderer={snap?.renderer} data-backdrop={project?.backdrop ?? 'studio'}>
+          <div className="mockup__views vehicle-stage__views" role="group" aria-label="Camera">
             {VIEWS.filter(([id]) => snap?.projection !== 'orthographic' || id !== 'angle').map(([id, label]) => <button key={id} type="button" disabled={!editable} aria-pressed={snap?.view === id} onClick={() => run('cameraView')(id)}>{label}</button>)}
           </div>
-          <p className={`vehicle-stage__status${message.error ? ' vehicle-stage__status--error' : ''}`} role={message.error ? 'alert' : 'status'}>{message.text}</p>
         </div>
-        <div className="vehicles__footer">
-          <span className="muted">{snap?.projection === 'orthographic' ? 'Parallel elevations from the same 3D model · select a view to place artwork' : snap?.mode === 'view' ? 'Drag to turn the vehicle · scroll or pinch to zoom' : 'Drag the logo · corners resize · the round handle turns it (Shift: 15° steps) · arrow keys nudge'}</span>
-          {snap?.model && (snap.model.source
-            ? <span className="vehicles__credit">Model: <a href={snap.model.source} target="_blank" rel="noopener noreferrer">{snap.model.title}</a>, {snap.model.creator} · <a href={snap.model.licenceUrl} target="_blank" rel="noopener noreferrer">{snap.model.licence}</a></span>
-            : <span className="vehicles__credit">{snap.model.label}: drawn for brandkit</span>)}
+        <p className={`mockup__status vehicle-stage__status${message.error ? ' mockup__status--error vehicle-stage__status--error' : ''}`} role={message.error ? 'alert' : 'status'}>{message.text}</p>
+        <div className="mockup__footer">
+          <span className="mockup__hint">{snap?.projection === 'orthographic' ? 'Parallel elevations from the same 3D model · select a view to place artwork' : snap?.mode === 'view' ? 'Drag to turn the vehicle · scroll or pinch to zoom' : 'Drag the logo · corners resize · the round handle turns it (Shift: 15° steps) · arrow keys nudge'}</span>
+          {snap?.model && <span className="mockup__credits">{snap.model.source
+            ? <span>Model: <a href={snap.model.source} target="_blank" rel="noopener noreferrer">{snap.model.title}</a>, {snap.model.creator} · <a href={snap.model.licenceUrl} target="_blank" rel="noopener noreferrer">{snap.model.licence}</a></span>
+            : <span>{snap.model.label}: drawn for brandkit</span>}</span>}
         </div>
       </section>
 
-      <aside className="panel vehicles__controls" aria-label="Mockup settings">
-        <div className="vehicles__tabs" role="tablist" aria-label="Vehicle tasks">{[['product', 'Product'], ['configure', 'Configure'], ['artwork', 'Artwork'], ['review', 'Review']].map(([id, label]) => <button key={id} type="button" role="tab" id={`vehicle-tab-${id}`} aria-controls={`vehicle-panel-${id}`} aria-selected={panel === id} tabIndex={panel === id ? 0 : -1} onKeyDown={(event) => { const ids = ['product', 'configure', 'artwork', 'review']; const index = ids.indexOf(id); const next = event.key === 'ArrowRight' ? ids[(index + 1) % 4] : event.key === 'ArrowLeft' ? ids[(index + 3) % 4] : event.key === 'Home' ? ids[0] : event.key === 'End' ? ids[3] : null; if (next) { event.preventDefault(); setPanel(next); document.getElementById(`vehicle-tab-${next}`)?.focus() } }} onClick={() => setPanel(id)}>{label}{id === 'artwork' && Boolean(snap?.unplacedCount) && <span className="vehicles__count">{snap.unplacedCount}</span>}</button>)}</div>
+      <aside className="panel mockup__controls mockup__controls--tabs vehicles__controls" aria-label="Mockup settings">
+        <StudioTabs label="Vehicle tasks" idPrefix="vehicle" value={panel} onChange={setPanel} tabs={[{ id: 'product', label: 'Product' }, { id: 'configure', label: 'Configure' }, { id: 'artwork', label: 'Artwork', count: snap?.unplacedCount }, { id: 'review', label: 'Review' }]} />
         <div role="tabpanel" id="vehicle-panel-product" aria-labelledby="vehicle-tab-product" hidden={panel !== 'product'}>
-          <section><h2>Vehicle library</h2><p className="field__hint">Original 3D assets, with model-rendered previews. Switch between 3D and 2D elevations while keeping the same artwork.</p><VehicleCatalog value={project?.model} disabled={!editable} onChange={run('setModel')} /></section>
+          <section><h2>Vehicle library</h2><p className="field__hint">Original 3D assets, with model-rendered previews. Switch between 3D and 2D views while keeping the same artwork.</p><VehicleCatalog value={project?.model} disabled={!editable} onChange={run('setModel')} /></section>
         {liveries.length > 0 && (
-          <section className="vehicles__brand-designs">
+          <section>
             <h2>Brand designs</h2>
-            <div className="vehicles__liveries">
+            <div className="mockup__designs">
               {liveries.map((livery) => (
-                <button key={livery.id} type="button" className="vehicles__livery" aria-pressed={project?.livery === livery.id} disabled={!editable}
+                <button key={livery.id} type="button" className="mockup__design" aria-pressed={project?.livery === livery.id} disabled={!editable}
                   onClick={async () => { if (await studio.current?.applyProject(fromLivery(brand, livery, logos), `${livery.label ?? livery.id} applied: ${brand.name}’s own design.`)) setProjectsResetKey((key) => key + 1) }}>
                   <strong>{livery.label ?? livery.id}</strong>
                   {livery.description && <span>{livery.description}</span>}
@@ -322,13 +317,13 @@ export const Vehicles = ({ brand, fonts, source }) => {
           {project?.configuration && <>
             {['pickup', 'truck-canopy'].includes(project.model) && <Field label="Bed cover"><Select value={project.configuration.cover} options={coverOptionsFor(project.model)} onChange={(cover) => run('setConfiguration')({ cover })} disabled={!editable} /></Field>}
             {!['open', 'tonneau', 'service'].includes(project.configuration.cover) && <Field label="Canopy sides"><Select value={project.configuration.sides} options={SIDE_OPTIONS} onChange={(sides) => run('setConfiguration')({ sides })} disabled={!editable} /></Field>}
-            {project.model !== 'pickup' && <label className="vehicles__check"><input type="checkbox" checked={project.configuration.rack} onChange={(event) => run('setConfiguration')({ rack: event.target.checked })} /><span>{project.configuration.cover === 'open' ? 'Bed-mounted ladder rack' : 'Roof / ladder rack'}</span></label>}
-            {!['open', 'tonneau'].includes(project.configuration.cover) && <><label className="vehicles__check"><input type="checkbox" checked={!project.configuration.canopyPaint} onChange={(event) => run('setConfiguration')({ canopyPaint: event.target.checked ? null : '#30383e' })} /><span>Match {project.configuration.cover === 'service' ? 'service body' : 'canopy'} to body paint</span></label>{project.configuration.canopyPaint && <><span className="field__label">{project.configuration.cover === 'service' ? 'Service body' : 'Canopy'} paint</span><Swatches label="Component paint" colours={swatches} value={project.configuration.canopyPaint} onPick={(canopyPaint) => run('setConfiguration')({ canopyPaint })} onLive={(canopyPaint) => run('setConfiguration')({ canopyPaint })} onCommit={() => {}} /></>}</>}
+            {project.model !== 'pickup' && <label className="mockup__check"><input type="checkbox" checked={project.configuration.rack} onChange={(event) => run('setConfiguration')({ rack: event.target.checked })} /><span>{project.configuration.cover === 'open' ? 'Bed-mounted ladder rack' : 'Roof / ladder rack'}</span></label>}
+            {!['open', 'tonneau'].includes(project.configuration.cover) && <><label className="mockup__check"><input type="checkbox" checked={!project.configuration.canopyPaint} onChange={(event) => run('setConfiguration')({ canopyPaint: event.target.checked ? null : '#30383e' })} /><span>Match {project.configuration.cover === 'service' ? 'service body' : 'canopy'} to body paint</span></label>{project.configuration.canopyPaint && <><span className="field__label">{project.configuration.cover === 'service' ? 'Service body' : 'Canopy'} paint</span><Swatches label="Component paint" colours={swatches} value={project.configuration.canopyPaint} onPick={(canopyPaint) => run('setConfiguration')({ canopyPaint })} onLive={(canopyPaint) => run('setConfiguration')({ canopyPaint })} onCommit={() => {}} /></>}</>}
           </>}
           {project?.model === 'pickup' && <p className="field__hint">Open bed and retractable tonneau use the original model’s components.</p>}
           <span className="field__label">Paint</span>
           <Swatches label="Body paint" colours={swatches} value={project?.paint} onPick={(value) => run('setPaint')(value)} onLive={(value) => run('setPaint')(value, { live: true })} onCommit={commit} />
-          {Boolean(snap?.unplacedCount) && <div className="vehicles__retained"><strong>{snap.unplacedCount} artwork {snap.unplacedCount === 1 ? 'layer retained' : 'layers retained'}</strong><p>Restore its original component or choose a new surface in Artwork.</p><button type="button" className="button button--quiet" onClick={() => setPanel('artwork')}>Review unplaced artwork</button></div>}
+          {Boolean(snap?.unplacedCount) && <div className="mockup__warning"><strong>{snap.unplacedCount} artwork {snap.unplacedCount === 1 ? 'layer retained' : 'layers retained'}</strong><p>Restore its original component or choose a new surface in Artwork.</p><button type="button" className="button button--quiet" onClick={() => setPanel('artwork')}>Review unplaced artwork</button></div>}
         </section>
 
         <section>
@@ -336,7 +331,7 @@ export const Vehicles = ({ brand, fonts, source }) => {
           <div className="vehicles__grid2"><Segmented label="Wrap coverage" value={wrap?.coverage ?? 'none'} onChange={(coverage) => setWrap({ coverage })} options={COVERAGE_OPTIONS} /></div>
           {wrap && wrap.coverage !== 'none' && <>
             <Segmented label="Wrap artwork" value={wrap.source} onChange={chooseSource} options={sourceOptions} />
-            {snap?.wrapPreview && <div className="vehicles__preview vehicles__preview--wide"><img src={snap.wrapPreview} alt="The wrap artwork, as drawn for the left side" /></div>}
+            {snap?.wrapPreview && <div className="mockup__preview vehicles__preview--wide"><img src={snap.wrapPreview} alt="The wrap artwork, as drawn for the left side" /></div>}
             {wrap.source === 'graphic' && <>
               <Field label="Graphic">
                 <Select value={wrap.graphic} options={Object.entries(WRAP_GRAPHIC_LABELS).map(([value, label]) => ({ value, label }))} onChange={(graphic) => setWrap({ graphic })} />
@@ -361,16 +356,16 @@ export const Vehicles = ({ brand, fonts, source }) => {
                 <Select value={wrap.file} options={wrapFiles.map((path) => ({ value: path, label: path.split('/').pop() }))} onChange={(file) => setWrap({ file })} />
               </Field>
             )}
-            <button type="button" className="button button--quiet vehicles__wide" onClick={() => wrapInput.current?.click()}>{wrap.upload ? 'Replace wrap artwork…' : 'Upload wrap artwork…'}</button>
+            <button type="button" className="button button--quiet mockup__wide" onClick={() => wrapInput.current?.click()}>{wrap.upload ? 'Replace wrap artwork…' : 'Upload wrap artwork…'}</button>
             <Range label="Scale" value={wrap.scale} shown={`${Math.round(wrap.scale * 100)}%`} min="1" max="4" step="0.05" disabled={!editable}
               onLive={(scale) => setWrap({ scale }, { live: true })} onCommit={commit} />
-            <div className="vehicles__offsets">
+            <div className="mockup__grid2">
               <Range label="Across" value={wrap.offsetU} shown={wrap.offsetU.toFixed(2)} min="-1" max="1" step="0.01" disabled={!editable}
                 onLive={(offsetU) => setWrap({ offsetU }, { live: true })} onCommit={commit} />
               <Range label="Up" value={wrap.offsetV} shown={wrap.offsetV.toFixed(2)} min="-1" max="1" step="0.01" disabled={!editable}
                 onLive={(offsetV) => setWrap({ offsetV }, { live: true })} onCommit={commit} />
             </div>
-            <label className="vehicles__check">
+            <label className="mockup__check">
               <input type="checkbox" checked={wrap.mirror} onChange={(event) => setWrap({ mirror: event.target.checked })} />
               <span>Mirror on the right side, so the design leads from the front on both sides</span>
             </label>
@@ -378,25 +373,31 @@ export const Vehicles = ({ brand, fonts, source }) => {
           </>}
           <input ref={wrapInput} type="file" hidden accept="image/png,image/jpeg,image/webp,image/svg+xml,.svg" onChange={fileChosen((file) => studio.current?.upload(file, { target: 'wrap' }))} />
         </section>
+
+        <section>
+          <h2>Scene</h2>
+          <Segmented label="Backdrop" value={project?.backdrop ?? 'studio'} onChange={run('setBackdrop')} options={Object.entries(BACKDROP_LABELS).map(([value, label]) => ({ value, label }))} />
+          <p className="field__hint">Behind the vehicle on the stage and in every export. Clothing has the same backdrops.</p>
+        </section>
         </fieldset>
         </div>
 
         <div role="tabpanel" id="vehicle-panel-artwork" aria-labelledby="vehicle-tab-artwork" hidden={panel !== 'artwork'}>
         <section className="vehicles__layers" aria-label="Artwork layers">
-          <div className="vehicles__section-heading"><h2>Artwork layers</h2><button type="button" className="button button--quiet" disabled={!editable} onClick={() => run('addLayer')()}>+ Add layer</button></div>
-          {[false, true].map((unplaced) => <div key={String(unplaced)} className="vehicles__layer-group">{unplaced && project?.layers?.some((layer) => layer.unplaced) && <h3>Unplaced artwork</h3>}{project?.layers?.filter((layer) => Boolean(layer.unplaced) === unplaced).map((layer) => <button type="button" className="vehicles__layer" key={layer.id} data-layer-id={layer.id} aria-pressed={project.selectedLayerId === layer.id} disabled={!editable} onClick={() => run('selectLayer')(layer.id)}><span className="vehicles__layer-symbol">{layer.unplaced ? '↪' : layer.visible ? '◈' : '○'}</span><span><strong>{layer.name}</strong><small>{layer.unplaced ? layer.unplacedReason : areas[layer.area]?.label ?? layer.area}{layer.locked ? ' · Locked' : ''}</small></span></button>)}</div>)}
+          <div className="mockup__heading"><h2>Artwork layers</h2><button type="button" className="button button--quiet" disabled={!editable} onClick={() => run('addLayer')()}>+ Add layer</button></div>
+          {[false, true].map((unplaced) => <div key={String(unplaced)} className="vehicles__layer-group">{unplaced && project?.layers?.some((layer) => layer.unplaced) && <h3>Unplaced artwork</h3>}{project?.layers?.filter((layer) => Boolean(layer.unplaced) === unplaced).map((layer) => <button type="button" className="mockup__layer vehicles__layer" key={layer.id} data-layer-id={layer.id} aria-pressed={project.selectedLayerId === layer.id} disabled={!editable} onClick={() => run('selectLayer')(layer.id)}><span className="vehicles__layer-symbol">{layer.unplaced ? '↪' : layer.visible ? '◈' : '○'}</span><span><strong>{layer.name}</strong><small>{layer.unplaced ? layer.unplacedReason : areas[layer.area]?.label ?? layer.area}{layer.locked ? ' · Locked' : ''}</small></span></button>)}</div>)}
           {selectedLayer && <>
             <Field label="Layer name"><input type="text" maxLength={100} value={selectedLayer.name} disabled={!editable} onChange={(event) => run('updateLayer')({ name: event.target.value })} /></Field>
-            <div className="vehicles__layer-flags"><label className="vehicles__check"><input type="checkbox" checked={selectedLayer.visible} disabled={!editable} onChange={(event) => run('updateLayer')({ visible: event.target.checked })} /><span>Visible</span></label><label className="vehicles__check"><input type="checkbox" checked={selectedLayer.locked} disabled={!editable} onChange={(event) => run('updateLayer')({ locked: event.target.checked })} /><span>Lock artwork</span></label></div>
-            <div className="vehicles__actions"><button type="button" className="button button--quiet" disabled={!editable} onClick={() => run('duplicateLayer')()}>Duplicate</button><button type="button" className="button button--quiet" disabled={!editable} onClick={() => run('moveLayer')(-1)}>Move down</button><button type="button" className="button button--quiet" disabled={!editable} onClick={() => run('moveLayer')(1)}>Move up</button><button type="button" className="button button--quiet" disabled={!editable} onClick={() => run('removeLayer')()}>Remove layer</button></div>
-            {selectedLayer.unplaced && <div className="vehicles__retained"><strong>Original placement preserved</strong><p>Stored artwork: {selectedLayer.placement.width.toFixed(2)} × {(selectedLayer.placement.width / (selectedLayer.aspect || 1)).toFixed(2)} m.</p><p>{selectedLayer.unplacedReason} Restore that configuration to recover it automatically, or place it on a chosen surface.</p><label className="field"><span className="field__label">New surface</span><select aria-label="New surface" value={Object.hasOwn(areas, remapArea) ? remapArea : 'left'} onChange={(event) => setRemapArea(event.target.value)}>{Object.entries(areas).map(([id, area]) => <option value={id} key={id}>{area.label}</option>)}</select></label><button type="button" className="button" disabled={!editable || selectedLayer.locked} onClick={() => run('remapLayer')(selectedLayer.id, Object.hasOwn(areas, remapArea) ? remapArea : 'left')}>Place on selected surface</button></div>}
+            <div className="vehicles__layer-flags"><label className="mockup__check"><input type="checkbox" checked={selectedLayer.visible} disabled={!editable} onChange={(event) => run('updateLayer')({ visible: event.target.checked })} /><span>Visible</span></label><label className="mockup__check"><input type="checkbox" checked={selectedLayer.locked} disabled={!editable} onChange={(event) => run('updateLayer')({ locked: event.target.checked })} /><span>Lock artwork</span></label></div>
+            <div className="mockup__row"><button type="button" className="button button--quiet" disabled={!editable} onClick={() => run('duplicateLayer')()}>Duplicate</button><button type="button" className="button button--quiet" disabled={!editable} onClick={() => run('moveLayer')(-1)}>Move down</button><button type="button" className="button button--quiet" disabled={!editable} onClick={() => run('moveLayer')(1)}>Move up</button><button type="button" className="button button--quiet" disabled={!editable} onClick={() => run('removeLayer')()}>Remove layer</button></div>
+            {selectedLayer.unplaced && <div className="mockup__warning"><strong>Original placement preserved</strong><p>Stored artwork: {selectedLayer.placement.width.toFixed(2)} × {(selectedLayer.placement.width / (selectedLayer.aspect || 1)).toFixed(2)} m.</p><p>{selectedLayer.unplacedReason} Restore that configuration to recover it automatically, or place it on a chosen surface.</p><label className="field"><span className="field__label">New surface</span><select aria-label="New surface" value={Object.hasOwn(areas, remapArea) ? remapArea : 'left'} onChange={(event) => setRemapArea(event.target.value)}>{Object.entries(areas).map(([id, area]) => <option value={id} key={id}>{area.label}</option>)}</select></label><button type="button" className="button" disabled={!editable || selectedLayer.locked} onClick={() => run('remapLayer')(selectedLayer.id, Object.hasOwn(areas, remapArea) ? remapArea : 'left')}>Place on selected surface</button></div>}
           </>}
         </section>
         <fieldset className="vehicles__fieldset" disabled={!layerEditable}>
         <section>
           <h2>Selected artwork</h2>
           <Segmented label="Logo" value={kind ?? 'fleet'} onChange={chooseKind} options={kindOptions} />
-          {snap?.preview && kind !== 'none' && <div className="vehicles__preview"><img src={snap.preview} alt="The logo artwork being placed" /></div>}
+          {snap?.preview && kind !== 'none' && <div className="mockup__preview"><img src={snap.preview} alt="The logo artwork being placed" /></div>}
           {(kind === 'logo' || kind === 'fleet') && logos.length > 0 && (
             <Field label="Logo">
               <Select value={project?.artwork.logo} options={logoOptions} onChange={(logo) => studio.current?.setArtwork({ logo })} />
@@ -410,7 +411,7 @@ export const Vehicles = ({ brand, fonts, source }) => {
               <input type="text" maxLength={80} spellCheck={false} placeholder="example.com" value={project.artwork.website} onChange={(event) => studio.current?.setArtwork({ website: event.target.value }, { live: true })} onBlur={commit} />
             </Field>
           </>}
-          <button type="button" className="button button--quiet vehicles__wide" onClick={() => uploadInput.current?.click()}>{project?.artwork.upload ? 'Replace uploaded logo…' : 'Upload a logo…'}</button>
+          <button type="button" className="button button--quiet mockup__wide" onClick={() => uploadInput.current?.click()}>{project?.artwork.upload ? 'Replace uploaded logo…' : 'Upload a logo…'}</button>
           <input ref={uploadInput} type="file" hidden accept="image/png,image/jpeg,image/webp,image/svg+xml,.svg" onChange={fileChosen((file) => studio.current?.upload(file))} />
           {kind === 'upload' && project.artwork.upload && <p className="field__hint">{project.artwork.upload.name}</p>}
           {kind === 'file' && letteringFiles.length > 1 && (
@@ -428,7 +429,7 @@ export const Vehicles = ({ brand, fonts, source }) => {
                 onLive={(width) => run('setPlacement')({ width }, { live: true })} onCommit={commit} />
               <Range label="Rotation" value={placement.rotation} shown={`${Math.round(placement.rotation)}°`} min="-180" max="180" step="1" disabled={!editable}
                 onLive={(rotation) => run('setPlacement')({ rotation }, { live: true })} onCommit={commit} />
-              <div className="vehicles__offsets">
+              <div className="mockup__grid2">
                 {[['u', 'Across'], ['v', 'Up']].map(([key, label]) => (
                   <Field key={key} label={`${label} (m)`}>
                     <input type="number" step="0.01" inputMode="decimal" value={Number(placement[key].toFixed(2))} disabled={!editable}
@@ -437,12 +438,12 @@ export const Vehicles = ({ brand, fonts, source }) => {
                 ))}
               </div>
               <p className="field__hint">{placement.width.toFixed(2)} × {(placement.width / (snap?.aspect || 1)).toFixed(2)} m on a vehicle shown {lengthOf(project.model)} m long: a visual mockup, not a measurement for cutting vinyl.</p>
-              <div className="vehicles__actions">
+              <div className="mockup__row">
                 <button type="button" className="button button--quiet" onClick={run('centre')} disabled={!editable}>Centre</button>
                 <button type="button" className="button button--quiet" onClick={run('fit')} disabled={!editable}>Fit to area</button>
                 <button type="button" className="button button--quiet" onClick={run('resetArea')} disabled={!editable}>Reset</button>
               </div>
-              <button type="button" className="button button--quiet vehicles__wide" onClick={run('copyToOtherSide')} disabled={!editable || !areas[OPPOSITE[project.area]]}>
+              <button type="button" className="button button--quiet mockup__wide" onClick={run('copyToOtherSide')} disabled={!editable || !areas[OPPOSITE[project.area]]}>
                 {areas[OPPOSITE[project.area]] ? `Copy to ${areas[OPPOSITE[project.area]].label.toLowerCase()}` : 'Copy to the other side'}
               </button>
             </>}
@@ -453,10 +454,7 @@ export const Vehicles = ({ brand, fonts, source }) => {
 
         <div role="tabpanel" id="vehicle-panel-review" aria-labelledby="vehicle-tab-review" hidden={panel !== 'review'}>
         <MockupProjects brandId={brand.id} kind="vehicle" project={project} disabled={!editable} resetKey={projectsResetKey} defaultName={`${brand.name} vehicle`} onOpen={(next) => studio.current?.applyProject(next, 'Saved project opened.')} onStatus={(text, error) => setMessage({ text, error })} />
-        <fieldset className="vehicles__fieldset" disabled={!editable}><section>
-          <h2>Scene</h2>
-          <Segmented label="Backdrop" value={project?.backdrop ?? 'studio'} onChange={run('setBackdrop')} options={Object.entries(BACKDROP_LABELS).map(([value, label]) => ({ value, label }))} />
-        </section>
+        <fieldset className="vehicles__fieldset" disabled={!editable}>
         <section><h2>Design handoff</h2><p className="field__hint">Export a four-view sheet with the selected configuration and each artwork layer’s dimensions.</p><button type="button" className="button" disabled={!editable} onClick={exportReview}>{reviewBusy ? 'Rendering review sheet…' : 'Export review sheet'}</button><p className="field__hint">This is a visual approval aid. Production templates and actual vehicle dimensions still need to be checked.</p></section>
         </fieldset>
         </div>

@@ -18,6 +18,8 @@ import { contentSize, hasStatusBar, screenHref } from '../../mockups/device-scre
 import { DEVICE_FILE_TYPES, MAX_UPLOAD, brandMockups, catalogFor, createProject, creditsOf, deviceFiles, finishLabel, mockupProject, validateProject } from '../../mockups/device-project.js'
 import { brandScreen } from '../../mockups/device-artwork.js'
 import { brandColours, vehicleLogos } from '../../mockups/vehicle-artwork.js'
+import { Swatches } from '../../mockups/StudioChrome.jsx'
+import '../../mockups/mockup-studio.css'
 import '../../mockups/devices.css'
 
 // The sets' files: an image is fetched when a mockup first uses it, a stylesheet when its set is.
@@ -85,16 +87,6 @@ const readUpload = async (file) => {
   const image = await loadImage(dataUrl)
   return { name: file.name.slice(0, 120), dataUrl, width: image.naturalWidth, height: image.naturalHeight, ...edgeColours(image) }
 }
-
-const Swatches = ({ label, colours, value, onPick, none }) => (
-  <div className="devices__swatches" role="group" aria-label={label}>
-    {none && <button type="button" className="devices__swatch devices__swatch--none" aria-label="Transparent" title="Transparent" aria-pressed={value == null} onClick={() => onPick(null)} />}
-    {colours.map(([hex, name]) => <button key={`${hex}-${name}`} type="button" className="devices__swatch" style={{ '--swatch': hex }} aria-label={name} title={name} aria-pressed={value === hex} onClick={() => onPick(hex)} />)}
-    {none && <label className="devices__swatch devices__swatch--custom" title="Another colour">
-      <input type="color" aria-label={`${label}: another colour`} value={value ?? '#ffffff'} onChange={(event) => onPick(event.target.value)} />
-    </label>}
-  </div>
-)
 
 export const Devices = ({ brand, fonts, source }) => {
   const catalog = useMemo(() => catalogFor(brand), [brand])
@@ -255,11 +247,11 @@ export const Devices = ({ brand, fonts, source }) => {
   }
 
   return (
-    <div className="view devices">
-      <section className="panel devices__stage-panel" aria-label="Device mockup">
-        <div className="devices__toolbar">
+    <div className="view mockup devices">
+      <section className="panel mockup__stage-panel" aria-label="Device mockup">
+        <div className="mockup__toolbar">
           <strong>{PRESETS[project.preset].label}</strong>
-          <div className="devices__files">
+          <div className="mockup__actions devices__files">
             <button type="button" className="button button--quiet" onClick={() => openInput.current?.click()}>Open…</button>
             <input ref={openInput} type="file" accept=".json,application/json" hidden onChange={fileChosen(open)} />
             <button type="button" className="button button--quiet" onClick={() => { download(JSON.stringify(project, null, 2), `${name}-mockup.json`, 'application/json'); setMessage({ text: 'Mockup saved. Open it again here to keep editing.', error: false }) }}>Save mockup</button>
@@ -271,22 +263,22 @@ export const Devices = ({ brand, fonts, source }) => {
         <div className="device-stage" data-ground={background ? 'colour' : 'none'}>
           {svg ? <SvgImage svg={svg} alt={`${brand.name} on ${project.slots.map((slot) => catalog[slot.device].label).join(', ')}`} /> : <p className="notice notice--error" role="alert">This mockup could not be drawn.</p>}
         </div>
-        {message.text && <p className={`device-stage__status${message.error ? ' device-stage__status--error' : ''}`} role={message.error ? 'alert' : 'status'}>{message.text}</p>}
-        <div className="devices__footer">
+        {message.text && <p className={`mockup__status device-stage__status${message.error ? ' mockup__status--error device-stage__status--error' : ''}`} role={message.error ? 'alert' : 'status'}>{message.text}</p>}
+        <div className="mockup__footer">
           <span>{Object.keys(catalog).length} devices, {variants} with their finishes and orientations · drawn in your browser, nothing is uploaded</span>
-          <span className="devices__credits">{credits.length
+          <span className="mockup__credits">{credits.length
             ? credits.map((entry) => <span key={entry.name}>Frame: {entry.url ? <a href={entry.url} target="_blank" rel="noopener noreferrer">{entry.name}</a> : entry.name} · {entry.licenceUrl ? <a href={entry.licenceUrl} target="_blank" rel="noopener noreferrer">{entry.licence}</a> : entry.licence}</span>)
             : 'Frames drawn for brandkit: no manufacturer’s artwork'}</span>
         </div>
       </section>
 
-      <aside className="panel devices__controls" aria-label="Mockup settings">
+      <aside className="panel mockup__controls devices__controls" aria-label="Mockup settings">
         {mockups.length > 0 && (
           <section>
             <h2>Brand mockups</h2>
-            <div className="devices__mockups">
+            <div className="mockup__designs">
               {mockups.map((mockup) => (
-                <button key={mockup.id} type="button" className="devices__mockup" aria-pressed={project.mockup === mockup.id}
+                <button key={mockup.id} type="button" className="mockup__design" aria-pressed={project.mockup === mockup.id}
                   onClick={() => { setProject(mockupProject(brand, mockup, catalog)); setMessage({ text: `${mockup.label ?? mockup.id} opened: ${brand.name}’s own mockup.`, error: false }) }}>
                   <strong>{mockup.label ?? mockup.id}</strong>
                   {mockup.description && <span>{mockup.description}</span>}
@@ -306,7 +298,7 @@ export const Devices = ({ brand, fonts, source }) => {
           <Segmented label="Canvas shape" value={project.canvas} onChange={(canvas) => change({ canvas })} options={Object.entries(CANVAS_LABELS).map(([value, label]) => ({ value, label, title: value === 'fit' ? 'As large as the devices need' : `A ${label} image` }))} />
           <span className="field__label">Background</span>
           <Swatches label="Background" colours={grounds} value={background} none onPick={(value) => change({ background: value ? { kind: 'colour', value } : { kind: 'transparent' } })} />
-          <label className="devices__check">
+          <label className="mockup__check">
             <input type="checkbox" checked={project.shadow} onChange={(event) => change({ shadow: event.target.checked })} />
             <span>Soft shadow under each device</span>
           </label>
@@ -352,7 +344,7 @@ export const Devices = ({ brand, fonts, source }) => {
                 {!device.css && device.finishes?.length > 1 && <>
                   <span className="field__label">Finish: {finishLabel(slot.finish)}</span>
                   <Swatches label={`Finish of device ${index + 1}`} value={finishOf(device, slot.finish, primary).body}
-                    colours={device.finishes.map((id) => [finishOf(device, id, primary).body, finishLabel(id), id])}
+                    custom={false} colours={device.finishes.map((id) => [finishOf(device, id, primary).body, finishLabel(id), id])}
                     onPick={(hex) => changeSlot(index, { finish: device.finishes.find((id) => finishOf(device, id, primary).body === hex) ?? slot.finish })} />
                 </>}
                 {device.css && device.finishes.length > 1 && <Field label="Colour">
@@ -362,11 +354,11 @@ export const Devices = ({ brand, fonts, source }) => {
                   options={[{ value: 'upright', label: 'Upright' }, { value: 'turned', label: 'On its side' }]} />}
                 <Segmented label="On the screen" value={slot.screen.kind} options={kinds}
                   onChange={(kind) => { if (kind === 'upload' && !slot.screen.upload) { uploadInputs.current[index]?.click(); return } setScreen(index, { kind }) }} />
-                <button type="button" className="button button--quiet devices__wide" onClick={() => uploadInputs.current[index]?.click()}>{slot.screen.upload ? 'Replace screenshot…' : 'Add a screenshot…'}</button>
+                <button type="button" className="button button--quiet mockup__wide" onClick={() => uploadInputs.current[index]?.click()}>{slot.screen.upload ? 'Replace screenshot…' : 'Add a screenshot…'}</button>
                 <input ref={(element) => { uploadInputs.current[index] = element }} type="file" hidden accept="image/png,image/jpeg,image/webp" onChange={fileChosen((file) => upload(index, file))} />
                 {(slot.screen.kind === 'upload' || slot.screen.kind === 'file') && <Segmented label="How the image fits" value={slot.screen.fit} onChange={(fit) => setScreen(index, { fit })}
                   options={[{ value: 'cover', label: 'Fill', title: 'Fills the screen from the top; anything beyond it is cropped' }, { value: 'contain', label: 'Fit', title: 'Shows the whole image, with bars where it does not reach' }]} />}
-                {hasStatusBar(device) && <label className="devices__check">
+                {hasStatusBar(device) && <label className="mockup__check">
                   <input type="checkbox" checked={slot.status} onChange={(event) => changeSlot(index, { status: event.target.checked })} />
                   <span>Status bar: the time, signal and battery above the screenshot, and the home bar below it</span>
                 </label>}

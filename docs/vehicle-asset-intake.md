@@ -184,3 +184,26 @@ its compatibility. Check the final source revision, saved-project round trip and
 A successful intake results in one named, evidenced vehicle variant with prepared surfaces and
 one explicitly supported accessory configuration. It remains a visual approval aid until a
 separate measured supplier template has qualified production dimensions.
+
+## Candidate sources
+
+Found while reviewing the Vehicles and Clothing tabs (November 2026). Licences were read on each
+source page or in the GLB's own `asset.copyright`; record the download URL and SHA-256 at
+intake as for the existing models. Every Innerscene part below is CC0, GLB, and (unless noted)
+has a single `paint` body material, the same material family as the crew-cab pickup.
+
+| Vehicle | Innerscene part (`innerscene.com/tools/library/3d-parts/…`) | Notes |
+| --- | --- | --- |
+| High-roof cargo van | `generic-high-roof-cargo-panel-van-cfef014e` | 90k triangles, 4.7 MB; `stripe1`/`stripe2` decals to hide. The fleet vehicle most often lettered. |
+| High-roof cargo van (alternative) | `high-roof-cargo-panel-van-c4d5145f` | 136k triangles; `paint`, `glass.001`, `chrome` as on the pickup |
+| Box truck | `7-5-t-class-box-truck-with-roll-up-door-12baea66` | 158k triangles; large flat sides for graphics |
+| Light delivery van, sedan | `delivery-van-131990b3`, `sedan-car-42109739` | ~16k triangles each, light like the lightweight SUV; body material named by colour |
+| Food truck, food trailer | `food-truck-step-van-6-5-m-with-serving-hatch-open-a6da553a`, `food-trailer-4-m-with-serving-hatch-249165f6` | Low-poly, with blank sign panels |
+| Minivan, estate, electric hatchback, taxi, coupe | `generic-minivan-mpv-ef315aef`, `generic-station-wagon-estate-car-dec07098`, `generic-electric-hatchback-6f7e33fa`, `generic-city-taxi-with-taxi-roof-sign-394afe2b`, `generic-two-door-coupe-f57c8670` | 113–128k triangles each |
+| Minibus, midi bus, city bus | `minibus-8-m-8f4e1345`, `midi-bus-10-5-m-b18bf6f2`, `battery-electric-city-bus-12-m-ec35c670` | Low-poly; white body and an accent material |
+| 53 ft semi-trailer | `semi-trailer-53-ft-dry-van-990423e4` | White trailer panels |
+| Cargo bike, e-bike, delivery scooter | `front-box-cargo-bike-48f88672`, `e-bike-pedal-assist-bicycle-with-frame-battery-ea702a44`, `delivery-scooter-3a92acd5` | Frame paint; the cargo bike's box is a natural brand panel |
+
+Not suitable: Kenney and Quaternius car packs (CC0 but stylised low-poly), Poly Haven (no road
+vehicles), Khronos sample cars (branded or concept), Sketchfab models of named makes (trade dress),
+and store licences (TurboSquid, CGTrader) that do not allow redistribution.
