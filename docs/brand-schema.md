@@ -1036,9 +1036,10 @@ with anything uncited).
 
 ## Vehicles
 
-The **Vehicles** tab puts a brand on brandkit's vehicles: a work truck with a high canopy
-(`truck-canopy`) or a service body (`truck-service`), a hatchback (`shc`) and two SUVs (`suv`,
-`compact`). The vehicles are brandkit's; a brand describes only what goes on them, as
+The **Vehicles** tab puts a brand on brandkit's vehicles: a crew-cab pickup (`pickup`), a
+hatchback (`shc`) and two SUVs (`suv`, `compact`). The procedural work trucks (`truck-canopy`,
+`truck-service`) remain valid in a livery for designs made with them, but new designs use the
+imported models. The vehicles are brandkit's; a brand describes only what goes on them, as
 **liveries** in `vehicles.liveries`. The tab lists them under **Brand designs** and opens a new
 mockup on the first.
 [vehicles.md](vehicles.md) is the full guide: making a brand's vehicle artwork, placing lettering,
@@ -1067,12 +1068,12 @@ and adding vehicles to brandkit.
 | Key | What it is |
 | --- | --- |
 | `id`, `label`, `description` | The livery's id (lower-case, digits, hyphens) and how the tab names and describes it. |
-| `model` | `truck-canopy`, `truck-service`, `shc`, `suv` or `compact`. |
+| `model` | `pickup`, `shc`, `suv` or `compact`; legacy `truck-canopy` or `truck-service`. |
 | `paint` | The body colour: a colour key or role of the brand, or `#rrggbb`. Default white. |
 | `backdrop` | `studio` (default), `dark`, `brand` or `outdoor`. |
 | `wrap` | `coverage` (`none`, `sides`, `rear` for the rear half: the canopy or service body on a truck, `full`) and one source: `file` (the brand's own artwork), `graphic` (`sweep`, `chevrons`, `stripes`, `two-tone`) with two `colours`, or `pattern` (an id in `patterns`). Optional `scale` (1–4), `offsetU` and `offsetV` (−1 to 1), `mirror` (default true: the right side mirrors the design so it leads from the front; set it false for artwork built from a logo, which is never flipped). |
 | `lettering` | What sits on top of the wrap: `file`, `logo` (a logo id as the tab lists it, such as `apex-horizontal/full-colour`) or `fleet` (`{ "logo", "tagline", "website" }`). |
-| `placements` | Where the lettering goes, by area: `u` across and `v` up from the area's centre, `width`, all in metres on the vehicle as shown, and `rotation` in degrees. The cars have `left`, `right`, `hood` and `rear`; the trucks have `left` and `right` (the doors), `left-body` and `right-body` (canopy or service body), `hood` and `rear`. A placement too large for its area is made to fit. |
+| `placements` | Where the lettering goes, by area: `u` across and `v` up from the area's centre, `width`, all in metres on the vehicle as shown, and `rotation` in degrees. The pickup has `left`, `right` (the cab), `left-bed`, `right-bed`, `hood` and `rear`; the cars have `left`, `right`, `hood` and `rear`; the legacy trucks have `left` and `right` (the doors), `left-body` and `right-body` (canopy or service body), `hood` and `rear`. A placement too large for its area is made to fit. |
 | `area` | The area selected when the livery opens. |
 
 Wrap artwork is drawn for the vehicle's **left** side: its front at the artwork's left edge, its
@@ -1081,6 +1082,41 @@ rear at the right. It is fitted to cover each panel it wraps (cropped, never str
 SVG, PNG, JPEG or WebP inside the brand's folder, and are inspected like an upload: no scripts,
 no external references. A livery is checked with the rest of the brand (`brandkit check`).
 
+
+## Clothing
+
+The **Clothing** tab puts a brand on brandkit's garments (for now one: a fitted zip hoodie,
+`zip-hoodie`). The garments are brandkit's; a brand describes only what goes on them, as
+**designs** in `apparel.designs`, the way `vehicles.liveries` does for vehicles and
+`devices.mockups` for devices. The tab lists them under **Brand designs** and opens a new
+mockup on the first. [apparel.md](apparel.md) is the full guide.
+
+```json
+"apparel": {
+  "designs": [{
+    "id": "staff-hoodie",
+    "label": "Staff hoodie",
+    "description": "Embroidered symbol on the chest, the full logo across the back.",
+    "product": "zip-hoodie",
+    "colour": "primary",
+    "size": "M",
+    "layers": [
+      { "name": "Chest", "logo": "symbol/white", "area": "left-chest", "method": "embroidery", "width": 70 },
+      { "name": "Back", "area": "back", "width": 240, "y": -20 }
+    ]
+  }]
+}
+```
+
+| Key | What it is |
+| --- | --- |
+| `id`, `label`, `description` | The design's id (lower-case, digits, hyphens) and how the tab names and describes it. |
+| `product` | The garment: `zip-hoodie` (the default). |
+| `colour` | The garment colour: a colour key or role of the brand, or `#rrggbb`. Default navy. |
+| `size` | The preview size: `S`, `M` (default), `L`, `XL` or `XXL`. A visual scale, not supplier grading. |
+| `layers` | Up to 24, each with an `area` (`left-chest`, `right-chest`, `back`, `left-sleeve`, `right-sleeve`), a `width` in millimetres (10 to 600), optional `x` and `y` (mm from the area's centre, within 300) and `rotation` (degrees), a `logo` (a logo id as the tab lists it; the brand's first logo where it is left out or not found), a `method` (`print`, `dtf`, `embroidery`, `patch`; default `print`) and a `name`. A layer too large for its area is made to fit. |
+
+Designs are checked with the rest of the brand (`brandkit check`).
 
 ## Devices
 

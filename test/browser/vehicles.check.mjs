@@ -48,7 +48,7 @@ try {
   await page.goto(url.href)
   const stage = page.locator('.vehicle-stage')
   const ready = async () => { await page.waitForFunction(() => {
-    const save = [...document.querySelectorAll('.vehicles__files button')].find((button) => button.textContent === 'Save JSON')
+    const save = [...document.querySelectorAll('.vehicles__files button')].find((button) => button.textContent === 'Save mockup')
     const element = document.querySelector('.vehicle-stage')
     return Boolean(element?.dataset.preview === 'model' && ['webgl', 'software3d'].includes(element.dataset.renderer) && element.querySelector('canvas') && save && !save.disabled)
   }, null, { timeout: 180000 }); await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))) }
@@ -69,7 +69,7 @@ try {
     await task('product')
     await page.getByRole('button', { name: `Choose ${label}`, exact: true }).click()
     await ready()
-    assert.equal(await page.locator('.vehicles__summary h1').textContent(), label)
+    assert.equal(await page.locator('.mockup__title strong').textContent(), label)
     await task('artwork')
     // Foreign-model layers are deliberately retained. Start a new placement on this model.
     if (!(await stage.getAttribute('data-active-area'))) {

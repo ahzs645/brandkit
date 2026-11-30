@@ -1,0 +1,105 @@
+/* The frame every mockup tab shares (Devices, Vehicles, Clothing): the stage beside its
+   settings, a toolbar with the title and the file actions, a status strip and a footer with the
+   credits under the stage. Each tab's own stylesheet styles only what is inside its stage. */
+.mockup { grid-template-columns: minmax(0, 1fr) 340px; align-items: start; }
+.mockup__stage-panel { padding: 0; overflow: hidden; display: grid; position: sticky; top: calc(var(--masthead-h) + 12px); }
+.mockup__toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 12px; border-bottom: 1px solid var(--line); }
+.mockup__title { display: grid; gap: 1px; min-width: 0; }
+.mockup__title span { font-size: 12px; color: var(--ink-muted); }
+.mockup__actions { display: flex; flex-wrap: wrap; gap: 6px; margin-left: auto; }
+.mockup__tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 8px 12px; border-bottom: 1px solid var(--line); background: var(--surface); }
+.mockup__tools fieldset { min-width: 0; border: 0; padding: 0; margin: 0; }
+.mockup__tools fieldset:disabled { opacity: .5; }
+.mockup__tools-note { font-size: 12px; color: var(--ink-muted); }
+.mockup__history { display: flex; gap: 6px; margin-left: auto; }
+.mockup__status { margin: 0; padding: 10px 14px; font-size: 12.5px; border-top: 1px solid var(--line); }
+.mockup__status--error { background: #fde4e1; color: #7a1c13; }
+.mockup__footer { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px 16px; padding: 10px 14px; font-size: 12px; border-top: 1px solid var(--line); color: var(--ink-faint); }
+.mockup__footer a { color: inherit; }
+.mockup__credits { display: flex; flex-wrap: wrap; gap: 4px 14px; justify-content: flex-end; }
+.mockup__recovery { display: grid; gap: 8px; margin: 0; padding: 10px 14px; font-size: 12.5px; border-bottom: 1px solid var(--line); }
+.mockup__recovery p { margin: 0; }
+
+/* Camera views, laid over the top left of a 3D stage. */
+.mockup__views { position: absolute; z-index: 1; top: 10px; left: 10px; display: flex; flex-wrap: wrap; gap: 4px; }
+.mockup__views button { min-height: var(--control-h-sm); border: 0; padding: 4px 12px; border-radius: 999px; background: rgba(255, 255, 255, 0.86); color: #16181c; font-size: var(--button-font-sm); line-height: 1.25; cursor: pointer; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.12); }
+.mockup__views button[aria-pressed='true'] { background: #16181c; color: #fff; }
+.mockup__views button:disabled { opacity: .55; cursor: default; }
+
+/* The settings: plain sections, or task tabs above panels. */
+.mockup__controls { display: grid; gap: 22px; }
+.mockup__controls section { display: grid; gap: 10px; }
+.mockup__controls h2 { margin: 0; font-size: 15px; }
+.mockup__controls h3 { margin: 0; font-size: 13px; }
+.mockup__controls .segmented { display: flex; flex-wrap: wrap; overflow: visible; }
+.mockup__controls .segmented button { flex: 1 1 auto; }
+.mockup__controls :is(input[type='text'], input[type='number'], input[type='search'], select) { width: 100%; }
+.mockup__controls input[type='range'] { width: 100%; }
+.mockup__controls--tabs { padding: 0; gap: 0; overflow: hidden; }
+.mockup__controls--tabs [role='tabpanel'] { padding: 18px; display: grid; gap: 24px; align-content: start; }
+.mockup [hidden] { display: none !important; }
+.mockup__tabs { display: grid; grid-template-columns: repeat(var(--tabs, 4), 1fr); background: var(--surface); border-bottom: 1px solid var(--line); }
+.mockup__tabs button { min-height: 48px; padding: 9px 5px; background: transparent; border: 0; border-bottom: 2px solid transparent; color: var(--ink-muted); font-size: var(--button-font); font-weight: 600; cursor: pointer; }
+.mockup__tabs button[aria-selected='true'] { color: var(--ink); border-bottom-color: var(--ink); background: var(--page); }
+.mockup__count { display: inline-grid; place-items: center; border-radius: 50%; background: #e8c886; color: #403117; width: 16px; height: 16px; font-size: 10px; margin-left: 4px; }
+.mockup__swatches { display: flex; flex-wrap: wrap; gap: 6px; }
+.mockup__swatch { width: var(--control-h-sm); height: var(--control-h-sm); padding: 0; border-radius: 50%; border: 1px solid var(--line); background: var(--swatch); cursor: pointer; }
+.mockup__swatch[aria-pressed='true'] { outline: 2px solid var(--ink); outline-offset: 2px; }
+.mockup__swatch--none { background: repeating-conic-gradient(var(--track) 0% 25%, var(--surface) 0% 50%) 50% / 10px 10px; }
+.mockup__swatch--custom { position: relative; overflow: hidden; background: conic-gradient(#e33, #ec3, #3c5, #3ae, #93e, #e33); }
+.mockup__swatch--custom input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+.mockup__check { display: flex; gap: 8px; align-items: flex-start; font-size: 13.5px; line-height: 20px; cursor: pointer; }
+.mockup__check input { margin-top: 2px; }
+.mockup__wide { width: 100%; }
+.mockup__row { display: flex; flex-wrap: wrap; gap: 6px; }
+.mockup__grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.mockup__heading { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.mockup__preview { display: grid; place-items: center; height: 96px; padding: 10px; border-radius: var(--radius-sm); background: repeating-conic-gradient(var(--track) 0% 25%, var(--surface) 0% 50%) 50% / 16px 16px; }
+.mockup__preview img { max-width: 100%; max-height: 100%; }
+.mockup__note { margin: 0; padding: 10px 12px; font-size: 12px; line-height: 1.5; border-radius: var(--radius-sm); background: var(--surface); color: var(--ink-muted); }
+.mockup__note strong { display: block; color: var(--ink); margin-bottom: 2px; }
+.mockup__warning { display: grid; gap: 8px; padding: 12px; background: #fbf3e2; border: 1px solid #dfc996; border-radius: var(--radius-sm); color: #57411a; font-size: 12px; }
+.mockup__warning p { margin: 0; line-height: 1.5; }
+
+/* A brand's own designs (device mockups, vehicle liveries, clothing designs). */
+.mockup__designs { display: grid; gap: 6px; }
+.mockup__design { display: grid; gap: 2px; text-align: left; padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--page); color: var(--ink); cursor: pointer; }
+.mockup__design span { font-size: 12px; color: var(--ink-muted); }
+.mockup__design[aria-pressed='true'] { border-color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); }
+.mockup__design:disabled { opacity: 0.6; cursor: default; }
+
+/* Layers: one row each, selected with a bar at its left. */
+.mockup__layers { display: grid; gap: 6px; }
+.mockup__layer { width: 100%; display: flex; gap: 10px; align-items: center; text-align: left; padding: 11px; background: var(--page); border: 1px solid var(--line); color: var(--ink); border-radius: var(--radius-sm); cursor: pointer; }
+.mockup__layer[aria-pressed='true'], .mockup__layer.is-selected { box-shadow: inset 3px 0 0 var(--ink); border-color: var(--ink); }
+.mockup__layer strong, .mockup__layer small { display: block; overflow-wrap: anywhere; }
+.mockup__layer strong { font-size: 13px; }
+.mockup__layer small { font-size: 11px; margin-top: 4px; color: var(--ink-muted); line-height: 1.45; }
+
+/* The model library (ModelCatalog.jsx). */
+.model-catalog { display: grid; gap: 10px; }
+.model-catalog p { margin: 0; }
+.model-catalog__filters { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; }
+.model-catalog__cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; }
+.model-catalog__card { position: relative; border: 1px solid var(--line); border-radius: var(--radius-sm); overflow: hidden; background: var(--page); }
+.model-catalog__card[data-selected='true'] { border-color: var(--ink); box-shadow: 0 0 0 1px var(--ink); }
+.model-catalog__choose { padding: 13px 10px 12px; width: 100%; height: 100%; text-align: left; border: 0; background: transparent; color: var(--ink); cursor: pointer; display: grid; align-content: start; gap: 5px; }
+.model-catalog__choose img { width: calc(100% + 20px); max-width: none; margin: -13px -10px 5px; aspect-ratio: 1.6; object-fit: cover; background: #e1e4e7; }
+.model-catalog__choose strong { font-size: 12px; line-height: 1.4; }
+.model-catalog__choose span { font-size: 10px; color: var(--ink-muted); line-height: 1.5; }
+.model-catalog__choose small { font-size: 9px; text-transform: uppercase; letter-spacing: .035em; color: var(--ink-faint); }
+.model-catalog__favourite { position: absolute; right: 4px; top: 2px; border: 0; border-radius: 50%; background: transparent; color: var(--ink-muted); cursor: pointer; width: var(--control-h-sm); height: var(--control-h-sm); padding: 0; font-size: 20px; }
+.model-catalog__favourite[aria-pressed='true'] { color: #977324; }
+
+@media (min-width: 1001px) { .mockup__controls--tabs { max-height: calc(100vh - var(--masthead-h) - 36px); overflow: auto; } .mockup__tabs { position: sticky; top: 0; z-index: 3; } }
+@media (max-width: 1000px) {
+  .mockup { grid-template-columns: minmax(0, 1fr); }
+  .mockup__stage-panel { position: static; }
+  .model-catalog__cards { grid-template-columns: repeat(auto-fit, minmax(145px, 1fr)); }
+}
+@media (max-width: 600px) {
+  .mockup__actions, .mockup__history { margin-left: 0; }
+  .mockup__toolbar { gap: 7px; padding: 9px; }
+  .mockup__footer { font-size: 10px; padding: 8px 10px; }
+  .mockup__footer .mockup__hint { display: none; }
+}

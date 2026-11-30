@@ -73,7 +73,7 @@ brandkit draws the whole kit from it:
 - **Vehicles**: four imported 3D assets for new designs—a crew-cab pickup, hatchback and two
   SUVs—with catalogue thumbnails rendered from their source models. The pickup's **Open bed**
   and **Tonneau cover** choices hide or show its original cover components. **3D** and **2D
-  elevations** share the same meshes and artwork; the latter uses an orthographic camera. When
+  views** share the same meshes and artwork; the latter uses an orthographic camera. When
   WebGL is unavailable, a software 3D renderer draws that same scene with simpler lighting.
   Independent artwork layers support original brand logos, fleet lettering, brand files and
   uploads, with placement, rotation, visibility and locking. A **wrap** covers the painted body
@@ -87,6 +87,13 @@ brandkit draws the whole kit from it:
   These are generic visualization assets, with no qualified F-150, Tacoma or canopy SKU and no
   production cutting template. A brand can carry `vehicles.liveries`; see
   [docs/vehicles.md](docs/vehicles.md) for the workflow, compatibility and asset intake.
+- **Clothing**: an imported 3D garment (a fitted zip hoodie from MakeHuman's CC-BY asset packs)
+  with the brand's own logos projected onto its surface as independent layers: chest, back and
+  sleeve areas sized in millimetres, print, DTF, embroidery and patch previews, colour and preview
+  size, 3D and 2D views of the same mesh, named browser projects, JSON, PNG and a front/back
+  review sheet. A brand can carry its own designs in `apparel.designs`; see
+  [docs/apparel.md](docs/apparel.md). Devices, Vehicles and Clothing share one layout: the stage
+  with Open…, Save mockup and Export PNG above it, and the settings beside it.
 - **Devices**: the brand's screens in device frames: 102 to choose from. 21 are brandkit's own
   (phones, tablets, laptops, monitors, windows, watches and a television, drawn in code so a
   scene can mix them freely, in five finishes and two orientations); the rest are named devices

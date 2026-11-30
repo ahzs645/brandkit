@@ -25,7 +25,7 @@ try {
     await page.waitForSelector('.apparel-stage[data-ready="true"]', { timeout: 180000 })
     await page.waitForTimeout(250)
   }
-  const section = (name) => page.getByRole('navigation', { name: 'Clothing inspector' }).getByRole('button', { name, exact: true }).click()
+  const section = (name) => page.getByRole('tablist', { name: 'Clothing tasks' }).getByRole('tab', { name, exact: true }).click()
   const draft = () => page.evaluate(() => JSON.parse(localStorage.getItem('brandkit-apparel-draft:northwind')))
   await settled()
   let initial = await draft()
@@ -44,7 +44,7 @@ try {
   await settled()
   assert.equal(await page.locator('.apparel-stage').getAttribute('data-layers'), '0')
   await page.getByRole('button', { name: 'Show Brand lockup', exact: true }).click()
-  await page.getByRole('button', { name: '+ Add', exact: true }).click()
+  await page.getByRole('button', { name: '+ Add layer', exact: true }).click()
   await page.getByRole('textbox', { name: 'Layer name', exact: true }).fill('Back identity')
   const options = await page.getByRole('combobox', { name: 'Garment brand artwork' }).locator('option').evaluateAll((items) => items.map((item) => item.value))
   const other = options.find((id) => id !== initial.layers[0].logo)
@@ -108,7 +108,7 @@ try {
   assert.deepEqual(await draft(), beforeFailedOpen)
 
   const jsonPromise = page.waitForEvent('download')
-  await page.getByRole('button', { name: 'Download JSON', exact: true }).click()
+  await page.getByRole('button', { name: 'Save mockup', exact: true }).click()
   const json = await jsonPromise
   const jsonText = await readFile(await json.path(), 'utf8')
   assert.deepEqual(validateApparelProject(JSON.parse(jsonText)), await draft())
@@ -120,7 +120,7 @@ try {
   assert.equal(png.readUInt32BE(20), await page.locator('.apparel-stage').evaluate((element) => Math.round(1600 * element.clientHeight / element.clientWidth)))
 
   const sheetPromise = page.waitForEvent('download')
-  await page.getByRole('button', { name: 'Download review sheet', exact: true }).click()
+  await page.getByRole('button', { name: 'Export review sheet', exact: true }).click()
   const sheet = await readFile(await (await sheetPromise).path(), 'utf8')
   assert.ok(sheet.includes('80 ×'))
   assert.ok(sheet.includes('Elvaerwyn'))
@@ -135,7 +135,7 @@ try {
   assert.notEqual(await page.locator('.apparel-stage canvas').evaluate((canvas) => canvas.toDataURL()), frontPixels, 'front and back use different views of the mesh')
   await page.screenshot({ path: `${screenshotDir}/apparel-orthographic-back.png`, fullPage: true })
 
-  await page.getByRole('button', { name: '3D preview', exact: true }).click()
+  await page.getByRole('button', { name: '3D', exact: true }).click()
   await section('Artwork')
   await page.setViewportSize({ width: 390, height: 844 })
   await settled()

@@ -2,7 +2,7 @@
 
 The **Vehicles** tab offers four imported 3D assets for new designs: a crew-cab pickup, a
 hatchback and two SUVs. Their catalogue thumbnails are rendered from the source GLBs. **3D**
-and **2D elevations** use the same loaded meshes, configuration, original artwork and decal
+and **2D views** use the same loaded meshes, configuration, original artwork and decal
 geometry; changing to elevations selects an orthographic camera. When WebGL is unavailable,
 a software 3D renderer draws the same scene with simpler lighting.
 
@@ -37,7 +37,7 @@ evidence needed for a named vehicle and fitted accessory.
 | **Artwork recovery** | Layers retain their original model, component configuration and placement. Changing vehicle or removing a legacy surface moves affected layers into **Unplaced artwork**. Restoring the same surface restores them; explicit remapping places them on a different surface. Open/tonneau uses the same six painted pickup areas. |
 | **Wrap** | **Sides**, **Rear half** or **Full body** coverage, using brand graphics, patterns, brand files or uploads. Scale, offsets and mirroring remain separate from the independent lettering layers. |
 | **Brand designs** | Current imported-model liveries can start a new design. Existing `brand.vehicles.liveries` definitions remain compatible, and shared lettering migrates into independently editable layers, one per saved placement. Legacy procedural liveries are excluded from the new-design picker. |
-| **Scene and interaction** | Studio, dark, brand and outdoor backdrops. Choose **3D** for perspective/orbit or **2D elevations** for parallel left, right, front, rear and above views of the same model. Drag artwork, use resize/rotation handles, nudge with arrow keys or enter numbers. |
+| **Scene and interaction** | Studio, dark, brand and outdoor backdrops. Choose **3D** for perspective/orbit or **2D views** for parallel left, right, front, rear and above views of the same model. Drag artwork, use resize/rotation handles, nudge with arrow keys or enter numbers. |
 | **Renderer fallback** | WebGL and the software 3D renderer share the loaded scene, camera, mesh transforms, depth, texture coordinates and decals. The software renderer uses simpler lighting without environment reflections or shadow maps. |
 | **Saved projects** | Named projects in the browser, explicit **Save as new** and **Update saved**, revision checks against stale updates, undo/redo, per-brand draft recovery, and portable JSON import/export. |
 | **Review exports** | A 2400 × 1500 PNG without editor guides, or an SVG sheet containing four rendered PNGs and layer dimensions. Perspective review includes perspective, left, right and rear; elevation review includes left, right, front and rear. Required model credit remains in exported renders. |
@@ -69,7 +69,7 @@ the product adapter.
 1. **Product:** search the four-model library, choose a vehicle, or start from one of the brand's
    imported-model liveries. New drafts use the first eligible livery, otherwise the imported
    pickup with an open bed and fleet lettering. Favourites and recently used vehicles help find
-   it again. Use **3D** or **2D elevations** above the stage to choose the projection.
+   it again. Use **3D** or **2D views** above the stage to choose the projection.
 2. **Configure:** choose **Open bed** or **Tonneau cover** for the pickup, then set body paint and
    any wrap. Both choices use the same source asset; its existing bed floor, walls and tailgate
    stay in place. Canopy sides, racks and separate canopy paint are legacy controls, shown only
@@ -87,7 +87,7 @@ the product adapter.
    review sheet. **Update saved** replaces the selected saved revision; **Save as new** keeps a
    separate alternative. A stale update from another tab is rejected, with instructions to
    reopen or save a new project.
-6. **Portable files:** **Save JSON** downloads the project; **Open…** imports it. **Export PNG**
+6. **Portable files:** **Save mockup** downloads the project; **Open…** imports it. **Export PNG**
    captures the current camera. These toolbar actions are available without leaving the stage.
 
 The saved-project list is local to the browser. Download JSON to move work to another browser or
@@ -332,7 +332,7 @@ selection. Maintain these contracts for recovery; use imported source geometry f
 
 **One model, two projections.** `vehicle-studio.js` loads the source GLB once, applies its source
 component configuration and normalises the display size. **3D** uses a perspective camera;
-**2D elevations** uses an orthographic camera over that same scene. Paint, wraps, original
+**2D views** uses an orthographic camera over that same scene. Paint, wraps, original
 artwork textures, decal meshes and placement coordinates remain shared. Side, opposite, front,
 rear and above are camera directions, not separately drawn vehicle assets.
 
@@ -439,7 +439,9 @@ resolution pass. This cache is bounded by entry count, not a measured memory bud
 | [`src/mockups/imported-pickup.js`](../src/mockups/imported-pickup.js) | Visibility-only adapter for the 19 original tonneau nodes |
 | [`src/mockups/work-truck.js`](../src/mockups/work-truck.js) | Legacy procedural pickup/service geometry retained for saved projects |
 | [`src/mockups/vehicle-configuration.js`](../src/mockups/vehicle-configuration.js) | Imported open/tonneau choices and legacy configuration/surface compatibility |
-| [`src/mockups/VehicleCatalog.jsx`](../src/mockups/VehicleCatalog.jsx) | Search, category, favourites and recently used catalogue controls |
+| [`src/mockups/VehicleCatalog.jsx`](../src/mockups/VehicleCatalog.jsx) | The vehicles offered for new designs, as catalogue entries |
+| [`src/mockups/ModelCatalog.jsx`](../src/mockups/ModelCatalog.jsx) | Search, category, favourites and recently used catalogue, shared with Clothing |
+| [`src/mockups/StudioChrome.jsx`](../src/mockups/StudioChrome.jsx), [`mockup-studio.css`](../src/mockups/mockup-studio.css) | Task tabs, swatches and the stage frame shared by Devices, Vehicles and Clothing |
 | [`src/mockups/MockupProjects.jsx`](../src/mockups/MockupProjects.jsx) | Shared named-project library UI for vehicles and clothing |
 | [`src/mockups/mockup-project-store.js`](../src/mockups/mockup-project-store.js) | Transactional IndexedDB snapshots with revision checks |
 | [`src/mockups/vehicle-review-sheet.js`](../src/mockups/vehicle-review-sheet.js) | Four rendered views, configuration and layer dimensions in an SVG sheet |
