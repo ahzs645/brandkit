@@ -1,9 +1,11 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { logoDocument, symbolDocument } from '../../engine/artwork.js'
 import { colour, colourName, isDark, rgb } from '../../engine/brand.js'
+import { aboutOf, SOCIAL_KIND_LABELS, SOCIAL_KINDS, socialCounts, socialOf, storyOf } from '../../engine/guidelines.js'
 import { changesArtwork, mergePatch } from '../../engine/revisions.js'
 import { colourEntries } from '../colours.js'
 import { Downloads, Field, Segmented, Select, SvgImage } from '../ui.jsx'
+import '../guidelines.css'
 import { SignatureStage } from './Signatures.jsx'
 import { Typography } from './Typography.jsx'
 import { OrganizationSources } from './Organization.jsx'
@@ -47,6 +49,149 @@ const History = ({ brand, fonts, logo }) => {
           {archive.map((entry) => <HistoryEntry key={entry.id ?? entry.version} brand={brand} fonts={fonts} logo={logo} entry={entry} />)}
         </div>
       )}
+    </section>
+  )
+}
+
+// --- The reader-facing guidance: each section shows only when the brand has written it -----------
+
+/** What the brand stands for and what this guide is for. */
+const About = ({ brand }) => {
+  const about = aboutOf(brand)
+  if (!about.given) return null
+  return (
+    <section className="panel about" aria-labelledby="about-head">
+      <div>
+        <h2 id="about-head">About {brand.name}</h2>
+        {about.mission && <p className="about__mission">{about.mission}</p>}
+        {about.tagline && <p className="about__tagline">{about.tagline}</p>}
+      </div>
+      {about.values.length > 0 && <div>
+        <h3>What we value</h3>
+        <ul className="about__values">
+          {about.values.map((value, index) => <li key={`${value.title}-${index}`}><strong>{value.title}</strong>{value.text && <span>{value.text}</span>}</li>)}
+        </ul>
+      </div>}
+      <div>
+        <h3>What this guide is for</h3>
+        <ul className="about__list">{about.purpose.map((line, index) => <li key={index}>{line}</li>)}</ul>
+        {about.audience && <p className="about__audience">{about.audience}</p>}
+      </div>
+    </section>
+  )
+}
+
+/** Who drew the logo, when, in which colour and on what grid, and why. */
+const LogoStory = ({ brand }) => {
+  const story = storyOf(brand)
+  if (!story.given) return null
+  const facts = [
+    story.designer && ['Designer', story.designer],
+    story.year && ['Year', story.year],
+    story.keyHex && ['Key colour', <span className="story__key"><span className="story__dot" style={{ background: story.keyHex }} />{story.keyName} <code>{story.keyHex}</code></span>],
+    story.grid && ['Grid', story.grid]
+  ].filter(Boolean)
+  return (
+    <section className="panel">
+      <h2>The story</h2>
+      <div className="story">
+        {story.text && <p className="story__text">{story.text}</p>}
+        {facts.length > 0 && <dl className="facts">
+          {facts.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}
+        </dl>}
+      </div>
+    </section>
+  )
+}
+
+/** A short "Copied" in place of the label after a copy. */
+const useCopied = () => {
+  const [copied, setCopied] = useState(null)
+  useEffect(() => { if (!copied) return undefined; const timer = setTimeout(() => setCopied(null), 1600); return () => clearTimeout(timer) }, [copied])
+  const copy = (id, text) => navigator.clipboard?.writeText(text).then(() => setCopied(id), () => {})
+  return [copied, copy]
+}
+
+const hostOf = (url) => { try { return new URL(url).host.replace(/^www\./, '') } catch { return url } }
+
+// Typing "/" anywhere outside a field jumps to the search box, as on most guide sites.
+const useSlashFocus = (ref) => useEffect(() => {
+  const onKey = (event) => {
+    if (event.key !== '/' || event.metaKey || event.ctrlKey || event.altKey) return
+    const target = event.target
+    if (target?.isContentEditable || /^(input|textarea|select)$/i.test(target?.tagName ?? '')) return
+    event.preventDefault()
+    ref.current?.focus()
+  }
+  document.addEventListener('keydown', onKey)
+  return () => document.removeEventListener('keydown', onKey)
+}, [ref])
+
+/** Every account the brand keeps, searchable and filtered by kind, each link ready to copy. */
+const SocialProfiles = ({ brand }) => {
+  const accounts = socialOf(brand)
+  const [query, setQuery] = useState('')
+  const [kind, setKind] = useState('all')
+  const [copied, copy] = useCopied()
+  const search = useRef(null)
+  useSlashFocus(search)
+  if (!accounts.length) return null
+  const counts = socialCounts(brand)
+  const words = query.trim().toLowerCase()
+  const shown = accounts.filter((account) => (kind === 'all' || account.kind === kind) && (!words || [account.label, account.handle, account.url, account.network].some((value) => value?.toLowerCase().includes(words))))
+  const kinds = ['all', ...SOCIAL_KINDS.filter((entry) => counts[entry])]
+  return (
+    <section className="panel" aria-labelledby="social-head">
+      <div className="panel__head">
+        <h2 id="social-head">Social profiles</h2>
+        <p className="muted">Every official {brand.name} account. If it is not listed here, it is not ours.</p>
+      </div>
+      <div className="social__controls">
+        <label className="social__search">
+          <span className="visually-hidden">Search accounts</span>
+          <input ref={search} type="search" value={query} placeholder="Search accounts" onChange={(event) => setQuery(event.target.value)} onKeyDown={(event) => { if (event.key === 'Escape') { setQuery(''); event.currentTarget.blur() } }} />
+          {!query && <kbd aria-hidden="true">/</kbd>}
+        </label>
+        {kinds.length > 2 && <div className="social__filters" role="group" aria-label="Filter by kind">
+          {kinds.map((entry) => <button key={entry} type="button" className="button button--quiet" aria-pressed={kind === entry} onClick={() => setKind(entry)}>{entry === 'all' ? 'All' : SOCIAL_KIND_LABELS[entry]} <span className="social__count">{counts[entry]}</span></button>)}
+        </div>}
+      </div>
+      {shown.length ? <ul className="social__list">
+        {shown.map((account) => (
+          <li key={account.id} className="social__item">
+            <a href={account.url} target="_blank" rel="noopener noreferrer">{account.label} ↗</a>
+            <span className="social__handle">{account.handle ?? hostOf(account.url)}</span>
+            <span className="social__meta">
+              <span>{SOCIAL_KIND_LABELS[account.kind] ?? account.kind}</span>
+              <button type="button" className="social__copy" onClick={() => copy(account.id, account.url)} aria-label={`Copy link to ${account.label}`}><span aria-live="polite">{copied === account.id ? 'Copied' : 'Copy link'}</span></button>
+            </span>
+          </li>
+        ))}
+      </ul> : <p className="muted social__empty">No account matches “{query.trim()}”.</p>}
+    </section>
+  )
+}
+
+/** Answers for press and partners, and who to ask for anything else. */
+const Press = ({ brand }) => {
+  const { press, contact } = aboutOf(brand)
+  if (!press.length && !contact.email && !contact.url) return null
+  return (
+    <section className="panel" aria-labelledby="press-head">
+      <div className="panel__head">
+        <h2 id="press-head">Media and press</h2>
+        {press.length > 0 && <p className="muted">Common questions, answered.</p>}
+      </div>
+      <div className={press.length ? 'press' : undefined}>
+        {press.length > 0 && <div className="press__faq">
+          {press.map((entry, index) => <details key={index}><summary>{entry.question}</summary><p>{entry.answer}</p></details>)}
+        </div>}
+        {(contact.email || contact.url) && <div className="press__contact">
+          <h3>Contact</h3>
+          {contact.email && <a href={`mailto:${contact.email}`}>{contact.email}</a>}
+          {contact.url && <a href={contact.url} target="_blank" rel="noopener noreferrer">{hostOf(contact.url)} ↗</a>}
+        </div>}
+      </div>
     </section>
   )
 }
@@ -129,6 +274,8 @@ export const Overview = ({ brand, base = brand, fonts, source, revision, onRevis
 
       {!revision && <History brand={brand} fonts={fonts} logo={brand.families?.length ? { family: brand.families[0].id, layout: 'horizontal', colourKey: brand.rasterColours?.[0] ?? 'black' } : { signature: brand.signatures?.[0]?.id, colourway: brand.defaultColourway }} />}
 
+      <About brand={brand} />
+
       <section className="split">
         <div className="panel">
           <h2>Colour</h2>
@@ -149,6 +296,7 @@ export const Overview = ({ brand, base = brand, fonts, source, revision, onRevis
         </div>
       </section>
 
+
       {brand.logoPolicy?.standaloneSymbol !== false && <section className="panel">
         <h2>Symbol</h2>
         <div className="symbol-row">
@@ -167,6 +315,9 @@ export const Overview = ({ brand, base = brand, fonts, source, revision, onRevis
           </dl>
         </div>
       </section>}
+      <LogoStory brand={brand} />
+      <SocialProfiles brand={brand} />
+      <Press brand={brand} />
       {brand.organization && <section className="panel">
         <h2>One institution with named departments</h2>
         <p>{brand.organization.naming?.note}</p>

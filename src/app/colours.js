@@ -1,8 +1,9 @@
 // A brand's colours as one list (each palette colour with the roles it fills, then each role that
 // holds a colour of its own), and what a colour page shows about them: contrast, print values and
-// tints. In a plain module so Node's test runner can import it.
+// tints, shades and what each colour is for. In a plain module so Node's test runner can import it.
 
 import { colour, colourName, contrast, rgb } from '../engine/brand.js'
+import { brandShades, colourNote } from '../engine/guidelines.js'
 
 const isHex = (value) => /^#[0-9a-f]{3,8}$/i.test(String(value))
 
@@ -87,3 +88,15 @@ export const tintsOf = (brand, hex) => TINT_STEPS.map((percent) => {
   const ratio = contrast(text, ground)
   return { percent, hex: ground, text, ratio, grade: grade(ratio) }
 })
+
+// --- What each colour is for, and its shades -----------------------------------------------------
+
+/**
+ * colourEntries with `note` (the brand's sentence for the colour, else its role's) and `shades`
+ * (ten steps, 50 to 900, the colour itself at 500, each with the brand's ink or reverse on it).
+ */
+export const paletteShades = (brand, entries = colourEntries(brand)) => entries.map((entry) => ({
+  ...entry,
+  note: colourNote(brand, entry.key),
+  shades: brandShades(brand, entry.own ? entry.hex : entry.key)
+}))

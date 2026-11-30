@@ -99,6 +99,57 @@ const starterGuide = (familyIds, colourKeys) => {
 }
 
 /**
+ * The reader-facing guidance a starter brand begins with (guidelines.js reads it): placeholder
+ * copy to replace, never facts. Anything a reader would take as a fact (a founding year, a
+ * designer, a response time) is a bracketed placeholder, and every address is on example.com.
+ */
+export const starterGuidelines = (id, colourKeys) => {
+  const notes = {
+    ink: 'Body text, and the logo on paper and light grounds.',
+    paper: 'The ground most things sit on. Leave plenty of it.',
+    muted: 'Captions, labels and secondary text. Not for long reading.',
+    primary: 'Our lead colour: headings, links, buttons and large fields of colour.',
+    light: 'A quiet panel colour behind text, charts or the logo in the primary colour.',
+    white: 'The reversal colour: text and the logo on the primary colour or ink.'
+  }
+  const account = (network, label) => ({ id: network, network, ...(label ? { label } : {}), url: `https://example.com/${network}/${id}`, handle: `@${id}` })
+  return {
+    about: {
+      mission: 'To help people make steady, visible progress, with clear tools and plain words. [placeholder]',
+      values: [
+        { title: 'Clarity', text: 'Say what we mean in plain words, and show our working.' },
+        { title: 'Steadiness', text: 'Small, reliable steps over big promises.' },
+        { title: 'Care', text: 'Make things that are easy to use and built to last.' }
+      ],
+      audience: 'Anyone making something with the {name} name on it: our own teams, agencies, partners and press.',
+      press: [
+        { question: 'How do I write the name?', answer: 'As {name}, exactly as it is written here, including at the start of a sentence.' },
+        { question: 'When and where was {name} founded?', answer: 'In [placeholder: year], in [placeholder: city].' },
+        { question: 'Can I use the logo in an article or a partner listing?', answer: 'Yes. Download it from this guide and use it as it is, without changes. For anything else, ask us first.' },
+        { question: 'Who do I contact for an interview or a quote?', answer: 'Email press@example.com [placeholder]. We reply within [placeholder] working days.' }
+      ],
+      contact: { email: 'hello@example.com', url: 'https://example.com/' }
+    },
+    social: [account('linkedin'), account('instagram'), account('bluesky'), account('youtube'), account('github'), { id: 'website', network: 'website', label: 'Website', url: 'https://example.com/' }],
+    logoStory: {
+      text: 'The symbol is {derived.dotCount} equal shapes on a square grid, so it can be drawn exactly at any size. [placeholder: why it was drawn this way, in the designer’s words]',
+      designer: '[Designer]',
+      year: '[Year]',
+      keyColour: 'primary'
+    },
+    colourNotes: Object.fromEntries(colourKeys.filter((key) => notes[key]).map((key) => [key, notes[key]])),
+    imagery: {
+      policy: 'Real people and places in natural light, with room around the subject for type.',
+      do: ['Use natural light and real settings.', 'Leave clear space for a headline or the logo.', 'Crop to the formats below, so images line up across channels.', 'Credit the photographer where the licence asks for it.'],
+      dont: ['Use stock images that look staged.', 'Set text over busy detail.', 'Add filters other than the brand treatments.', 'Stretch an image to fit a format.'],
+      duotone: ['primary', 'light']
+    },
+    // Named, so the brand guide gains its "How not to use the logo" page (guide.js misusePage).
+    logoMisuse: ['crop', 'opacity', 'recolour', 'distort', 'effects', 'rotate']
+  }
+}
+
+/**
  * Makes a brand definition. `fonts` must be a loaded provider with the wordmark's face, since the
  * wordmark is outlined now rather than set from the font every time.
  */
@@ -187,6 +238,8 @@ export const createStarterBrand = (options, fonts) => {
       intro: { eyebrow: 'Brand identity', headline: `${o.name}\nBrand assets.`, body: o.tagline, edition: 'v{displayVersion}', footer: `${o.name} — ${o.tagline}` },
       landing: { eyebrow: o.name, headline: o.tagline, body: '[Replace with a short statement about who you help and how.]', cta: 'Get in touch', contactEyebrow: o.tagline, contactBody: '[Add a contact address or form here.]', footer: o.name }
     },
-    files: [{ to: 'fonts/README.md', from: 'fonts/README.md' }, ...STARTER_FONT_FILES]
+    files: [{ to: 'fonts/README.md', from: 'fonts/README.md' }, ...STARTER_FONT_FILES],
+    // Placeholder guidance for the Overview, Social, Logo, Colour and Imagery pages; `guidelines: false` leaves it out.
+    ...(options?.guidelines === false ? {} : starterGuidelines(id, colourKeys))
   }
 }

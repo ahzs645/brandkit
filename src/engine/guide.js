@@ -14,6 +14,12 @@
 //   symbol      { x, y, height, colour?, colourway?, micro?, revision? }   (`revision` draws a proposal's artwork)
 //   nested      { src, x, y, width, height }   another kit file, e.g. "templates/social-post"
 //   symbolConstruction, specTable, swatches, swatchStrip, list   composite blocks (see below)
+//   misuse      { id, x, y, width }   one logo misuse tile (misuse.js), drawn from the real logo
+//
+// A brand that names its misuse rules (`logoMisuse`, a non-empty list) and has a logo gets a
+// generated last page, "How not to use the logo", unless one of its own pages already places misuse
+// tiles or is named for misuse. Only when named: the guide is the brand's own designed document,
+// and adding a page renumbers every other one, so a brand without the key keeps its guide as it was.
 
 import { icon, lockup, mark, pattern, svgDocument } from './artwork.js'
 import { colour as resolveColour, colourName, face as faceOf, fill, isDark, luminance, rgb } from './brand.js'
@@ -23,6 +29,8 @@ import { typesetLine } from './template-guides.js'
 import { withRevision } from './revisions.js'
 import { paintFor } from './signatures.js'
 import { appIconSvg, faviconSvg } from './web.js'
+import { misuseOf } from './guidelines.js'
+import { MISUSE_SENTENCES, MISUSE_TILE, hasMisuse, misuseArt } from './misuse.js'
 
 const ROLE = { ink: 'ink', paper: 'paper', muted: 'muted', primary: 'primary', light: 'light', reverse: 'reverse', line: 'line' }
 
@@ -159,7 +167,11 @@ export const createGuideKit = (ctx) => {
     list: (e) => e.rows.map(([name, detail], index) => {
       const y = e.y + index * e.step
       return text(name, e.x, y, 18, 'label') + text(detail, e.detailX, y, 21) + `<path d="M${e.x} ${y + 22}H${e.right}" stroke="${c(ROLE.line)}"/>`
-    }).join('')
+    }).join(''),
+    misuse: (e) => {
+      const tile = misuseArt(ctx, e.id, { prefix: `guide-misuse-${nestCount += 1}` })
+      return tile ? `<g transform="translate(${n(e.x)} ${n(e.y)}) scale(${n(e.width / tile.width)})">${tile.art}</g>` : ''
+    }
   }
 
   // Any element may carry a `transform` (an incorrect-usage page stretches, turns and skews the
@@ -204,12 +216,52 @@ export const createGuideKit = (ctx) => {
   return { text, label, para, rect, rule, logo, symbol, nested, element, frame }
 }
 
+/**
+ * The generated "How not to use the logo" page: the brand's misuse tiles three to a row, each with
+ * its sentence and rule below. Null when the brand does not name its misuses (`logoMisuse`), has
+ * no logo, shows none, or already places them on a page of its own.
+ */
+export const misusePage = (brand) => {
+  const guide = brand.guide
+  if (!guide?.pages?.length || !Array.isArray(brand.logoMisuse) || !hasMisuse(brand)) return null
+  if (guide.pages.some((page) => /misuse|incorrect|how not to/i.test(`${page.name ?? ''} ${page.title ?? ''}`) || page.elements?.some((e) => e.type === 'misuse'))) return null
+  const rules = misuseOf(brand)
+  if (!rules.length) return null
+  const { width: pageWidth, height: pageHeight } = guide
+  const columns = 3
+  const gap = 32
+  const left = 64
+  const tileWidth = (pageWidth - 2 * left - (columns - 1) * gap) / columns
+  const tileHeight = tileWidth * MISUSE_TILE.height / MISUSE_TILE.width
+  // Rows fill the space between the subtitle and the footer rule, captions included.
+  const rowHeight = Math.min(tileHeight + 92, (pageHeight - 74 - 255 - 8) / Math.ceil(rules.length / columns))
+  const scale = Math.min(1, (rowHeight - 92) / tileHeight)
+  const [w, h] = [tileWidth * scale, tileHeight * scale]
+  const elements = rules.flatMap((rule, index) => {
+    const x = left + (index % columns) * (tileWidth + gap)
+    const y = 255 + Math.floor(index / columns) * rowHeight
+    return [
+      { type: 'misuse', id: rule.id, x, y, width: w },
+      { type: 'text', text: MISUSE_SENTENCES[rule.id] ?? `${rule.label}.`, x, y: y + h + 32, size: 20, font: 'bold' },
+      { type: 'para', text: rule.text, x, y: y + h + 60, width: w, size: 16 }
+    ]
+  })
+  return { title: 'How not to use the logo.', subtitle: 'Use the logo as supplied. Each of these changes weakens it, so never make them.', name: 'Logo misuse', elements, generated: true }
+}
+
+/** The brand's own guide pages, then the generated misuse page when there is one. */
+const pagesOf = (brand) => {
+  const extra = misusePage(brand)
+  return extra ? [...brand.guide.pages, extra] : brand.guide.pages
+}
+
 /** The guide's pages, each with a lazy `render()` returning a standalone SVG. */
 export const guidePages = (ctx) => {
   const guide = ctx.brand.guide
   if (!guide?.pages) return []
   const { width, height } = guide
-  return guide.pages.map((page, index) => ({
+  const pages = pagesOf(ctx.brand)
+  return pages.map((page, index) => ({
     id: `guide-${String(index + 1).padStart(2, '0')}`,
     number: index + 1,
     title: page.title,
@@ -219,7 +271,7 @@ export const guidePages = (ctx) => {
     height,
     render: () => {
       const kit = createGuideKit(ctx)
-      const art = kit.frame(index + 1, guide.pages.length, page, width, height) + page.elements.map((e) => kit.element(e, width)).join('')
+      const art = kit.frame(index + 1, pages.length, page, width, height) + page.elements.map((e) => kit.element(e, width)).join('')
       return svgDocument(ctx, width, height, art, fill(ctx.brand, guide.pageTitle ?? '{name} brand guide / {page}', { page: index + 1 }))
     }
   }))

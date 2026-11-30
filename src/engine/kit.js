@@ -12,6 +12,9 @@ import { hasWebPage, webComponentDocument, webComponents, webPage, webStylesheet
 import { logoDocument, pattern, icon, symbolDocument } from './artwork.js'
 import { fill, logoOptions, paintOptions } from './brand.js'
 import { guidePages, guideSheets } from './guide.js'
+import { brandSite, sitePaths } from './site.js'
+import { hasMisuse, misuseExamples } from './misuse.js'
+import { misuseOf } from './guidelines.js'
 import { physicalSize, renderTemplate } from './templates.js'
 import { additionsOf, changesArtwork, findRevision, revisionReadme, revisionsOf, withRevision } from './revisions.js'
 import { officeFile } from '../export/office.js'
@@ -28,7 +31,7 @@ import { hasProducts, productArrangements, productDirection, productDocument, pr
 
 export const GROUPS = ['Logos', 'Symbols', 'Templates', 'Office documents', 'Patterns', 'Supporting icons', 'Web assets', 'Guidelines', 'Motion', 'Revisions', 'Fonts', 'Build sources', 'References', 'Package files']
 
-const GROUP_BY_FOLDER = { logos: 'Logos', symbol: 'Symbols', templates: 'Templates', documents: 'Office documents', patterns: 'Patterns', icons: 'Supporting icons', web: 'Web assets', guidelines: 'Guidelines', motion: 'Motion', fonts: 'Fonts', source: 'Build sources', reference: 'References', revisions: 'Revisions' }
+const GROUP_BY_FOLDER = { logos: 'Logos', symbol: 'Symbols', templates: 'Templates', documents: 'Office documents', patterns: 'Patterns', icons: 'Supporting icons', web: 'Web assets', guidelines: 'Guidelines', motion: 'Motion', fonts: 'Fonts', source: 'Build sources', reference: 'References', revisions: 'Revisions', site: 'Guidelines' }
 export const groupOf = (path) => (path.includes('/') ? GROUP_BY_FOLDER[path.split('/')[0]] ?? 'Package files' : 'Package files')
 
 const LAYOUTS = ['horizontal', 'stacked', 'wordmark']
@@ -261,8 +264,21 @@ export const planKit = (brand, { rasters = true, pdfs = true, assets = true, off
   if (pdfs && logoSheets.length) {
     add({ path: `logos/${id}-logo-sheets.pdf`, kind: 'pdf', title: brand.guide.sheetsPdfTitle ?? '{name} logo sheets', pages: (ctx) => sheets(ctx).filter((sheet) => sheet.group === 'logo-sheets').map((sheet) => pageOf(sheet.render())) })
   }
+  // How not to use the logo: one tile per misuse, drawn from the brand's own logo (misuse.js).
+  if (hasMisuse(brand)) {
+    for (const { id: rule } of misuseOf(brand)) svgEntry(`guidelines/misuse/${rule}.svg`, (ctx) => misuseExamples(ctx, { ids: [rule] })[0].svg)
+  }
   add({ path: 'guidelines/COLOURS.json', kind: 'text', make: (ctx) => json(coloursJson(ctx)) })
   add({ path: `guidelines/${id}-palette.gpl`, kind: 'text', make: gimpPalette })
+  // The brand site: a static guidelines website in site/, linking to this kit's own files. Each
+  // page is made once per build; a link is kept only where its file is in the kit being made.
+  if (packId(pack) === 'complete') {
+    const sites = new WeakMap()
+    let kept = null
+    const has = (path) => (kept ??= new Set(entries.filter((entry) => inPack(entry, pack)).map((entry) => entry.path))).has(path)
+    const site = (ctx) => { if (!sites.has(ctx)) sites.set(ctx, brandSite(ctx, { has })); return sites.get(ctx) }
+    for (const path of sitePaths(brand)) add({ path: `site/${path}`, kind: 'text', make: (ctx) => site(ctx).find((file) => file.path === path).content })
+  }
 
   // Web.
   if (brand.web?.icons !== false) {

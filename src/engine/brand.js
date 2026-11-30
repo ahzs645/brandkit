@@ -10,6 +10,7 @@ import { liveryProblems } from '../mockups/vehicle-livery.js'
 import { deviceProblems } from '../mockups/device-project.js'
 import { apparelDesignProblems } from '../mockups/apparel-design.js'
 import { publicationsProblems } from './publications.js'
+import { guidelineProblems } from './guidelines.js'
 
 /** Roles the built-in templates and guide pages ask for. A brand maps each to one of its colours. */
 export const COLOUR_ROLES = ['ink', 'paper', 'muted', 'primary', 'light', 'reverse', 'line', 'rule']
@@ -320,6 +321,8 @@ export const validateBrand = (brand) => {
   problems.push(...apparelDesignProblems(brand))
   // The publication system: designed document styles, kinds and documents (publications.js).
   problems.push(...publicationsProblems(brand))
+  // Guideline content: about, social, logo story, colour notes, imagery, misuse, type scale (guidelines.js).
+  problems.push(...guidelineProblems(brand))
   return problems
 }
 

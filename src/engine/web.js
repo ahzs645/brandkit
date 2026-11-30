@@ -307,7 +307,7 @@ export const indexHtml = ({ brand }, records) => {
     })
     return `<details class="asset-family" data-family-group="${escape(group)}"${group === 'Logos' ? ' open' : ''}><summary>${escape(group)} <span class="family-count">${rows.length}</span></summary><table><thead><tr><th scope="col">File / download</th><th scope="col">Format</th><th scope="col" class="file-size">Size</th></tr></thead><tbody>${rows.join('')}</tbody></table></details>`
   }).join('')
-  const resources = [['guidelines/' + brand.id + '-brand-guide.pdf', 'Brand guide'], ['logos/' + brand.id + '-logo-sheets.pdf', 'Logo sheets'], ['README.md', 'Read me'], ['source/brand.json', 'brand.json']]
+  const resources = [['site/index.html', 'Brand site'], ['guidelines/' + brand.id + '-brand-guide.pdf', 'Brand guide'], ['logos/' + brand.id + '-logo-sheets.pdf', 'Logo sheets'], ['README.md', 'Read me'], ['source/brand.json', 'brand.json']]
     .filter(([path]) => has.has(path)).map(([path, label]) => `<a class="text-link" href="${path}">${label} <span aria-hidden="true">↗</span></a>`).join('')
   const options = (values) => values.map((value) => `<option value="${escape(value)}">${escape(value)}</option>`).join('')
   const colours = (brand.rasterColours ?? ['black']).map((key) => `<option value="${key}">${escape(colourName(brand, key))}</option>`).join('')

@@ -887,9 +887,16 @@ Guide elements: `label`, `text`, `para` (wrapped), `rect`, `rule`, `path`, `logo
 `width`, or fitted in a `width` × `height` box), `symbol` (with `colourway` for a markup symbol),
 `nested` (another kit file: `"templates/social-post"`, `"patterns/repeat"`, `"web/favicon"`,
 `"web/app-icon"`), and the composite blocks `symbolConstruction`, `specTable`,
-`swatches` (`symbol: false` for plain bars), `swatchStrip` and `list`. Text on guide pages is set
+`swatches` (`symbol: false` for plain bars), `swatchStrip`, `list`, and `misuse` (`{ id, x, y,
+width }`: one logo misuse tile, drawn from the brand's own logo; `id` is one of the
+[`logoMisuse`](#guidelines-content) rules). Text on guide pages is set
 as outlines; a precomposed fraction the face lacks (TeX Gyre Termes has ¼ ½ ¾ but not ⅓ or ⅞) is
 built from small figures, with the other fractions on that line, rather than drawn as nothing.
+
+A brand that lists `logoMisuse` (and has a logo) gets one generated page after its own, "How not
+to use the logo.", with its misuse tiles three to a row and the folios counting it. A brand
+without the key keeps its guide exactly as written, and so does one whose own pages already place
+`misuse` tiles or are named for misuse ("Logo misuse", "Incorrect usage").
 
 ## Revisions
 
@@ -1168,6 +1175,79 @@ opens on the first. [devices.md](devices.md) is the full guide.
 Screenshots are PNG, JPEG or WebP inside the brand's folder. A saved mockup may only name files
 the brand's mockups and frames use. Devices are checked with the rest of the brand
 (`brandkit check`).
+
+## Guidelines content
+
+The reader-facing guidance a brand gives alongside its files: what it stands for and who to ask,
+where it lives online, the story of its logo, what each colour is for, how it uses images, which
+logo misuses to show, and a fluid type scale. Every key is optional. A brand without them reads
+sensible defaults, or the section is left out: the About, story, social and press parts of the
+Overview, the Imagery tab and the site's Imagery and Social sections need the brand to write them,
+while the colour notes (from each colour's role), the shades, the type scale and the misuse tiles
+on the Logos tab and in the kit come from defaults for every brand.
+`src/engine/guidelines.js` reads them; views, the guide and the kit go through its readers
+(`aboutOf`, `socialOf`, `storyOf`, `colourNote`, `imageryOf`, `misuseOf`, `typeScale`) rather
+than the raw keys. Text fields take the same `{placeholders}` as other copy (`{name}`,
+`{derived.dotCount}`…). The starter (and so northwind) writes placeholder content for each, with
+`[placeholder]` wherever a fact would otherwise be invented and every address on example.com;
+`createStarterBrand({ …, guidelines: false })` leaves it out.
+
+Where it shows: the Overview (about, story, social profiles, press and contact, type weights and
+scale), Colour (each colour's note and its shades), Logos (how to use on photographs, how not to
+use), the Imagery tab, the brand guide's misuse page, and the kit: `guidelines/misuse/<id>.svg`
+and the brand site in `site/` (the Everything pack). The site's sections are numbered in order,
+01 Overview to 07 Downloads; one the brand has nothing for is left out and the rest close up.
+
+```json
+"about": {
+  "mission": "To help people make steady, visible progress, with clear tools and plain words.",
+  "values": [{ "title": "Clarity", "text": "Say what we mean in plain words, and show our working." }],
+  "purpose": ["Show how to use the logo, colours and type the same way everywhere."],
+  "audience": "Our own teams, agencies, partners and press.",
+  "press": [{ "question": "How do I write the name?", "answer": "As {name}, exactly as it is written here." }],
+  "contact": { "email": "hello@example.com", "url": "https://example.com/" }
+},
+"social": [
+  { "id": "linkedin", "network": "linkedin", "url": "https://example.com/linkedin/northwind", "handle": "@northwind" },
+  { "network": "peertube", "label": "PeerTube", "kind": "video", "url": "https://example.com/videos" }
+],
+"logoStory": { "text": "The symbol is {derived.dotCount} equal shapes on a square grid.", "designer": "[Designer]", "year": 2024, "keyColour": "primary", "grid": "3 × 3 grid" },
+"colourNotes": { "primary": "Our lead colour: headings, links, buttons and large fields of colour." },
+"imagery": {
+  "policy": "Real people and places in natural light, with room around the subject for type.",
+  "do": ["Use natural light and real settings."],
+  "dont": ["Use stock images that look staged."],
+  "formats": [{ "id": "hero", "label": "Hero", "width": 1920, "height": 1080 }],
+  "treatments": ["original", "duotone"],
+  "duotone": ["primary", "light"]
+},
+"logoMisuse": ["crop", "opacity", "recolour", "distort", "effects", "rotate"],
+"typeScale": { "base": 16, "maxBase": 20, "ratio": 1.2, "maxRatio": 1.25, "minViewport": 360, "maxViewport": 1240 }
+```
+
+| Key | What it is |
+| --- | --- |
+| `about.mission`, `about.audience` | One line each: what the brand is for, and who the guide is for. Default none. |
+| `about.tagline` | Overrides `copy.tagline` on the overview. |
+| `about.values` | `[{ title, text }]` (a plain string is a title alone). Default none. |
+| `about.purpose` | Why the guide exists, a short list of text. Default three general lines about using the guide. |
+| `about.press` | A press FAQ: `[{ question, answer }]`, both required. |
+| `about.contact` | `{ email, url }`: an email address and an `https://` or `http://` link. |
+| `social` | Every account, in order: `network` (required; `linkedin`, `instagram`, `facebook`, `x`, `threads`, `bluesky`, `mastodon`, `tiktok`, `youtube`, `vimeo`, `twitch`, `github`, `gitlab`, `codeberg`, `npm`, `dribbble`, `behance`, `medium`, `substack`, `rss`, `website` are known; any other id is allowed), `url` (required, `https://` or `http://`), optional `id` (lower-case, digits, hyphens; default the network, made unique), `label` (default the network's name), `handle` and `kind` (`social`, `video`, `code` or `other`; default by network, else `other`). |
+| `logoStory` | The logo's story: `text`, `designer`, `year` (a number or text), `keyColour` (a palette key, role or `#rrggbb`; default the `primary` role) and `grid` (text, or a number n for "n × n grid"; default described from the symbol's rows and columns). |
+| `colourNotes` | What each colour is for, in plain words, keyed like `colours` and `colourNames` (a role name is also accepted). A colour without a note is described by the first role it fills ("The lead brand colour, for headings, links…"), or not at all. |
+| `imagery.policy` | A one-line image policy. |
+| `imagery.do`, `imagery.dont` | Short checklists of text. |
+| `imagery.formats` | The shapes images are cut to: `[{ id, label, width, height }]` in pixels. Default Hero 1920 × 1080 (16:9), Square 1080 × 1080, Portrait 1080 × 1350 (4:5), Banner 1500 × 500 (3:1), Story 1080 × 1920 (9:16). |
+| `imagery.treatments` | Which in-browser treatments to offer, of `original`, `pixelate`, `dither`, `duotone`. Default all four. |
+| `imagery.duotone` | The duotone's two colours, `[dark, light]`, each a palette key, role or `#rrggbb`. Default `["primary", "light"]`. |
+| `logoMisuse` | Which "how not to use" rules to show, in order, of `crop`, `opacity`, `recolour`, `distort`, `effects`, `rotate`. Default all six on the Logos tab, in the site and as kit files; `[]` shows none. The brand guide's misuse page is added only when the key is given. |
+| `typeScale` | A fluid type scale (as Utopia makes one): `base` and `ratio` hold at `minViewport`, `maxBase` and `maxRatio` at `maxViewport` (all px). Defaults 16 / 1.2 at 360 and 20 / 1.25 at 1240; a brand giving only `base` gets `maxBase` = base × 1.25, only `ratio` gets `maxRatio` = ratio. `steps`: `[{ id, label?, step, font?, lineHeight? }]`, `step` a whole number from −3 to 10 and `font` a `fonts` key; default seven steps, Display (5), H1 (4), H2 (3), H3 (2), Lead (1), Body (0) and Caption (−1), published as `--step-5` … `--step--1`. |
+
+Shades are not stored: `shadesOf(hex)` makes ten (50 to 900) for any colour, with the colour
+itself at 500, lighter steps mixed toward white and darker ones toward a deeper version of the
+colour (in OKLab, so the steps look even), each with the text colour that reads better on it.
+These keys are checked with the rest of the brand (`brandkit check`).
 
 ## Template Printer packages and imported SVG
 
