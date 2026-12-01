@@ -34,12 +34,20 @@
 // flow item in `requiresFlow` (a gap between two items means nothing once either has gone), or a
 // filled one in `requiresEmptyFlow` (the gap that closes up when the item between is emptied).
 
+// Connected values opt in through `measurement`, for example `{ unit: 'in', fraction: 16 }`.
+// Their labels are calculated from the same edges as their extension lines. `constraint` can
+// name a required physical value: `{ value: 1.5, unit: 'in', tolerance: 0.01 }`. Unrounded
+// measured values are compared with the requirement; failed requirements are printed beside
+// the actual value. Sources declare their coordinate `unit`; positive `modelScale` converts
+// drawing coordinates back to physical model coordinates. Literal annotations remain unchanged.
+
 export const GUIDE_COLOUR = '#9A2455'
+export const GUIDE_FAILURE_COLOUR = '#B3261E'
 const TRIM_COLOUR = '#8C8C8C'
 const ABSENT = Symbol('emptied text')
 const EDGES = {
-  x: new Set(['left', 'right', 'center', 'logotype']),
-  y: new Set(['top', 'cap', 'baseline', 'firstBaseline', 'lastBaseline', 'middle', 'bottom'])
+  x: new Set(['left', 'right', 'center', 'logotype', 'inkLeft', 'inkRight']),
+  y: new Set(['top', 'cap', 'baseline', 'firstBaseline', 'lastBaseline', 'middle', 'bottom', 'inkTop', 'inkBottom', 'xHeight', 'xheight', 'emTop', 'emBottom', 'typeTop', 'typeBottom'])
 }
 const SIDES = { x: ['top', 'bottom'], y: ['right', 'left'] }
 const n = (value) => Math.round(value * 10000) / 10000
@@ -47,6 +55,9 @@ const n = (value) => Math.round(value * 10000) / 10000
 /** A measured box with every edge a rule can name, where the measurement supplies it. */
 const complete = (box) => {
   const baseline = box.baseline ?? box.firstBaseline
+  const xHeight = box.xHeightLine ?? box.xHeight ?? box.xheight
+  const emTop = box.emTop ?? box.typeTop ?? box.em?.top
+  const emBottom = box.emBottom ?? box.typeBottom ?? box.em?.bottom
   return {
     ...box,
     center: (box.left + box.right) / 2,
@@ -54,7 +65,13 @@ const complete = (box) => {
     cap: box.cap ?? (baseline != null ? box.top : undefined),
     baseline,
     firstBaseline: box.firstBaseline ?? baseline,
-    lastBaseline: box.lastBaseline ?? baseline
+    lastBaseline: box.lastBaseline ?? baseline,
+    inkLeft: box.inkLeft ?? box.ink?.left,
+    inkRight: box.inkRight ?? box.ink?.right,
+    inkTop: box.inkTop ?? box.ink?.top,
+    inkBottom: box.inkBottom ?? box.ink?.bottom,
+    xHeight, xheight: xHeight,
+    emTop, emBottom, typeTop: emTop, typeBottom: emBottom
   }
 }
 
@@ -117,8 +134,8 @@ const edgeOf = (ref, axis, sources) => {
   return { at: box[edge] + offset, box: rowOf(box, edge) }
 }
 
-const FIRST = new Set(['top', 'cap', 'baseline', 'firstBaseline'])
-const LAST = new Set(['lastBaseline', 'bottom'])
+const FIRST = new Set(['top', 'cap', 'baseline', 'firstBaseline', 'xHeight', 'xheight', 'emTop', 'typeTop', 'inkTop'])
+const LAST = new Set(['lastBaseline', 'bottom', 'emBottom', 'typeBottom', 'inkBottom'])
 
 /**
  * A text block narrowed to the line an edge belongs to (its first line for the cap line, its last
@@ -127,6 +144,155 @@ const LAST = new Set(['lastBaseline', 'bottom'])
 const rowOf = (box, edge) => {
   const row = box.rows?.length ? (FIRST.has(edge) ? box.rows[0] : LAST.has(edge) ? box.rows.at(-1) : null) : null
   return row ? { ...box, left: row.left, right: row.right } : box
+}
+
+const UNITS_PER_INCH = { in: 1, pt: 72, mm: 25.4, px: 96 }
+const unitOf = (unit) => {
+  if (!Object.hasOwn(UNITS_PER_INCH, unit)) throw new Error('A connected measurement unit must be in, pt, mm or px.')
+  return unit
+}
+const closeNumber = (one, two) => Math.abs(one - two) <= Number.EPSILON * 32 * Math.max(1, Math.abs(one), Math.abs(two))
+const gcd = (one, two) => two ? gcd(two, one % two) : one
+
+/** Convert an unrounded physical value. Screen pixels explicitly mean 96 CSS pixels per inch. */
+export const convertGuideUnits = (value, from, to) => {
+  if (!Number.isFinite(value)) throw new Error('A connected measurement needs a finite value.')
+  return value / UNITS_PER_INCH[unitOf(from)] * UNITS_PER_INCH[unitOf(to)]
+}
+
+const formattedMeasurement = (value, options = {}) => {
+  if (!Number.isFinite(value)) throw new Error('A connected measurement needs a finite value.')
+  const unit = unitOf(options.unit ?? 'pt')
+  const precision = options.precision ?? 3
+  if (!Number.isInteger(precision) || precision < 0 || precision > 8) throw new Error('Measurement precision must be an integer from 0 to 8.')
+  const denominator = options.fraction
+  if (denominator != null && (!Number.isInteger(denominator) || denominator < 1 || denominator > 1024)) throw new Error('A measurement fraction denominator must be an integer from 1 to 1024.')
+  let number, approximate = false
+  const magnitude = Math.abs(value)
+  // A fraction is shown only when it represents the value. Never round 1.49 inches to 1½.
+  if (denominator != null && closeNumber(magnitude * denominator, Math.round(magnitude * denominator))) {
+    const numerator = Math.round(magnitude * denominator)
+    const whole = Math.floor(numerator / denominator)
+    const remainder = numerator % denominator
+    const divisor = gcd(remainder, denominator)
+    number = remainder ? `${whole ? `${whole} ` : ''}${remainder / divisor}/${denominator / divisor}` : String(whole)
+    if (value < 0 && numerator) number = `-${number}`
+  } else {
+    const rounded = Number(value.toFixed(precision))
+    approximate = !closeNumber(value, rounded)
+    number = String(Object.is(rounded, -0) ? 0 : rounded)
+  }
+  const suffix = options.suffix ?? (unit === 'in' ? '"' : ` ${unit}`)
+  if (typeof suffix !== 'string' || (options.prefix != null && typeof options.prefix !== 'string')) throw new Error('Measurement prefixes and suffixes must be text.')
+  return { label: `${options.prefix ?? ''}${approximate ? '~' : ''}${number}${suffix}`, approximate }
+}
+
+/** Fractions are exact; a leading ~ explicitly marks decimal display rounding. */
+export const formatGuideMeasurement = (value, options = {}) => formattedMeasurement(value, options).label
+
+const connectedSources = (sources) => ({
+  ...sources,
+  elements: sources.elements ?? new Map(), flows: sources.flows ?? new Map(), zones: sources.zones ?? new Map(),
+  lettering: sources.lettering ?? [], trim: sources.trim ?? { left: 0, right: sources.width, top: 0, bottom: sources.height }
+})
+const connection = (ref, edge) => ({
+  ref: typeof ref === 'string' ? ref : { ...ref },
+  kind: typeof ref === 'string' ? 'trim' : edge.literal ? 'coordinate' : ref.element != null ? 'element' : ref.flow != null ? 'flow' : ref.zone != null ? 'zone' : ref.lettering != null ? 'lettering' : 'box',
+  at: edge.at,
+  ...(edge.box ? { box: edge.box } : {})
+})
+const metricValue = (box, metric) => {
+  if (metric === 'width') return box.right - box.left
+  if (metric === 'height') return box.bottom - box.top
+  if (metric === 'inkWidth') return box.inkRight - box.inkLeft
+  if (metric === 'inkHeight') return box.inkBottom - box.inkTop
+  if (metric === 'capHeight') return box.metrics?.capHeight ?? box.baseline - box.cap
+  if (metric === 'xHeight') return box.metrics?.xHeight ?? box.baseline - box.xHeight
+  if (metric === 'fontSize' || metric === 'typeSize') return box.metrics?.fontSize ?? box.fontSize
+  if (metric === 'leading') return box.metrics?.leading ?? box.leading
+  throw new Error(`Unknown connected measurement metric: ${metric}`)
+}
+
+/**
+ * Resolve an opted-in dimension, alignment or callout against the actual measured objects.
+ *
+ * `measurement` accepts unit, fraction, precision, prefix/suffix and display ('value', 'both',
+ * or 'label'). An alignment measures the spread of its referenced edges; constrain it to zero
+ * to check that the edges really coincide. Callouts name a metric (fontSize, capHeight, xHeight, leading,
+ * width/height or inkWidth/inkHeight). Typographic metrics and ink edges must be provided by
+ * the drawing's real measurement layer; this function does not infer an em box from ink.
+ *
+ * Returned value, sourceValue, modelValue, delta and tolerance are never display-rounded.
+ * Connections retain original target references and actual endpoints for inspectors/highlights.
+ * A coordinate literal is explicitly marked as unconnected. Empty target text returns null.
+ */
+export const resolveGuideMeasurement = (annotation, sources) => {
+  if (!annotation.measurement && !annotation.constraint) return null
+  const options = annotation.measurement === true || annotation.measurement == null ? {} : annotation.measurement
+  if (!options || typeof options !== 'object' || Array.isArray(options)) throw new Error('A connected measurement must be an options object.')
+  const sourceUnit = unitOf(options.sourceUnit ?? sources.unit)
+  const unit = unitOf(options.unit ?? annotation.constraint?.unit ?? sourceUnit)
+  const modelScale = options.modelScale ?? sources.modelScale ?? 1
+  if (!Number.isFinite(modelScale) || modelScale <= 0) throw new Error('A connected measurement modelScale must be positive and finite.')
+  const all = connectedSources(sources)
+  let sourceValue, connections
+  if (annotation.type === 'dimension') {
+    if (!SIDES[annotation.axis]) throw new Error('A dimension measures the x or y axis.')
+    const from = edgeOf(annotation.from, annotation.axis, all)
+    const to = edgeOf(annotation.to, annotation.axis, all)
+    if (from === ABSENT || to === ABSENT) return null
+    sourceValue = Math.abs(to.at - from.at)
+    connections = { from: connection(annotation.from, from), to: connection(annotation.to, to) }
+  } else if (annotation.type === 'align') {
+    if (!SIDES[annotation.axis]) throw new Error('An alignment follows the x or y axis.')
+    if (!Array.isArray(annotation.refs) || annotation.refs.length < 2) throw new Error('An alignment needs at least two edges.')
+    const refs = annotation.refs.map((ref) => edgeOf(ref, annotation.axis, all))
+    if (refs.includes(ABSENT)) return null
+    sourceValue = Math.max(...refs.map((ref) => ref.at)) - Math.min(...refs.map((ref) => ref.at))
+    connections = { refs: refs.map((edge, i) => connection(annotation.refs[i], edge)) }
+  } else if (annotation.type === 'callout') {
+    const box = boxOf(annotation.target, all)
+    if (!box) return null
+    sourceValue = metricValue(box, options.metric)
+    connections = { target: { ...connection(annotation.target, { box }), metric: options.metric } }
+  } else throw new Error('Connected measurements belong to dimensions, alignments or metric callouts.')
+  if (!Number.isFinite(sourceValue)) throw new Error(`The target does not supply the requested ${options.metric ?? 'edge'} measurement.`)
+  const modelValue = sourceValue / modelScale
+  const value = convertGuideUnits(modelValue, sourceUnit, unit)
+  const rendered = formattedMeasurement(value, { ...options, unit })
+  const display = options.display ?? 'value'
+  if (!['value', 'both', 'label'].includes(display)) throw new Error('Measurement display must be value, both or label.')
+  if (display !== 'value' && typeof annotation.label !== 'string') throw new Error('Semantic measurement labels must be text.')
+  let label = display === 'label' ? annotation.label : display === 'both' ? `${annotation.label}: ${rendered.label}` : rendered.label
+  let status = 'measured', required = null, delta = null, tolerance = null
+  if (annotation.constraint != null) {
+    const constraint = annotation.constraint
+    if (typeof constraint !== 'object' || Array.isArray(constraint) || !Number.isFinite(constraint.value)) throw new Error('A measurement constraint needs a finite required value.')
+    const constraintUnit = unitOf(constraint.unit ?? unit)
+    const relation = constraint.relation ?? 'eq'
+    if (!['eq', 'min', 'max'].includes(relation)) throw new Error('A measurement constraint relation must be eq, min or max.')
+    const givenTolerance = constraint.tolerance ?? 0
+    if (!Number.isFinite(givenTolerance) || givenTolerance < 0) throw new Error('Measurement tolerance must be non-negative and finite.')
+    const expected = convertGuideUnits(constraint.value, constraintUnit, unit)
+    tolerance = convertGuideUnits(givenTolerance, constraintUnit, unit)
+    delta = value - expected
+    const within = relation === 'eq' ? Math.abs(delta) <= tolerance || closeNumber(Math.abs(delta), tolerance)
+      : relation === 'min' ? delta >= -tolerance || closeNumber(delta, -tolerance) : delta <= tolerance || closeNumber(delta, tolerance)
+    status = within ? 'pass' : 'fail'
+    required = { value: constraint.value, unit: constraintUnit, relation, tolerance: givenTolerance }
+    if (!within) {
+      const expectedLabel = formatGuideMeasurement(expected, { ...options, unit, prefix: '' })
+      // Failed semantic-only labels also expose the actual value: an unchanged label is never
+      // allowed to conceal that its target has moved or resized away from the printed standard.
+      if (display === 'label') label = `${label}: ${rendered.label}`
+      label += ` (required ${relation === 'min' ? 'at least ' : relation === 'max' ? 'at most ' : ''}${expectedLabel})`
+    }
+  }
+  return {
+    id: annotation.id, ...(annotation.axis ? { axis: annotation.axis } : {}), value, unit, sourceValue, sourceUnit, modelValue, modelScale,
+    label, approximate: rendered.approximate, status, required, delta, tolerance, connections,
+    connected: Object.values(connections).flat().every((ref) => !['coordinate', 'box'].includes(ref.kind))
+  }
 }
 
 // --- Labels: set in the guide face, with fractions built from small figures as the manual sets
@@ -253,6 +419,12 @@ export const layoutGuides = (guides, sources) => {
       if (!['top', 'bottom'].includes(item.side)) throw new Error('A note sits above or below the trim.')
       item.set = typeset(annotation.label, fs, measure)
     } else throw new Error(`Unknown layout guide type: ${annotation.type}`)
+    if (annotation.measurement || annotation.constraint) {
+      item.measurement = resolveGuideMeasurement(annotation, { ...sources, ...all })
+      if (!item.measurement) continue
+      item.label = item.measurement.label
+      item.set = typeset(item.label, fs, measure)
+    }
     prepared.push(item)
   }
 
@@ -425,9 +597,19 @@ export const layoutGuides = (guides, sources) => {
   const margin = (value) => Math.max(fs, value + 0.6 * fs)
   const frame = { left: margin(-extents.left), top: margin(-extents.top), right: margin(extents.right - W), bottom: margin(extents.bottom - H) }
   const trim = { type: 'rect', x: 0, y: 0, width: W, height: H, fill: 'none', stroke: TRIM_COLOUR, strokeWidth: thin }
+  const measurements = prepared.flatMap((item) => item.measurement ? [item.measurement] : [])
   return {
-    annotations: [{ type: 'trim', parts: [trim] }, ...prepared.sort((one, two) => one.order - two.order).map((item) => ({ type: item.type, id: item.id, label: item.label, parts: out.get(item) }))],
-    frame
+    annotations: [{ type: 'trim', parts: [trim] }, ...prepared.sort((one, two) => one.order - two.order).map((item) => ({
+      type: item.type, id: item.id, label: item.label,
+      parts: item.measurement?.status === 'fail' ? out.get(item).map((part) => ({
+        ...part,
+        ...(part.stroke === GUIDE_COLOUR ? { stroke: GUIDE_FAILURE_COLOUR } : {}),
+        ...(part.colour === GUIDE_COLOUR ? { colour: GUIDE_FAILURE_COLOUR } : {})
+      })) : out.get(item),
+      ...(item.measurement ? { measurement: item.measurement } : {})
+    }))],
+    frame,
+    ...(measurements.length ? { measurements, valid: measurements.every((measurement) => measurement.status !== 'fail') } : {})
   }
 }
 

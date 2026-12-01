@@ -1,0 +1,9 @@
+{
+  "format": "brandkit-guide-recipe",
+  "version": 1,
+  "brandId": "bc-province-1977",
+  "brandVersion": "1977-09",
+  "options": {
+    "template": "handbook"
+  }
+}

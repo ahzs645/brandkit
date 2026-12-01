@@ -71,15 +71,13 @@ export const toUnits = (value, unit = 'px') => {
 
 /** Prefixes every id in a fragment, so repeated artwork stays valid in one document. */
 export const scopeIds = (fragment, prefix) => {
-  const ids = [...new Set([...fragment.matchAll(/\bid="([^"]+)"/g)].map((match) => match[1]))]
-  let scoped = fragment
-  for (const id of ids) {
-    const next = `${prefix}-${id}`
-    scoped = scoped.split(`id="${id}"`).join(`id="${next}"`)
-      .split(`url(#${id})`).join(`url(#${next})`)
-      .split(`href="#${id}"`).join(`href="#${next}"`)
-  }
-  return scoped
+  // Semantic data-element-id/data-annotation-id values belong to the model. Only XML IDs
+  // and their resource references are scoped. One pass also avoids prefixing an ID twice.
+  const ids = new Map([...fragment.matchAll(/(?:^|\s)id="([^"]+)"/g)].map(match => [match[1], `${prefix}-${match[1]}`]))
+  return fragment
+    .replace(/(^|\s)id="([^"]+)"/g, (match, space, id) => `${space}id="${ids.get(id) ?? id}"`)
+    .replace(/url\(#([^\)]+)\)/g, (match, id) => ids.has(id) ? `url(#${ids.get(id)})` : match)
+    .replace(/((?:^|\s)(?:xlink:)?href)="#([^"]+)"/g, (match, attribute, id) => ids.has(id) ? `${attribute}="#${ids.get(id)}"` : match)
 }
 
 const FIELD_REFERENCE = /\{([\w-]+)\}/g
@@ -506,7 +504,7 @@ export const renderTemplate = (ctx, template) => {
   let frame
   if (template.guides?.elements?.length) {
     const font = brand.fonts?.italic ? 'italic' : 'body'
-    const layout = layoutGuides(template.guides, { width: template.width, height: template.height, ...measureTemplate(ctx, template), font, measure: (text, size) => measure(ctx, text, font, size) })
+    const layout = layoutGuides(template.guides, { width: template.width, height: template.height, unit, ...measureTemplate(ctx, template), font, measure: (text, size) => measure(ctx, text, font, size) })
     const annotations = layout.annotations.map((annotation) => {
       const parts = annotation.parts.map((part) => renderElement(ctx, part, template)).filter(Boolean).join('')
       return `<g data-layout-guide="${annotation.type}"${annotation.id ? ` id="${escape(annotation.id)}"` : ''}${annotation.label ? ` aria-label="${escape(annotation.label.replace(/\s*\n\s*/g, ' '))}"` : ''}>${parts}</g>`

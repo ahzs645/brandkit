@@ -4,6 +4,7 @@ import { ManualLibrary, pageUrlFrom } from '../../manuals/ManualLibrary.jsx'
 import { BuiltFrom } from './Sources.jsx'
 
 const pageUrl = pageUrlFrom(`${import.meta.env.BASE_URL}manuals/bc/`)
+const builderUrl = (brand, book, page) => `?${new URLSearchParams({ brand: brand?.id ?? (book.id === 'hydro' ? 'bc-hydro-1983' : 'bc-province-1977'), view: 'guide', builder: 'manual', guide: book.id, ...(page && { page: page.id }) })}`
 
 /** Every manual book a brand cites: the `book` of each `{ book, page }` source anywhere in it. */
 const citedBooks = (brand) => {
@@ -40,7 +41,8 @@ export const Manuals = ({ brand, openBuilt, brandIndex }) => {
           ? <>The manuals {brand.name} is rebuilt from. <button type="button" className="link" onClick={() => setEverything(true)}>Show every manual</button></>
           : <>Identity manuals rebuilt page by page, 1977 to 1983.{own.length > 0 && <> <button type="button" className="link" onClick={() => setEverything(false)}>Only {brand.name}’s</button></>}</>}
         footnote={BC_FOOTNOTE} urlState={{ set: { view: 'manuals' }, book: 'guide', page: 'page' }} label="Manual library"
-        pageAside={(book, page) => <BuiltFrom book={book} page={page} openBuilt={openBuilt} index={brandIndex} />} />
+        bookActions={book => <a className="button" href={builderUrl(brand, book)}>Use this book as a template</a>}
+        pageAside={(book, page) => <><p className="notice"><a href={builderUrl(brand, book, page)}>Edit this page as a template</a></p>{brand?.id === 'bc-hydro-1983' && book.id === 'hydro' && ['H02', 'H16'].includes(page.id) && <p className="notice"><a href={`?brand=${encodeURIComponent(brand.id)}&view=guide&connected=${page.id === 'H02' ? 'anatomy' : 'card'}`}>Inspect the connected reconstruction and original scan</a></p>}{brand?.id === 'bc-province-1977' && book.id !== 'hydro' && <p className="notice"><a href={`?brand=${encodeURIComponent(brand.id)}&view=guide&connected=gu-card`}>Inspect connected Province applications</a></p>}<BuiltFrom book={book} page={page} openBuilt={openBuilt} index={brandIndex} /></>} />
     </div>
   )
 }
