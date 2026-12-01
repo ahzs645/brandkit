@@ -22,10 +22,12 @@ import { Logos } from './views/Logos.jsx'
 import { Kit } from './views/Kit.jsx'
 import { Motion } from './views/Motion.jsx'
 import { Colour } from './views/Colour.jsx'
+import { TypographyView } from './views/Typography.jsx'
 import { motionUrl, viewOrOverview } from './motion.js'
 import { hasDepartments } from './affiliation.js'
 import { patternLibrary } from '../engine/pattern-catalog.js'
 import { hasProducts } from '../engine/products.js'
+import { imageryOf } from '../engine/guidelines.js'
 import { loadExtension } from '../extensions/index.js'
 import { BrandEditor } from './views/BrandEditor.jsx'
 import { NewBrand } from './views/NewBrand.jsx'
@@ -50,6 +52,7 @@ const BrandLibrary = lazy(() => import('./views/BrandLibrary.jsx').then((module)
 const Vehicles = lazy(() => import('./views/Vehicles.jsx').then((module) => ({ default: module.Vehicles })))
 const Clothing = lazy(() => import('./views/Clothing.jsx').then((module) => ({ default: module.Clothing })))
 const Devices = lazy(() => import('./views/Devices.jsx').then((module) => ({ default: module.Devices })))
+const Imagery = lazy(() => import('./views/Imagery.jsx').then((module) => ({ default: module.Imagery })))
 
 const VIEWS = [
   { id: 'overview', label: 'Overview' },
@@ -59,8 +62,11 @@ const VIEWS = [
   // A product family (brand.products): named products under the unchanged parent logo.
   { id: 'products', label: 'Products' },
   { id: 'colour', label: 'Colour' },
+  // Every face, its weights and the fluid type scale (brand.typeScale).
+  { id: 'typography', label: 'Typography' },
   { id: 'organization', label: 'Departments' },
   { id: 'patterns', label: 'Patterns' },
+  { id: 'imagery', label: 'Imagery' },
   { id: 'templates', label: 'Templates' },
   // Documents holds the client pack too: `pack` is its second part, kept as a view of its own so a
   // link to it still opens there, and shown under the Documents tab.
@@ -113,6 +119,9 @@ const offers = (view, { brand, motionLink, extensionView }) => {
     // A logo to put on the car: a family, or a signature not set for one department.
     case 'vehicles':
     case 'clothing': return Boolean(brand.families?.length || brand.signatures?.some((signature) => !signature.departmental))
+    // Like the brand site's Imagery section: shown when the brand says how it uses pictures.
+    case 'imagery': return imageryOf(brand).given
+    case 'typography': return Object.keys(brand.fonts ?? {}).length > 0
     default: return true
   }
 }
@@ -590,6 +599,7 @@ export const App = () => {
             {view === 'overview' && <Overview key={brand.id} brand={brand} base={base} fonts={fonts} source={source} revision={activeRevision} onRevision={chooseRevision} openManual={openManual} />}
             {view === 'revisions' && <Revisions key={brand.id} base={base} fonts={fonts} active={activeRevision} onRevision={chooseRevision} />}
             {view === 'colour' && <Colour brand={brand} />}
+            {view === 'typography' && <TypographyView key={brand.id} brand={brand} source={source} />}
             {view === 'organization' && hasDepartments(brand) && <Organization key={brand.id} brand={brand} fonts={fonts} onDocuments={() => go('documents')} onTemplates={() => go('templates')} />}
             {view === 'logos' && <Logos brand={brand} fonts={fonts} source={source} openManual={openManual} />}
             {view === 'products' && <Products key={`${brand.id}-${brand.revision?.id ?? ''}`} brand={brand} base={base} revision={activeRevision} fonts={fonts} editable={!SHARED} onSave={saveWith} />}
@@ -618,6 +628,7 @@ export const App = () => {
             {view === 'vehicles' && <Vehicles key={brand.id} brand={brand} fonts={fonts} source={source} />}
             {view === 'clothing' && <Clothing key={brand.id} brand={brand} fonts={fonts} source={source} />}
             {view === 'devices' && <Devices key={brand.id} brand={brand} fonts={fonts} source={source} />}
+            {view === 'imagery' && <Imagery key={brand.id} brand={brand} fonts={fonts} />}
             {view === 'documents' && <Documents key={brand.id} brand={brand} fonts={fonts} source={source} />}
             {view === 'pack' && <ClientPack key={brand.id} brand={brand} fonts={fonts} brands={brandIds.map((id) => ({ id, name: brandName(id) }))} loadBrand={loadBrand} />}
             {view === 'guide' && <Guide key={brand.id} brand={brand} fonts={fonts} openManual={openManual} />}

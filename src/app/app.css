@@ -400,6 +400,10 @@ img { max-width: 100%; }
 .kit-action p { margin: 0; }
 .kit-download { white-space: normal; text-align: center; }
 .kit-inside h3 { margin: 0 0 8px; }
+/* The brand site card: a short line on what it is, then its two actions. */
+.kit-site p { margin: 0; max-width: 64em; font-size: 13.5px; }
+.kit-site__actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.kit-site .notice { margin-top: 12px; }
 .progress { display: grid; gap: 6px; }
 .progress__bar { height: 8px; border-radius: 999px; background: var(--track); overflow: hidden; }
 .progress__bar span { display: block; height: 100%; background: var(--ink); transition: width 120ms; }

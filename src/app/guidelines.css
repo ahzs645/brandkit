@@ -1,0 +1,93 @@
+/* The reader-facing guidance on the Overview, Colour and type panels: what the brand stands for,
+   the story of its logo, where it lives online, press answers, colour roles and shades, the weight
+   ladder and the fluid type scale. Built only on the app's tokens, so dark mode follows. */
+
+/* --- About ------------------------------------------------------------------------------------ */
+.about { display: grid; gap: 18px; }
+.about__mission { margin: 0; max-width: 44em; font-size: 20px; line-height: 1.35; font-weight: 600; }
+.about__tagline { margin: 6px 0 0; color: var(--ink-muted); }
+.about__grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); gap: 16px; }
+.about__values { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 180px), 1fr)); gap: 10px; margin: 0; padding: 0; list-style: none; }
+.about__values li { display: grid; align-content: start; gap: 4px; padding: 12px 14px; border: 1px solid var(--line); border-radius: var(--radius-sm); }
+.about__values strong { font-size: 14.5px; }
+.about__values span { font-size: 13.5px; color: var(--ink-muted); }
+.about__list { margin: 0; padding-left: 1.2em; display: grid; gap: 6px; font-size: 14px; }
+.about__audience { margin: 10px 0 0; font-size: 13.5px; color: var(--ink-muted); }
+
+/* --- Logo story ------------------------------------------------------------------------------- */
+.story { display: flex; flex-wrap: wrap; gap: 16px 28px; align-items: start; }
+.story__text { flex: 2 1 320px; margin: 0; font-size: 15px; line-height: 1.55; max-width: 42em; }
+.story .facts { flex: 1 1 240px; }
+.story__key { display: inline-flex; align-items: center; gap: 8px; }
+.story__dot { flex: none; width: 16px; height: 16px; border-radius: 50%; border: 1px solid var(--line); }
+
+/* --- Social profiles -------------------------------------------------------------------------- */
+.social__controls { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: 14px; }
+.social__search { flex: 1 1 220px; max-width: 320px; position: relative; display: block; }
+.social__search input { width: 100%; padding-right: 36px; }
+.social__search kbd { position: absolute; right: 12px; top: 50%; transform: translateY(-50%); padding: 0 6px; border: 1px solid var(--line); border-radius: 5px; font: 11px/18px ui-monospace, 'SF Mono', Menlo, monospace; color: var(--ink-faint); pointer-events: none; }
+.social__filters { display: flex; flex-wrap: wrap; gap: 6px; }
+.social__filters .button { min-height: var(--control-h-sm); padding: 4px 12px; font-size: var(--button-font-sm); }
+.social__count { font-weight: 400; opacity: 0.7; }
+.social__list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 230px), 1fr)); gap: 10px; margin: 0; padding: 0; list-style: none; }
+.social__item { display: grid; gap: 2px; padding: 12px 14px; border: 1px solid var(--line); border-radius: var(--radius-sm); min-width: 0; }
+.social__item a { color: inherit; font-weight: 600; text-decoration: none; }
+.social__item a:hover { text-decoration: underline; text-underline-offset: 2px; }
+.social__meta { display: flex; justify-content: space-between; gap: 8px; align-items: center; font-size: 12.5px; color: var(--ink-faint); }
+.social__handle { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; color: var(--ink-muted); }
+.social__copy { flex: none; min-height: 24px; padding: 2px 10px; border: 0; border-radius: 999px; background: var(--track); color: var(--ink); font-size: 12px; font-weight: 600; cursor: pointer; }
+.social__copy:hover { filter: brightness(0.95); }
+.social__empty { margin: 0; }
+
+/* --- Media and press -------------------------------------------------------------------------- */
+.press { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 20px; }
+.press__faq { display: grid; gap: 8px; }
+.press__faq details { border: 1px solid var(--line); border-radius: var(--radius-sm); padding: 0 14px; }
+.press__faq summary { padding: 11px 0; font-weight: 600; font-size: 14px; cursor: pointer; }
+.press__faq details[open] summary { border-bottom: 1px solid var(--line); }
+.press__faq details p { margin: 10px 0 12px; font-size: 14px; color: var(--ink-muted); }
+.press__contact { display: grid; gap: 6px; align-content: start; font-size: 14px; }
+.press__contact a { color: inherit; overflow-wrap: anywhere; }
+@media (max-width: 760px) { .press { grid-template-columns: 1fr; } }
+
+/* --- Colour: role notes and shades ------------------------------------------------------------ */
+/* The note takes the slack, so every card's values line up along the bottom of the row. */
+.colour-card:has(.colour-card__note) { grid-template-rows: auto 1fr auto; }
+.colour-card__note { margin: 0; padding: 8px 12px 0; font-size: 12.5px; line-height: 1.45; color: var(--ink-muted); }
+.shades { display: grid; gap: 12px; }
+.shades__row { display: grid; grid-template-columns: 120px minmax(0, 1fr); gap: 12px; align-items: center; }
+.shades__name { display: grid; font-size: 13.5px; font-weight: 600; min-width: 0; }
+.shades__name code { font-weight: 400; color: var(--ink-faint); }
+.shades__steps { display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)); gap: 4px; }
+.shade { position: relative; display: grid; align-content: end; gap: 1px; min-height: 64px; padding: 6px; border: 0; border-radius: var(--radius-sm); box-shadow: inset 0 0 0 1px var(--line); text-align: left; cursor: copy; font-size: 11px; min-width: 0; }
+.shade strong { font-size: 11.5px; }
+.shade code { font-size: 10px; overflow: hidden; text-overflow: ellipsis; }
+.shade[data-base] { box-shadow: inset 0 0 0 2px currentColor; }
+.shade[data-base]::after { content: 'Base'; position: absolute; top: 6px; left: 6px; font-size: 10px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; opacity: 0.8; }
+@media (max-width: 760px) {
+  .shades__row { grid-template-columns: 1fr; gap: 6px; }
+  .shades__steps { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+}
+
+/* --- Type: weight ladder and fluid scale ------------------------------------------------------ */
+.type-details { display: grid; gap: 20px; }
+.weights { display: grid; gap: 16px; }
+.weights__family h3 { margin-bottom: 8px; }
+.weights__steps { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 150px), 1fr)); gap: 8px; }
+.weight { display: grid; gap: 2px; padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--radius-sm); min-width: 0; }
+.weight__sample { font-size: 34px; line-height: 1.1; }
+.weight__name { font-size: 13px; font-weight: 600; }
+.weight__roles { font-size: 12px; color: var(--ink-faint); }
+.type-scale { display: grid; margin: 0; padding: 0; list-style: none; }
+.type-scale li { display: grid; grid-template-columns: 150px minmax(0, 1fr); gap: 16px; align-items: baseline; padding: 12px 0; border-top: 1px solid var(--line); }
+.type-scale li:first-child { border-top: 0; padding-top: 0; }
+.type-scale__meta { display: grid; gap: 1px; font-size: 13px; }
+.type-scale__meta strong { font-size: 13.5px; }
+.type-scale__meta code { color: var(--ink-muted); }
+.type-scale__meta span { font-size: 12px; color: var(--ink-faint); }
+.type-scale__sample { margin: 0; font-size: var(--sample-size, 16px); min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.type-scale__css { margin: 12px 0 0; padding: 12px 14px; border-radius: var(--radius-sm); background: var(--page); overflow-x: auto; }
+@media (max-width: 760px) {
+  .type-scale li { grid-template-columns: 1fr; gap: 4px; }
+  .type-scale__sample { font-size: min(var(--sample-size, 16px), 40px); }
+}

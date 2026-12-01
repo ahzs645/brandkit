@@ -7660,6 +7660,125 @@
       "extension": "pattern-explorations"
     }
   ],
+  "about": {
+    "mission": "To help people make steady, visible progress, with clear tools and plain words. [placeholder]",
+    "values": [
+      {
+        "title": "Clarity",
+        "text": "Say what we mean in plain words, and show our working."
+      },
+      {
+        "title": "Steadiness",
+        "text": "Small, reliable steps over big promises."
+      },
+      {
+        "title": "Care",
+        "text": "Make things that are easy to use and built to last."
+      }
+    ],
+    "audience": "Anyone making something with the {name} name on it: our own teams, agencies, partners and press.",
+    "press": [
+      {
+        "question": "How do I write the name?",
+        "answer": "As {name}, exactly as it is written here, including at the start of a sentence."
+      },
+      {
+        "question": "When and where was {name} founded?",
+        "answer": "In [placeholder: year], in [placeholder: city]."
+      },
+      {
+        "question": "Can I use the logo in an article or a partner listing?",
+        "answer": "Yes. Download it from this guide and use it as it is, without changes. For anything else, ask us first."
+      },
+      {
+        "question": "Who do I contact for an interview or a quote?",
+        "answer": "Email press@example.com [placeholder]. We reply within [placeholder] working days."
+      }
+    ],
+    "contact": {
+      "email": "hello@example.com",
+      "url": "https://example.com/"
+    }
+  },
+  "social": [
+    {
+      "id": "linkedin",
+      "network": "linkedin",
+      "url": "https://example.com/linkedin/northwind",
+      "handle": "@northwind"
+    },
+    {
+      "id": "instagram",
+      "network": "instagram",
+      "url": "https://example.com/instagram/northwind",
+      "handle": "@northwind"
+    },
+    {
+      "id": "bluesky",
+      "network": "bluesky",
+      "url": "https://example.com/bluesky/northwind",
+      "handle": "@northwind"
+    },
+    {
+      "id": "youtube",
+      "network": "youtube",
+      "url": "https://example.com/youtube/northwind",
+      "handle": "@northwind"
+    },
+    {
+      "id": "github",
+      "network": "github",
+      "url": "https://example.com/github/northwind",
+      "handle": "@northwind"
+    },
+    {
+      "id": "website",
+      "network": "website",
+      "label": "Website",
+      "url": "https://example.com/"
+    }
+  ],
+  "logoStory": {
+    "text": "The symbol is {derived.dotCount} equal shapes on a square grid, so it can be drawn exactly at any size. [placeholder: why it was drawn this way, in the designer’s words]",
+    "designer": "[Designer]",
+    "year": "[Year]",
+    "keyColour": "primary"
+  },
+  "colourNotes": {
+    "ink": "Body text, and the logo on paper and light grounds.",
+    "paper": "The ground most things sit on. Leave plenty of it.",
+    "muted": "Captions, labels and secondary text. Not for long reading.",
+    "primary": "Our lead colour: headings, links, buttons and large fields of colour.",
+    "light": "A quiet panel colour behind text, charts or the logo in the primary colour.",
+    "white": "The reversal colour: text and the logo on the primary colour or ink."
+  },
+  "imagery": {
+    "policy": "Real people and places in natural light, with room around the subject for type.",
+    "do": [
+      "Use natural light and real settings.",
+      "Leave clear space for a headline or the logo.",
+      "Crop to the formats below, so images line up across channels.",
+      "Credit the photographer where the licence asks for it."
+    ],
+    "dont": [
+      "Use stock images that look staged.",
+      "Set text over busy detail.",
+      "Add filters other than the brand treatments.",
+      "Stretch an image to fit a format."
+    ],
+    "duotone": [
+      "primary",
+      "light"
+    ]
+  },
+  "logoMisuse": [
+    "crop",
+    "opacity",
+    "recolour",
+    "distort",
+    "effects",
+    "rotate"
+  ],
   "symbols": {
     "explore-seven-rings": {
       "name": "seven-ring-supporting-graphic",

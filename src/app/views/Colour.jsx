@@ -1,25 +1,29 @@
 // A brand's colour, the way public brand guides set it out: every colour with its values for
 // screen and print, the role pairs text is set in and whether they read, every text-on-ground
-// pair graded against WCAG 2, and tints in steps of 20%.
+// pair graded against WCAG 2, tints in steps of 20%, and ten shades (50 to 900) of each colour, with
+// a plain sentence on what each colour is for.
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { isDark, rgb } from '../../engine/brand.js'
 import { download } from '../../export/render.js'
-import { colourEntries, contrast, grade, printValues, ratioLabel, rolePairs, tintsOf } from '../colours.js'
+import { colourEntries, contrast, grade, paletteShades, printValues, ratioLabel, rolePairs, tintsOf } from '../colours.js'
+import { SHADE_STOPS } from '../../engine/guidelines.js'
 import { Segmented } from '../ui.jsx'
+import '../guidelines.css'
 
 const copy = (text) => navigator.clipboard?.writeText(text)
 
 const slug = (value) => value.toLowerCase().replace(/\s+/g, '-')
 const Grade = ({ value }) => <span className={`grade grade--${slug(value)}`}>{value}</span>
 
-/** The palette as a CSV a designer or developer can paste into a spreadsheet. */
+/** The palette as a CSV a designer or developer can paste into a spreadsheet, each colour's shades last. */
 const paletteCsv = (brand, entries) => {
   const rows = entries.map((entry) => {
     const print = printValues(brand, entry.key, entry.hex)
-    return [entry.name, entry.hex, (rgb(entry.hex) ?? []).join(' '), print.cmyk + (print.converted ? ' (converted)' : ''), print.pantone ?? '', entry.roles.join(' ')]
+    const shades = entry.shades.map((shade) => shade.hex)
+    return [entry.name, entry.hex, (rgb(entry.hex) ?? []).join(' '), print.cmyk + (print.converted ? ' (converted)' : ''), print.pantone ?? '', entry.roles.join(' '), entry.note ?? '', ...SHADE_STOPS.map((_, index) => shades[index] ?? '')]
   })
-  return [['Colour', 'Hex', 'RGB', 'CMYK', 'Pantone', 'Roles'], ...rows].map((row) => row.map((cell) => `"${String(cell).replace(/"/g, '""')}"`).join(',')).join('\n') + '\n'
+  return [['Colour', 'Hex', 'RGB', 'CMYK', 'Pantone', 'Roles', 'Use', ...SHADE_STOPS.map(String)], ...rows].map((row) => row.map((cell) => `"${String(cell).replace(/"/g, '""')}"`).join(',')).join('\n') + '\n'
 }
 
 const Palette = ({ brand, entries }) => (
@@ -41,6 +45,7 @@ const Palette = ({ brand, entries }) => (
               <strong>{entry.name}</strong>
               <span>{entry.roles.join(' · ')}</span>
             </div>
+            {entry.note && <p className="colour-card__note">{entry.note}</p>}
             <dl>
               {values.map(([label, value, note]) => (
                 <div key={label}>
@@ -176,8 +181,40 @@ const Tints = ({ brand, entries }) => {
   )
 }
 
+// Ten steps from near-white to near-black around each colour, its own value at 500: the scale web
+// and product teams build interface colour from.
+const Shades = ({ entries }) => {
+  const [copied, setCopied] = useState(null)
+  useEffect(() => { if (!copied) return undefined; const timer = setTimeout(() => setCopied(null), 1600); return () => clearTimeout(timer) }, [copied])
+  const rows = entries.filter((entry) => !entry.own && entry.shades.length)
+  if (!rows.length) return null
+  return (
+    <section className="panel">
+      <div className="panel__head">
+        <h2>Shades</h2>
+        <p className="muted" aria-live="polite">{copied ? `Copied ${copied}` : 'Ten steps of each colour, 50 to 900. The colour itself is 500. Select a shade to copy it.'}</p>
+      </div>
+      <div className="shades">
+        {rows.map((entry) => (
+          <div key={entry.key} className="shades__row">
+            <span className="shades__name">{entry.name}<code>{entry.hex}</code></span>
+            <div className="shades__steps">
+              {entry.shades.map((shade) => (
+                <button key={shade.stop} type="button" className="shade" data-base={shade.stop === 500 || undefined} style={{ background: shade.hex, color: shade.text }} onClick={() => { copy(shade.hex); setCopied(shade.hex) }} title={`${entry.name} ${shade.stop}: copy ${shade.hex}`} aria-label={`${entry.name} ${shade.stop}${shade.stop === 500 ? ', the colour itself' : ''}, ${shade.hex}`}>
+                  <strong>{shade.stop}</strong>
+                  <code>{shade.hex}</code>
+                </button>
+              ))}
+            </div>
+          </div>
+        ))}
+      </div>
+    </section>
+  )
+}
+
 export const Colour = ({ brand }) => {
-  const entries = colourEntries(brand)
+  const entries = paletteShades(brand, colourEntries(brand))
   return (
     <div className="view">
       <Palette brand={brand} entries={entries} />
@@ -185,6 +222,7 @@ export const Colour = ({ brand }) => {
         <Roles brand={brand} />
         <Tints brand={brand} entries={entries} />
       </div>
+      <Shades entries={entries} />
       <Matrix entries={entries} />
     </div>
   )

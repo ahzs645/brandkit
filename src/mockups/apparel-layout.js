@@ -1,3 +1,4 @@
+import { BACKDROPS } from './vehicle-layout.js'
 // Physical artwork dimensions are independent of the selected preview scale.
 // The only garment is an imported, authored mesh. Sizes are visual scales, not
 // supplier grading or measured production specifications.
@@ -7,13 +8,13 @@ export const APPAREL_ASSET = Object.freeze({
   id: APPAREL_ASSET_ID,
   url: `${import.meta.env?.BASE_URL ?? '/'}models/apparel/elvaerwyn-zip-hoodie.glb`,
   thumbnail: `${import.meta.env?.BASE_URL ?? '/'}models/apparel/elvaerwyn-zip-hoodie.png`,
-  author: 'Elvaerwyn', license: 'CC-BY',
+  title: 'Fitted women’s zip hoodie (shirts02)', author: 'Elvaerwyn', license: 'CC-BY',
   source: 'https://static.makehumancommunity.org/assets/assetpacks/shirts02.html',
   originalSource: 'http://www.makehumancommunity.org/node/1450',
   width: 915.11, height: 625.16, depth: 343.42
 })
 export const APPAREL_PRODUCTS = Object.freeze({
-  'zip-hoodie': Object.freeze({ label: 'Fitted zip hoodie', detail: 'Elvaerwyn · hood down · zip closed', version: 1 })
+  'zip-hoodie': Object.freeze({ label: 'Fitted zip hoodie', category: 'Hoodies', detail: 'Hood down · zip closed', creator: 'Elvaerwyn', thumbnail: APPAREL_ASSET.thumbnail, version: 1 })
 })
 export const APPAREL_SIZES = Object.freeze(Object.fromEntries(
   [['S', 0.96], ['M', 1], ['L', 1.04], ['XL', 1.08], ['XXL', 1.12]].map(([size, scale]) => [size, Object.freeze({ scale, width: APPAREL_ASSET.width * scale, height: APPAREL_ASSET.height * scale })])
@@ -66,7 +67,7 @@ export const createApparelLayer = ({ logo = '', aspect = 3.5, area = 'left-chest
 }, product)
 export const createApparelProject = ({ logo = '', aspect = 3.5 } = {}) => {
   const layer = createApparelLayer({ logo, aspect })
-  return { schema: APPAREL_SCHEMA, assetId: APPAREL_ASSET_ID, assetVersion: 1, surfaceVersion: 2, product: 'zip-hoodie', size: 'M', colour: '#162a49', layers: [layer], selectedLayerId: layer.id, view: 'angle', mode: '3d' }
+  return { schema: APPAREL_SCHEMA, assetId: APPAREL_ASSET_ID, assetVersion: 1, surfaceVersion: 2, product: 'zip-hoodie', size: 'M', colour: '#162a49', backdrop: 'studio', layers: [layer], selectedLayerId: layer.id, view: 'angle', mode: '3d' }
 }
 export const validateApparelProject = (input, { logos } = {}) => {
   if (record(input) && input.schema === 'brandkit-apparel-mockup/1') throw new Error('This draft uses the retired illustrative garment. Its artwork is preserved in the recovered JSON; it cannot be silently mapped onto the imported hoodie.')
@@ -74,6 +75,8 @@ export const validateApparelProject = (input, { logos } = {}) => {
   if (input.assetId !== APPAREL_ASSET_ID || input.assetVersion !== 1 || input.surfaceVersion !== 2) throw new Error('This clothing asset or placement version is not supported.')
   if (!Object.hasOwn(APPAREL_PRODUCTS, input.product) || !Object.hasOwn(APPAREL_SIZES, input.size)) throw new Error('Unknown garment or preview size.')
   if (typeof input.colour !== 'string' || !/^#[\da-f]{6}$/i.test(input.colour)) throw new Error('Invalid garment colour.')
+  // Older mockups have no backdrop: they open on the studio backdrop they were made on.
+  if (input.backdrop != null && !BACKDROPS.includes(input.backdrop)) throw new Error('Unknown backdrop.')
   if (!Array.isArray(input.layers) || input.layers.length > 24) throw new Error('Use at most 24 artwork layers.')
   const ids = new Set()
   const layers = input.layers.map((layer) => {
@@ -89,7 +92,8 @@ export const validateApparelProject = (input, { logos } = {}) => {
   const selectedLayerId = input.selectedLayerId === null && !layers.length ? null : input.selectedLayerId
   if (selectedLayerId !== null && !ids.has(selectedLayerId)) throw new Error('The selected artwork layer is missing.')
   if (!Object.hasOwn(APPAREL_VIEWS, input.view) || !['3d', 'flat'].includes(input.mode)) throw new Error('Invalid clothing preview view.')
-  return { schema: APPAREL_SCHEMA, assetId: APPAREL_ASSET_ID, assetVersion: 1, surfaceVersion: 2, product: input.product, size: input.size, colour: input.colour.toLowerCase(), layers, selectedLayerId, view: input.mode === 'flat' && input.view === 'angle' ? 'front' : input.view, mode: input.mode }
+  const design = typeof input.design === 'string' && /^[a-z0-9][a-z0-9-]{0,99}$/.test(input.design) ? { design: input.design } : {}
+  return { schema: APPAREL_SCHEMA, assetId: APPAREL_ASSET_ID, assetVersion: 1, surfaceVersion: 2, product: input.product, size: input.size, colour: input.colour.toLowerCase(), backdrop: input.backdrop ?? 'studio', layers, selectedLayerId, view: input.mode === 'flat' && input.view === 'angle' ? 'front' : input.view, mode: input.mode, ...design }
 }
 export const apparelPlacement = (project, layer) => {
   const area = apparelAreas(project.product)[layer.area]

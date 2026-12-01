@@ -5,6 +5,7 @@ import { loadApparelGarment, configureApparelGarment, projectApparelDecal, dispo
 import { APPAREL_ASSET, APPAREL_SIZES, apparelLayerStatus } from './apparel-layout.js'
 import { apparelReviewSvg } from './apparel-review-sheet.js'
 import { createModelPreviewRenderer } from './model-preview.js'
+import { gradientTexture } from './stage-backdrop.js'
 
 const logoImage = async (svg) => {
   const doc = new DOMParser().parseFromString(svg, 'image/svg+xml'), element = doc.documentElement
@@ -21,7 +22,7 @@ const logoImage = async (svg) => {
 
 /** Demand-rendered 3D and orthographic cameras share one imported garment and the
  * same projected logo meshes. The software renderer uses that exact scene too. */
-export const createApparelStudio = ({ container, onStatus, onReady }) => {
+export const createApparelStudio = ({ container, onStatus, onReady, backdropFor }) => {
   let disposed = false, renderFrame = 0, token = 0, current = null, garment = null, lastView = '', ready = false, exporting = false
   let renderer, environment
   const images = new Map(), decals = new THREE.Group()
@@ -38,6 +39,7 @@ export const createApparelStudio = ({ container, onStatus, onReady }) => {
   container.dataset.assetId = APPAREL_ASSET.id
   const scene = new THREE.Scene()
   scene.background = new THREE.Color('#f4f3ef')
+  let backdropId = null
   const perspective = new THREE.PerspectiveCamera(34, 1, 0.01, 20)
   const orthographic = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.01, 20)
   let camera = perspective
@@ -56,7 +58,19 @@ export const createApparelStudio = ({ container, onStatus, onReady }) => {
   light.position.set(-1.4, 2.6, 2.5)
   const fill = new THREE.DirectionalLight('#eef4ff', 1.9)
   fill.position.set(1.7, 1.2, -2.5)
-  scene.add(light, fill, new THREE.HemisphereLight('#eff5ff', '#afa99e', 1.7), decals)
+  const hemisphere = new THREE.HemisphereLight('#eff5ff', '#afa99e', 1.7)
+  scene.add(light, fill, hemisphere, decals)
+  // The backdrop behind the garment: the same looks, drawn the same way, as the vehicles'.
+  const applyBackdrop = (id = 'studio') => {
+    if (!backdropFor || id === backdropId) return
+    backdropId = id
+    const look = backdropFor(id)
+    scene.background?.dispose?.()
+    scene.background = gradientTexture(look.top, look.bottom)
+    hemisphere.intensity = 1.7 * look.light
+    container.dataset.backdrop = id
+    invalidate()
+  }
 
   const render = () => {
     renderFrame = 0
@@ -143,6 +157,7 @@ export const createApparelStudio = ({ container, onStatus, onReady }) => {
     if (exporting || disposed) return
     const request = ++token
     current = project; ready = false; container.dataset.ready = 'false'; onReady?.(false)
+    applyBackdrop(project.backdrop)
     try {
       const object = await loaded
       if (!object || disposed || request !== token) return
@@ -211,7 +226,7 @@ export const createApparelStudio = ({ container, onStatus, onReady }) => {
     update, setView, exportPng: () => capture(), exportReview,
     dispose () {
       disposed = true; token++; cancelAnimationFrame(renderFrame); observer.disconnect(); controls.dispose()
-      clearDecals(); disposeApparelGarment(garment); environment?.dispose(); images.clear(); renderer.dispose(); renderer.domElement.remove()
+      clearDecals(); disposeApparelGarment(garment); environment?.dispose(); scene.background?.dispose?.(); images.clear(); renderer.dispose(); renderer.domElement.remove()
     }
   }
 }
