@@ -2,12 +2,17 @@
 // written by document-kit (src/export/designed-publication.js) as Word, PDF and HTML from one document.
 //
 //   publications: {
-//     label?, status?, summary?, style?, home?: { name?, point: [longitude, latitude] },
+//     label?, status?, summary?, style?, sources?, home?: { name?, point: [longitude, latitude] },
 //     grounds?: [{ id, name, colour, tint?, amount?, status?, summary? }],
 //     styles: [{ id, name, label?, status?, summary?, ground?, cover, page, close }],
 //     kinds:  [{ id, name, format: 'page' | 'slide', paper?, orientation?, skeleton, description? }],
-//     documents?: [{ id, kind, label?, style?, product?, title, short?, edition?, status?, seed?, sections?, pages }]
+//     documents?: [{ id, kind, label?, style?, product?, title, short?, edition?, status?, seed?, sources?, sections?, pages }]
 //   }
+//
+// Source references (`sources`, default true; a document's own outranks the system's): set false to
+// print a document without them, keeping them in its data. Its [1,2] marks, its references blocks
+// and its pages marked `sources: true` (a references page, a sources slide) are then left out, and
+// its contents renumbered (publicationWithoutSources).
 //
 // A style is three parts, each a design brandkit draws and a plate:
 //   cover  { design: 'sheet' | 'band' | 'field', plate?, ground? }       the first page or title slide
@@ -109,6 +114,7 @@ const pageProblems = (page, where, { sections, format, widthMm, heightMm }) => {
       for (const key of CONTACT_KEYS) if (page.contact[key] != null) need(typeof page.contact[key] === 'string', `contact ${key} must be text.`)
     } else need(typeof page.contact === 'string', 'contact must be text, or a person: { name, role, org, email, phone }.')
   }
+  if (page.sources != null) need(typeof page.sources === 'boolean', 'sources must be true or false (true marks a page that only carries source references).')
   if (page.section != null && sections?.length) need(sections.includes(page.section), `names section “${page.section}”, which the document does not list.`)
   for (const key of ['lines', 'meta']) if (page[key] != null) need(Array.isArray(page[key]) && page[key].every((line) => typeof line === 'string'), `${key} must be lines of text.`)
   if (page.asks != null) need(Array.isArray(page.asks) && page.asks.length <= 4 && page.asks.every((ask) => Array.isArray(ask) && ask.length === 2 && ask.every((item) => typeof item === 'string')), 'asks are up to four [label, text] pairs.')
@@ -136,6 +142,7 @@ export const publicationDocumentProblems = (brand, doc, where = `Publication \`$
   for (const key of ['label', 'short', 'edition', 'status']) if (doc[key] != null) need(typeof doc[key] === 'string', `\`${key}\` must be text.`)
   if (doc.sections != null) need(Array.isArray(doc.sections) && doc.sections.every((entry) => typeof entry === 'string'), '`sections` must be text.')
   if (doc.seed != null) need(Number.isInteger(doc.seed), '`seed` must be a whole number.')
+  if (doc.sources != null) need(typeof doc.sources === 'boolean', '`sources` must be true or false.')
   need(Array.isArray(doc.pages) && doc.pages.length > 0, 'needs at least one page.')
   if (!kind || !Array.isArray(doc.pages)) return problems
   const paper = PUBLICATION_PAPERS[kind.paper ?? (kind.format === 'slide' ? 'slide' : 'letter')]
@@ -187,6 +194,7 @@ export const publicationsProblems = (brand) => {
     need(object(style.close) && CLOSE_DESIGNS.includes(style.close.design), `${at}: \`close.design\` must be ${CLOSE_DESIGNS.join(', ')}.`)
     problems.push(...plateProblems(style.cover?.plate, `${at}, cover`, brand), ...plateProblems(style.close?.plate, `${at}, close`, brand))
   }
+  if (spec.sources != null) need(typeof spec.sources === 'boolean', '`publications.sources` must be true or false.')
   if (spec.style != null) need(styles.has(spec.style), `\`publications.style\` names style \`${spec.style}\`, which is not in \`publications.styles\`.`)
   if (spec.kinds != null) {
     need(Array.isArray(spec.kinds), '`publications.kinds` must be a list.')
@@ -209,6 +217,80 @@ export const publicationsProblems = (brand) => {
     for (const doc of Array.isArray(spec.documents) ? spec.documents : []) problems.push(...publicationDocumentProblems(brand, doc))
   }
   return problems
+}
+
+/**
+ * Whether a document prints its source references: `override` (a writer's or the preview's choice)
+ * first, then the document's `sources`, then the system's, else true.
+ */
+export const publicationSourcesShown = (brand, doc, override) => {
+  if (typeof override === 'boolean') return override
+  if (typeof doc?.sources === 'boolean') return doc.sources
+  const system = publicationsOf(brand)?.sources
+  return typeof system === 'boolean' ? system : true
+}
+
+/** Whether a document carries any source references to leave out. */
+export const publicationHasSources = (doc) => {
+  let found = false
+  const visit = (value, key) => {
+    if (found) return
+    if (typeof value === 'string') { if (key !== 'src' && CITE.test(value)) found = true; CITE.lastIndex = 0; return }
+    if (Array.isArray(value)) return value.forEach((entry) => visit(entry))
+    if (object(value)) {
+      if (value.type === 'references' || value.sources === true) { found = true; return }
+      for (const [k, entry] of Object.entries(value)) visit(entry, k)
+    }
+  }
+  visit(doc?.pages)
+  return found
+}
+
+// A [1,2] or [R1, H2] source reference in text, as the writers read one (never a [label](url) link),
+// with the space before it.
+const CITE = /\s?\[(?:[A-Z]?\d+)(?:\s?[,–-]\s?[A-Z]?\d+)*\](?!\()/g
+const ALL_DIGITS = /^(\d+)(?:\s*([–-])\s*(\d+))?$/
+
+/**
+ * The document without its source references, its data unchanged: every [1,2] mark taken out of its
+ * text, every `references` block (at any depth), and every page marked `sources: true`. Contents
+ * rows that point at a page left out go, later page numbers move up to match, and a section no
+ * remaining page names leaves `sections`.
+ */
+export const publicationWithoutSources = (doc) => {
+  const pages = doc.pages ?? []
+  const dropped = pages.map((page, index) => (page?.sources === true ? index + 1 : null)).filter(Boolean)
+  const before = (n) => dropped.filter((at) => at < n).length
+  const pad = (n, like) => String(n).padStart(like.length, '0')
+  const renumber = (label) => {
+    const match = ALL_DIGITS.exec(String(label).trim())
+    if (!match) return label
+    const first = Number(match[1])
+    const last = match[3] ? Number(match[3]) : first
+    const kept = []
+    for (let n = first; n <= last; n += 1) if (!dropped.includes(n)) kept.push(n - before(n))
+    if (!kept.length) return null
+    const a = pad(kept[0], match[1])
+    return kept.length > 1 && kept.at(-1) !== kept[0] ? `${a}${match[2] ?? '–'}${pad(kept.at(-1), match[3] ?? match[1])}` : a
+  }
+  const strip = (value, key) => {
+    if (typeof value === 'string') return key === 'src' ? value : value.replace(CITE, '')
+    if (Array.isArray(value)) return value.filter((entry) => !(object(entry) && entry.type === 'references')).map((entry) => strip(entry))
+    if (!object(value)) return value
+    const out = {}
+    for (const [k, entry] of Object.entries(value)) out[k] = strip(entry, k)
+    if (out.type === 'contents' && Array.isArray(out.items) && dropped.length) {
+      out.items = out.items.map(([label, at]) => [label, renumber(at)]).filter(([, at]) => at !== null)
+    }
+    return out
+  }
+  const kept = pages.filter((page) => page?.sources !== true).map((page) => strip(page))
+  const named = new Set(kept.map((page) => page?.section).filter(Boolean))
+  return {
+    ...doc,
+    pages: kept,
+    ...(Array.isArray(doc.sections) ? { sections: doc.sections.filter((section) => named.has(section) || !pages.some((page) => page?.section === section)) } : {})
+  }
 }
 
 /** Every file a designed document's figures read from the brand. */

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { DOCUMENT_PURPOSES, documentationGuide, publicationModel, validatePublication } from '../../engine/documentation.js'
 import { checkPublication, publicationDocx, publicationPrintHtml } from '../../export/publication.js'
-import { hasPublications, publicationDocuments, publicationKinds, publicationStyle, publicationStyles, publicationsOf, resolvePublication, starterPublication } from '../../engine/publications.js'
+import { hasPublications, publicationDocuments, publicationHasSources, publicationKinds, publicationSourcesShown, publicationStyle, publicationStyles, publicationWithoutSources, publicationsOf, resolvePublication, starterPublication } from '../../engine/publications.js'
 import { brandFaces } from '../../export/brand-faces.js'
 import { documentSnapshot, pdfFor, wordFor } from '../../export/document-pdf.js'
 import { printPdf } from '../../export/print-pdf.js'
@@ -124,17 +124,18 @@ export const Documents = ({ brand, fonts, source }) => {
     const bytes = await source.read(path)
     return bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes)
   }, [source, brand.name])
-  const designSnapshotOf = useCallback((doc, style) => documentSnapshot({
-    word: async () => (await designedWriter()).designedPublicationDocx(ctx, doc, { style, png: rasterise, read }),
-    title: doc.title, faces, name: `${doc.id}-${style}`
+  // `sources`: the preview's choice to print source references or not; undefined follows the document.
+  const designSnapshotOf = useCallback((doc, style, sources) => documentSnapshot({
+    word: async () => (await designedWriter()).designedPublicationDocx(ctx, doc, { style, png: rasterise, read, sources }),
+    title: doc.title, faces, name: `${doc.id}-${style}${sources === false ? '-no-sources' : ''}`
   }), [ctx, read, faces])
   const designPreview = useMemo(() => {
     if (!designView || !fonts) return { snapshot: null, error: null }
     try { resolvePublication(brand, designView.doc, { style: designView.style }) } catch (problem) { return { snapshot: null, error: problem.message } }
-    return { snapshot: designSnapshotOf(designView.doc, designView.style), error: null }
+    return { snapshot: designSnapshotOf(designView.doc, designView.style, designView.sources), error: null }
   }, [designView, fonts, brand, designSnapshotOf])
   const updateDesign = (key, value) => setDesignView((current) => ({ ...current, doc: { ...current.doc, [key]: value } }))
-  const designPrintView = () => run(async () => download(new TextEncoder().encode(await (await designedWriter()).designedPublicationHtml(ctx, designView.doc, { style: designView.style, png: rasterise, read })), `${designView.doc.id}-${designView.style}.html`))
+  const designPrintView = () => run(async () => download(new TextEncoder().encode(await (await designedWriter()).designedPublicationHtml(ctx, designView.doc, { style: designView.style, png: rasterise, read, sources: designView.sources })), `${designView.doc.id}-${designView.style}.html`))
   const shown = recipeView?.snapshot ?? designPreview.snapshot ?? preview.snapshot
   const active = designView ? designPreview.snapshot : preview.snapshot
   const activeAffiliation = (imported ? imported.affiliation : values.affiliation) ?? { department: '', subdepartment: '' }
@@ -275,9 +276,13 @@ export const Documents = ({ brand, fonts, source }) => {
     <div ref={dock.ref} className={`documents-workspace ${dock.className}`}>
       {designView ? <section className="panel documents-controls" aria-label="Publication settings" {...dock.panel('edit')}>
         <h3>{designView.doc.title.replace(/\*/g, '')}</h3>
-        <p className="muted">{(() => { try { const resolved = resolvePublication(brand, designView.doc, { style: designView.style }); return `${designView.doc.label ?? resolved.kind.name} · ${resolved.owner.name} · ${resolved.paper.label}${resolved.slide ? '' : `, ${resolved.paper.orientation}`} · ${designView.doc.pages.length} ${resolved.slide ? 'slides' : 'pages'}` } catch { return '' } })()}</p>
+        <p className="muted">{(() => { try { const resolved = resolvePublication(brand, designView.doc, { style: designView.style }); const pages = publicationSourcesShown(brand, designView.doc, designView.sources) ? designView.doc.pages.length : publicationWithoutSources(designView.doc).pages.length; return `${designView.doc.label ?? resolved.kind.name} · ${resolved.owner.name} · ${resolved.paper.label}${resolved.slide ? '' : `, ${resolved.paper.orientation}`} · ${pages} ${resolved.slide ? 'slides' : 'pages'}` } catch { return '' } })()}</p>
         <div className="field"><span className="field__label">Style</span><Segmented label="Publication style" value={designView.style} onChange={(style) => setDesignView((current) => ({ ...current, style }))} options={publicationStyles(brand).map((style) => ({ value: style.id, label: style.name, title: style.summary }))} /></div>
         {publicationStyles(brand).find((style) => style.id === designView.style)?.summary && <p className="muted">{publicationStyles(brand).find((style) => style.id === designView.style).summary}</p>}
+        {publicationHasSources(designView.doc) && <div className="field"><span className="field__label">Source references</span>
+          <Segmented label="Source references" value={publicationSourcesShown(brand, designView.doc, designView.sources) ? 'on' : 'off'}
+            onChange={(value) => setDesignView((current) => ({ ...current, sources: value === 'on' }))}
+            options={[{ value: 'on', label: 'Shown', title: 'Print the [1] marks, reference lists and sources pages' }, { value: 'off', label: 'Left out', title: 'Print without them; they stay in the document’s data' }]} /></div>}
         <h3>Document content</h3>
         {[['title', 'Title'], ['short', 'Short title (running heads)'], ['edition', 'Edition']].map(([key, label]) => <label className="field" key={key}><span className="field__label">{label}</span>
           <input value={designView.doc[key] ?? ''} onChange={(event) => updateDesign(key, event.target.value)} /></label>)}

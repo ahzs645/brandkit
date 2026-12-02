@@ -10,7 +10,7 @@ import { unzipSync, strFromU8 } from 'fflate'
 import { loadBrandFontsFromDisk } from '../src/fonts/node.js'
 import { validateBrand } from '../src/engine/brand.js'
 import { BLOCK_TYPES } from '../src/engine/publication-blocks.js'
-import { DEFAULT_KINDS, publicationAssets, publicationDocumentProblems, publicationsProblems, resolvePublication, starterPublication } from '../src/engine/publications.js'
+import { DEFAULT_KINDS, publicationAssets, publicationDocumentProblems, publicationHasSources, publicationSourcesShown, publicationWithoutSources, publicationsProblems, resolvePublication, starterPublication } from '../src/engine/publications.js'
 import { DOT_MOTIFS, PLATE_TYPES, plateSvg } from '../src/engine/plates.js'
 import { designedPublicationDocument, designedPublicationDocx, designedPublicationHtml } from '../src/export/designed-publication.js'
 import { publicationDocx, publicationPrintHtml } from '../src/export/publication.js'
@@ -315,4 +315,42 @@ test('the plain publication model takes the designed block types too', async () 
   assert.doesNotMatch(text, /\*\*/)
   const html = await publicationPrintHtml(plainCtx, model, renderer)
   assert.ok(html.includes('Right column text.'))
+})
+
+test('source references can be turned off without leaving the data: marks, references blocks and sources pages', async () => {
+  const paper = {
+    id: 'sources-test', kind: 'white-paper', title: 'Sources', sections: ['Intro', 'Body', 'References'],
+    pages: [
+      { layout: 'cover', title: 'Sources' },
+      { layout: 'content', section: 'Intro', blocks: [
+        { type: 'contents', items: [['Body', '03'], ['References', '04'], ['Closing', '05']] },
+        { type: 'paragraph', text: 'A claim [1,2]. A [link](https://example.com/1) and a [placeholder]. Another [R1, H2].' }
+      ] },
+      { layout: 'content', section: 'Body', blocks: [{ type: 'columns', columns: [[{ type: 'paragraph', text: 'Left [3]' }], [{ type: 'references', items: [['3', 'Kept in data.']] }]] }] },
+      { layout: 'content', section: 'References', sources: true, blocks: [{ type: 'references', items: [['1', 'Source one.'], ['2', 'Source two.']] }] },
+      { layout: 'closing', title: 'Next step' }
+    ]
+  }
+  assert.deepEqual(publicationDocumentProblems(brand, paper), [])
+  assert.equal(publicationHasSources(paper), true)
+  const off = publicationWithoutSources(paper)
+  assert.equal(publicationHasSources(off), false)
+  assert.equal(off.pages.length, 4)
+  assert.deepEqual(off.sections, ['Intro', 'Body'])
+  assert.deepEqual(off.pages[1].blocks[0].items, [['Body', '03'], ['Closing', '04']])
+  assert.equal(off.pages[1].blocks[1].text, 'A claim. A [link](https://example.com/1) and a [placeholder]. Another.')
+  assert.deepEqual(off.pages[2].blocks[0].columns, [[{ type: 'paragraph', text: 'Left' }], []])
+  assert.equal(paper.pages.length, 5, 'the document itself is unchanged')
+  // The call's choice outranks the document's, which outranks the system's, else on.
+  assert.equal(publicationSourcesShown(brand, paper), true)
+  assert.equal(publicationSourcesShown({ ...brand, publications: { ...brand.publications, sources: false } }, paper), false)
+  assert.equal(publicationSourcesShown({ ...brand, publications: { ...brand.publications, sources: false } }, { ...paper, sources: true }), true)
+  assert.equal(publicationSourcesShown(brand, { ...paper, sources: true }, false), false)
+  assert.match(publicationDocumentProblems(brand, { ...paper, sources: 'no' }).join(' '), /`sources` must be true or false/)
+  // Written with them off, the white paper prints no marks and no references pages.
+  const whitepaper = doc('access-whitepaper')
+  const on = flat(await designedPublicationHtml(ctx, whitepaper, options('survey')))
+  const without = flat(await designedPublicationHtml(ctx, whitepaper, { ...options('survey'), sources: false }))
+  assert.match(on, /\[\d+(?:,\s?\d+)*\]/)
+  assert.doesNotMatch(without.replace(/<[^>]+>/g, ' '), /\[\d+(?:,\s?\d+)*\]/)
 })

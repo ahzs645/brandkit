@@ -20,7 +20,7 @@ import { lockup as logoLockup, mark } from '../engine/artwork.js'
 import { logoOptions } from '../engine/brand.js'
 import { productLockup, productFamilyKey } from '../engine/products.js'
 import { mixHex, plateArt, plateStyle } from '../engine/plates.js'
-import { publicationAssets, resolvePublication } from '../engine/publications.js'
+import { publicationAssets, publicationSourcesShown, publicationWithoutSources, resolvePublication } from '../engine/publications.js'
 import { tableLook } from './table-styles.js'
 import { applyTableLook } from './table-look.js'
 import { brandFaces, fontRequirements } from './brand-faces.js'
@@ -158,9 +158,11 @@ const coverCrop = (size, ratio, position = 'left top') => {
  * The designed publication as document-kit's block model: `{ document, faces, resolved }`.
  * `png(svg, widthPx)` draws artwork; `read(path)` gives a file the brand carries (figures' `src`).
  */
-export const designedPublicationDocument = async (ctx, doc, { style, png, read } = {}) => {
+export const designedPublicationDocument = async (ctx, given, { style, png, read, sources } = {}) => {
   if (typeof png !== 'function') throw new Error('A PNG renderer is required to draw a publication’s artwork.')
   const { brand } = ctx
+  // Source references off (the call's `sources`, else the document's, else the system's): left out, kept in the data.
+  const doc = publicationSourcesShown(brand, given, sources) ? given : publicationWithoutSources(given)
   const r = resolvePublication(brand, doc, { style })
   const c = r.colours
   const slide = r.slide
@@ -504,14 +506,13 @@ export const designedPublicationDocument = async (ctx, doc, { style, png, read }
   ]
   const calloutBlock = (block) => {
     const tone = calloutColours()
-    const sides = look === 'ruled' ? { top: border(c.ink), bottom: border(c.ink), left: block.strong ? border(c.accent, 2.25) : border(c.ink), right: border(c.ink) }
+    // On a ruled page the box is a hairline in the page's rule colour, with the accent bar down its left
+    // side when it is the page's strong callout: a solid ink frame round a light page read as a form field.
+    // A Word cell cannot set its label over the top rule as the design does, so the label stands inside the
+    // box with the whole of the padding above it, never squeezed against the rule.
+    const sides = look === 'ruled' ? { top: border(c.line), bottom: border(c.line), left: block.strong ? border(c.accent, 2.25) : border(c.line), right: border(c.line) }
       : look === 'solid' ? { top: none, left: none, right: none, bottom: border(c.accent, 4.5) } : { top: none, bottom: none, left: none, right: none }
-    // On a ruled page the design sets the label on the box's top rule, where it takes no room; a Word cell
-    // cannot set text over its border, so the label stands at the top of the box instead, in the room of
-    // the padding above it, and the box keeps the design's height.
-    const labelRoom = look === 'ruled' && block.label ? T.label.size * T.label.line + 7 : 0
-    const top = Math.max(0, 16 - labelRoom)
-    const box = table([{ cantSplit: true, cells: [{ blocks: calloutContent(block, tone), ...(tone.fill ? { shading: hex(tone.fill) } : {}), padding: { top: f1(top * k), bottom: f1(17 * k), left: f1(18 * k), right: f1(18 * k) }, borders: sides }] }],
+    const box = table([{ cantSplit: true, cells: [{ blocks: calloutContent(block, tone), ...(tone.fill ? { shading: hex(tone.fill) } : {}), padding: { top: f1(16 * k), bottom: f1(17 * k), left: f1(18 * k), right: f1(18 * k) }, borders: sides }] }],
       { columnWidths: [1], width: 100, borders: noBorders })
     return slide ? [{ ...box, spaceAfter: f1(14 * k) }] : margined([box], 14, 14)
   }
@@ -522,7 +523,7 @@ export const designedPublicationDocument = async (ctx, doc, { style, png, read }
   // in every layout, and the fill would close on the words.
   const calloutParagraphs = (block) => {
     const tone = calloutColours()
-    const line = tone.fill ? border(tone.fill, 0.25) : border(c.ink)
+    const line = tone.fill ? border(tone.fill, 0.25) : border(c.line)
     const side = f1(18 * k)
     const left = block.strong && look === 'ruled' ? border(c.accent, 2.25) : line
     const box = {
