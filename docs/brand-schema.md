@@ -637,7 +637,12 @@ quarter); in the body, labels beside the fields come too, lines sharing a baseli
 stops, and rules become borders. A PowerPoint template gets a slide layout per template, its
 fields as placeholders (the largest worded one the title), and a sample slide of each. An email
 signature is a table: the drawing left of the text as an image, then the text, line by line,
-with mail, phone and web links.
+with mail, phone and web links. The image is the outlined drawing as an SVG by default, so the
+logo stays sharp at any zoom; `"image": "png"` on the document makes a PNG (at twice its size)
+the default instead. The kit makes both: `documents/<brand>-<id>.html` in the default kind and
+`-png.html` (or `-svg.html`) in the other, each image beside them as `<brand>-<id>.svg` and
+`.png`. The Template Studio copies or downloads either. Gmail and Outlook for Windows show no
+SVG, so people who use them want the PNG version.
 
 For a finite sequence of different page designs, set `pageMode: "sequence"`. Each entry in
 `pages` becomes its own section with its own dimensions, fixed artwork in the header and

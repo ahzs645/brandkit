@@ -6,7 +6,7 @@
 export const KIT_PACKS = [
   { id: 'logos', label: 'Logos', description: 'The logo in every approved colour as SVG, PNG and PDF, with the colour files.',
     options: { rasters: true, pdfs: true, office: false, assets: true, documentation: false, logoWidths: [2048], symbolWidths: [1024] } },
-  { id: 'documents', label: 'Documents & slides', description: 'Word starters, PowerPoint, the email signature, one PNG logo and the fonts.',
+  { id: 'documents', label: 'Documents & slides', description: 'Word starters, PowerPoint, the email signature (vector and PNG), one PNG logo and the fonts.',
     options: { rasters: false, pdfs: false, office: true, assets: true, documentation: true } },
   { id: 'web', label: 'Website', description: 'CSS, design tokens, an Astryx theme, React assets, map themes, icons, fonts and a portable consumer profile.',
     options: { rasters: true, pdfs: false, office: false, assets: true, documentation: true } },

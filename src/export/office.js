@@ -1,5 +1,6 @@
 // Writes Office files from a brand's documents (brand.documents; see src/engine/office.js):
-// Word templates (.docx), PowerPoint templates (.pptx) and HTML email signatures.
+// Word templates (.docx), PowerPoint templates (.pptx) and HTML email signatures (vector by
+// default, or with a PNG).
 //
 // The libraries (docx, pptxgenjs) are loaded only when a file is made, so the app does not carry
 // them until someone asks for one. Backgrounds are drawn as PNG by the caller's `png(svg, width)`,
@@ -506,12 +507,20 @@ const linkFor = (item, text) => {
   return null
 }
 
+/** How a signature's drawing goes into the mail: vector (SVG, the default) or raster (PNG). */
+export const SIGNATURE_IMAGES = ['svg', 'png']
+
 /**
- * An HTML email signature: a table, inline styles only (as mail clients need), the drawing as a
- * PNG at twice its size. Returns `{ html, png }`; `src` is where the image will be (a data URL by
+ * An HTML email signature: a table, inline styles only (as mail clients need), the drawing as an
+ * image left of the text. By default the drawing is the outlined SVG itself, so the logo stays
+ * sharp at any zoom; `image: 'png'` (or the document's `image`) draws it as a PNG at twice its
+ * size instead, for mail programs that show no SVG (Gmail, Outlook for Windows). Returns
+ * `{ html, image, svg }` and, for a raster, `png`; `src` is where the image will be (a data URL by
  * default, so the file stands alone).
  */
-export const signatureHtml = async (ctx, document, { png, src } = {}) => {
+export const signatureHtml = async (ctx, document, { png, src, image: kind = document.image ?? 'svg' } = {}) => {
+  if (!SIGNATURE_IMAGES.includes(kind)) throw new Error(`An email signature's image is ${SIGNATURE_IMAGES.join(' or ')}, not ${kind}.`)
+  if (kind === 'png' && typeof png !== 'function') throw new Error('A raster email signature needs a PNG renderer.')
   const template = templateOf(ctx.brand, document.template)
   const layout = signatureLayout(ctx, template, document.emailLayout)
   let artwork = renderTemplate({ ...ctx, outline: true, showLayoutGuides: false, showGuides: false }, { ...template, guides: undefined, width: layout.image.sourceWidth ?? layout.image.width, height: layout.image.sourceHeight ?? layout.image.height, elements: layout.image.elements }).svg
@@ -522,7 +531,15 @@ export const signatureHtml = async (ctx, document, { png, src } = {}) => {
       .replace(/\bheight="[^"]*"/, `height="${height}"`)
       .replace(/\bviewBox="[^"]*"/, `viewBox="${x} ${y} ${width} ${height}"`))
   }
-  const image = await png(artwork, Math.round(layout.image.width * 2))
+  const imageWidth = Math.round(layout.image.width)
+  const imageHeight = Math.round(layout.image.height)
+  // The SVG says its size in mail pixels, so a client that sizes images by their own width (as
+  // some ignore the img's) shows it at the size the template draws it.
+  artwork = artwork.replace(/<svg\b[^>]*>/, opening => opening
+    .replace(/\bwidth="[^"]*"/, `width="${imageWidth}"`)
+    .replace(/\bheight="[^"]*"/, `height="${imageHeight}"`))
+  const raster = kind === 'png' ? await png(artwork, Math.round(layout.image.width * 2)) : null
+  const dataUrl = raster ? `data:image/png;base64,${base64(raster)}` : `data:image/svg+xml;base64,${base64(new TextEncoder().encode(artwork))}`
   const px = (points) => Math.round((points / 0.75) * 10) / 10
   // Each line keeps its distance from the one before, as the template spaces them.
   let previous = null
@@ -540,8 +557,6 @@ export const signatureHtml = async (ctx, document, { png, src } = {}) => {
     }).join(' ')
     return `<p style="${style}">${content}</p>`
   }).join('\n          ')
-  const imageWidth = Math.round(layout.image.width)
-  const imageHeight = Math.round(layout.image.height)
   const backdrop = ctx.brand.logoPolicy?.allowInheritedColour === false ? ';background-color:#FFFFFF' : ''
   const verticalAlign = layout.verticalAlign ?? 'middle'
   const imageGap = Math.round(layout.divider?.imageGap ?? layout.divider?.gap ?? 16)
@@ -551,31 +566,40 @@ export const signatureHtml = async (ctx, document, { png, src } = {}) => {
   const html = `<table cellpadding="0" cellspacing="0" border="0" role="presentation" style="border-collapse:collapse${backdrop}">
   <tr>
     <td valign="${verticalAlign}" style="padding:0 ${imageGap}px 0 0${backdrop}">
-      <img src="${src ?? `data:image/png;base64,${base64(image)}`}" width="${imageWidth}" height="${imageHeight}" alt="${escapeHtml(ctx.brand.name)}" style="display:block;border:0;width:${imageWidth}px;height:${imageHeight}px">
+      <img src="${src ?? dataUrl}" width="${imageWidth}" height="${imageHeight}" alt="${escapeHtml(ctx.brand.name)}" style="display:block;border:0;width:${imageWidth}px;height:${imageHeight}px">
     </td>
     <td valign="${verticalAlign}"${textWidth} style="${textStyle}padding:0 0 0 ${textGap}px;${layout.divider ? `border-left:1px solid #${layout.divider.colour}` : ''}">
           ${rows}
     </td>
   </tr>
 </table>`
-  return { html, png: image }
+  return raster ? { html, image: 'png', svg: artwork, png: raster } : { html, image: 'svg', svg: artwork }
+}
+
+const SIGNATURE_NOTES = {
+  svg: `The logo is a vector image (SVG), sharp at any size. Apple Mail (Mac, iPhone, iPad) and Thunderbird
+     show it; Gmail and Outlook for Windows do not, and other webmail may not: use the PNG version there.`,
+  png: `The logo is a PNG image at twice its size. Gmail and some others will not keep an embedded image: host
+     the PNG beside this file on your site and change the image's src to its address.`
 }
 
 /** A standalone page around a signature, for opening, copying from, or attaching. */
-export const signaturePage = (brand, html) => `<!doctype html>
+export const signaturePage = (brand, html, image = 'svg') => `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><title>${escapeHtml(brand.name)} email signature</title></head>
 <body style="margin:40px;font-family:Arial,sans-serif;color:#222">
 <!-- Select everything between the rules and paste it into your mail program's signature setting.
-     Gmail and some others will not keep an embedded image: host the PNG beside this file on your site and
-     change the image's src to its address. -->
+     ${SIGNATURE_NOTES[image] ?? SIGNATURE_NOTES.svg} -->
 <hr style="border:0;border-top:1px solid #ddd;margin:0 0 24px">
 ${html}
 <hr style="border:0;border-top:1px solid #ddd;margin:24px 0 0">
 </body></html>
 `
 
-/** Makes one document: `{ bytes, name, type }`. */
-export const officeFile = async (ctx, document, { png } = {}) => {
+/**
+ * Makes one document: `{ bytes, name, type }`. An email signature also returns its `html`, its
+ * `image` kind and the image itself (`svg`, and `png` for a raster); `image` picks the kind.
+ */
+export const officeFile = async (ctx, document, { png, image } = {}) => {
   const name = `${ctx.brand.id}-${document.id}.${EXTENSIONS[document.format]}`
   if (document.publication) {
     const { publicationDocx, publicationPrintHtml } = await import('./publication.js')
@@ -590,8 +614,8 @@ export const officeFile = async (ctx, document, { png } = {}) => {
   if (document.format === 'docx') return { name, bytes: await docxFile(ctx, document, { png }), type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' }
   if (document.format === 'pptx') return { name, bytes: await pptxFile(ctx, document, { png }), type: 'application/vnd.openxmlformats-officedocument.presentationml.presentation' }
   if (document.format === 'html') {
-    const { html, png: image } = await signatureHtml(ctx, document, { png })
-    return { name, bytes: new TextEncoder().encode(signaturePage(ctx.brand, html)), type: 'text/html', html, png: image }
+    const signature = await signatureHtml(ctx, document, { png, ...(image ? { image } : {}) })
+    return { name, bytes: new TextEncoder().encode(signaturePage(ctx.brand, signature.html, signature.image)), type: 'text/html', ...signature }
   }
   throw new Error(`Unknown document format ${document.format}`)
 }

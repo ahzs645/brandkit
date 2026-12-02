@@ -215,10 +215,18 @@ export const planKit = (brand, { rasters = true, pdfs = true, assets = true, off
 
   // Office documents: Word and PowerPoint templates, an HTML email signature with its image. Each
   // Word file has its PDF beside it: that Word file laid out by document-kit (renderer.layout).
+  // The signature's logo is vector (an SVG) unless the document says `image: "png"`; the other
+  // kind is made too, as `-png.html` (or `-svg.html`), for mail programs the first does not suit.
+  // Each image is beside its HTML as `<signature>.svg` or `<signature>.png`.
   if (office) {
     for (const document of [...(brand.documents ?? []), ...(documentation ? documentationDocumentsFor(brand) : [])]) {
-      const path = `documents/${id}-${document.id}.${document.format}`
-      add({ path, kind: 'office', document })
+      const base = `documents/${id}-${document.id}`
+      const path = `${base}.${document.format}`
+      add({ path, kind: 'office', document, base })
+      if (document.format === 'html' && !document.publication) {
+        const other = (document.image ?? 'svg') === 'svg' ? 'png' : 'svg'
+        add({ path: `${base}-${other}.html`, kind: 'office', document, base, image: other })
+      }
       if (officePdfs && document.format === 'docx') add({ path: path.replace(/\.docx$/, '.pdf'), kind: 'office-pdf', document, from: path })
     }
   }
@@ -419,9 +427,9 @@ export const buildKit = async (ctx, { renderer, readAsset, onProgress, filter, s
         case 'ico': files.set(entry.path, await renderer.ico(entry.sizes.map((path) => files.get(path)).filter(Boolean), entry.sizes.map((path) => Number(/-(\d+)\.png$/.exec(path)[1])))); break
         case 'asset': files.set(entry.path, new Uint8Array(await readBrandAsset(ctx.brand, entry.src, readAsset))); break
         case 'office': {
-          const file = await officeFile(ctx, entry.document, { png: renderer.png })
+          const file = await officeFile(ctx, entry.document, { png: renderer?.png, image: entry.image })
           files.set(entry.path, file.bytes)
-          if (file.png) files.set(entry.path.replace(/\.html$/, '.png'), file.png)
+          if (file.image) files.set(`${entry.base}.${file.image}`, typeof file[file.image] === 'string' ? encoder.encode(file[file.image]) : file[file.image])
           break
         }
         case 'office-pdf': {

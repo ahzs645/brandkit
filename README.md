@@ -60,7 +60,8 @@ brandkit draws the whole kit from it:
 - **Office documents**: the documents people type, as Word templates (letterheads with their
   continuation sheet, memoranda, releases, invoices, reports, envelopes), the slides as a
   PowerPoint template with a layout for each slide type, and the email signature as HTML ready to
-  paste into a mail program. They are made from the same templates: the artwork drawn behind,
+  paste into a mail program (its logo a sharp vector by default, with a PNG version for mail
+  programs that show no SVG). They are made from the same templates: the artwork drawn behind,
   the fields as real text in the brand's faces (embedded in the Word files where their licence
   allows), lines that share a baseline on tab stops.
 - **Maps**: how the brand's maps look, from `maps` in brand.json: basemap themes that recolour an

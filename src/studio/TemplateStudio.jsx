@@ -10,7 +10,8 @@
 // A brand's `sets` make variants of one thing one item (a card's fronts and back; a letterhead in
 // A4 and US Letter): the list shows the set once, and the stage switches between its variants. Its
 // `documents` add Office downloads to the templates they are made from: a Word template, a
-// PowerPoint template, an HTML email signature (with a button to copy it for a mail program).
+// PowerPoint template, an HTML email signature (with a button to copy it for a mail program; its
+// logo vector by default, or a PNG from the menu).
 //
 // `values` / `onValuesChange` make the fields controlled, for a host that sets some of them from
 // its own controls (PofBC sets the ministry lines from its ministry picker). `children` render
@@ -71,6 +72,11 @@ const entriesOf = (templates, sets) => {
   return [...groups]
 }
 
+// An email signature's logo either way: vector stays sharp; a PNG shows in every mail program.
+const SIGNATURE_KINDS = {
+  svg: { label: 'vector', short: 'the logo as a sharp vector image', hint: 'The logo as a vector image, sharp at any zoom (Apple Mail, Thunderbird)' },
+  png: { label: 'PNG', short: 'the logo as a PNG image', hint: 'The logo as a PNG image, for Gmail, Outlook for Windows and other mail that shows no vector images' }
+}
 const OFFICE_HINTS = { docx: 'a Word template', pptx: 'a PowerPoint template with a slide layout for each', html: 'an HTML signature to paste into a mail program' }
 
 const slug = (value) => String(value ?? '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '')
@@ -132,15 +138,17 @@ export const TemplateStudio = ({
     try { await task() } catch (problem) { setError(problem.message) } finally { setBusy(null) }
   }
   const name = (entry) => fileName(entry, values)
-  const office = (document) => run(document.id, async () => {
-    const file = await officeFile({ brand, fonts, values }, document, { png: rasterise })
-    download(file.bytes, file.name, file.type)
+  // An email signature's logo is vector (SVG) unless the brand says otherwise; `image` asks for the
+  // other kind (a PNG for Gmail and Outlook for Windows, which show no SVG).
+  const office = (document, image) => run(image ? `${document.id}-${image}` : document.id, async () => {
+    const file = await officeFile({ brand, fonts, values }, document, { png: rasterise, image })
+    download(file.bytes, image ? file.name.replace(/\.html$/, `-${image}.html`) : file.name, file.type)
   })
-  const copySignature = (document) => run(`${document.id}-copy`, async () => {
-    const file = await officeFile({ brand, fonts, values }, document, { png: rasterise })
+  const copySignature = (document, image) => run(`${document.id}-copy${image ? `-${image}` : ''}`, async () => {
+    const file = await officeFile({ brand, fonts, values }, document, { png: rasterise, image })
     const plain = file.html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim()
     await navigator.clipboard.write([new ClipboardItem({ 'text/html': new Blob([file.html], { type: 'text/html' }), 'text/plain': new Blob([plain], { type: 'text/plain' }) })])
-    setCopied(document.id)
+    setCopied(image ? `${document.id}-${image}` : document.id)
   })
   const [copied, setCopied] = useState(null)
   useEffect(() => { if (!copied) return undefined; const timer = setTimeout(() => setCopied(null), 2400); return () => clearTimeout(timer) }, [copied])
@@ -164,7 +172,7 @@ export const TemplateStudio = ({
   const master = documents.find((document) => document.format === 'docx') ?? documents.find((document) => document.format === 'pptx')
   const signature = !master && documents.find((document) => document.format === 'html')
   const primary = master ? { key: master.id, label: `↓ ${officeLabel(master)}`, title: OFFICE_HINTS[master.format], act: () => office(master) }
-    : signature ? { key: `${signature.id}-copy`, label: copied === signature.id ? 'Copied' : 'Copy signature', title: 'Copy it to paste into a mail program', act: () => copySignature(signature) }
+    : signature ? { key: `${signature.id}-copy`, label: copied === signature.id ? 'Copied' : 'Copy signature', title: `Copy it to paste into a mail program, ${SIGNATURE_KINDS[signature.image ?? 'svg'].short}. A ${(signature.image ?? 'svg') === 'svg' ? 'PNG' : 'vector'} version is in the menu.`, act: () => copySignature(signature) }
       : { key: 'pdf', label: '↓ PDF', title: pdfHint, act: downloadPdf }
   const more = [
     { heading: 'This design' },
@@ -177,10 +185,17 @@ export const TemplateStudio = ({
       download(await pdf(pages, { title: `${brand.name} ${currentSet.label}`, author: brand.name }), `${brand.id}-${currentSet.id}.pdf`)
     }) },
     documents.some((document) => document !== master) && { heading: 'Office' },
-    ...documents.filter((document) => document !== master).flatMap((document) => [
-      document === signature && { label: 'Copy signature', hint: 'To paste into a mail program', disabled, onSelect: () => copySignature(document) },
-      { label: officeLabel(document), hint: `${document.label}: ${OFFICE_HINTS[document.format]}`, disabled, onSelect: () => office(document) }
-    ]),
+    ...documents.filter((document) => document !== master).flatMap((document) => {
+      if (document !== signature) return [{ label: officeLabel(document), hint: `${document.label}: ${OFFICE_HINTS[document.format]}`, disabled, onSelect: () => office(document) }]
+      const kind = document.image ?? 'svg'
+      const other = kind === 'svg' ? 'png' : 'svg'
+      return [
+        { label: copied === document.id ? 'Copied' : `Copy signature (${SIGNATURE_KINDS[kind].label})`, hint: SIGNATURE_KINDS[kind].hint, disabled, onSelect: () => copySignature(document) },
+        { label: copied === `${document.id}-${other}` ? 'Copied' : `Copy signature (${SIGNATURE_KINDS[other].label})`, hint: SIGNATURE_KINDS[other].hint, disabled, onSelect: () => copySignature(document, other) },
+        { label: `${officeLabel(document)} (${SIGNATURE_KINDS[kind].label})`, hint: `${document.label}: ${OFFICE_HINTS[document.format]}, ${SIGNATURE_KINDS[kind].short}`, disabled, onSelect: () => office(document) },
+        { label: `${officeLabel(document)} (${SIGNATURE_KINDS[other].label})`, hint: `${document.label}: ${OFFICE_HINTS[document.format]}, ${SIGNATURE_KINDS[other].short}`, disabled, onSelect: () => office(document, other) }
+      ]
+    }),
     { heading: 'Print and more' },
     onPrinterPackage && { label: 'Printer package', hint: 'For Template Printer: artwork, fonts, fields and variants, zipped', disabled, onSelect: () => run('printer-package', () => onPrinterPackage(template, values)) },
     { label: 'All templates, zipped', hint: `Every template as SVG, PNG and PDF`, disabled, onSelect: () => run('all', async () => {
