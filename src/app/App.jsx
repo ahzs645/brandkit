@@ -24,6 +24,7 @@ import { Motion } from './views/Motion.jsx'
 import { Colour } from './views/Colour.jsx'
 import { TypographyView } from './views/Typography.jsx'
 import { motionUrl, viewOrOverview } from './motion.js'
+import { hasMaps } from '../engine/maps.js'
 import { hasDepartments } from './affiliation.js'
 import { patternLibrary } from '../engine/pattern-catalog.js'
 import { hasProducts } from '../engine/products.js'
@@ -52,6 +53,7 @@ const BrandLibrary = lazy(() => import('./views/BrandLibrary.jsx').then((module)
 const Vehicles = lazy(() => import('./views/Vehicles.jsx').then((module) => ({ default: module.Vehicles })))
 const Clothing = lazy(() => import('./views/Clothing.jsx').then((module) => ({ default: module.Clothing })))
 const Devices = lazy(() => import('./views/Devices.jsx').then((module) => ({ default: module.Devices })))
+const Maps = lazy(() => import('./views/Maps.jsx').then((module) => ({ default: module.Maps })))
 const Imagery = lazy(() => import('./views/Imagery.jsx').then((module) => ({ default: module.Imagery })))
 
 const VIEWS = [
@@ -73,6 +75,8 @@ const VIEWS = [
   { id: 'documents', label: 'Documents' },
   { id: 'pack', label: 'Client pack', within: 'documents' },
   { id: 'web', label: 'Web' },
+  // How the brand's maps look: basemap themes, overlays, markers and ramps (brand.maps).
+  { id: 'maps', label: 'Maps' },
   // The brand's artwork placed on a car in 3D.
   { id: 'vehicles', label: 'Vehicles' },
   { id: 'clothing', label: 'Clothing' },
@@ -122,6 +126,7 @@ const offers = (view, { brand, motionLink, extensionView }) => {
     // Like the brand site's Imagery section: shown when the brand says how it uses pictures.
     case 'imagery': return imageryOf(brand).given
     case 'typography': return Object.keys(brand.fonts ?? {}).length > 0
+    case 'maps': return hasMaps(brand)
     default: return true
   }
 }
@@ -625,6 +630,7 @@ export const App = () => {
               <ExtensionView key={brand.id} brand={brand} fonts={fonts} />
             </div>}
             {view === 'web' && <Web key={brand.id} brand={brand} fonts={fonts} source={source} />}
+            {view === 'maps' && hasMaps(brand) && <Maps key={brand.id} brand={brand} />}
             {view === 'vehicles' && <Vehicles key={brand.id} brand={brand} fonts={fonts} source={source} />}
             {view === 'clothing' && <Clothing key={brand.id} brand={brand} fonts={fonts} source={source} />}
             {view === 'devices' && <Devices key={brand.id} brand={brand} fonts={fonts} source={source} />}

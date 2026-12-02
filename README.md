@@ -63,6 +63,13 @@ brandkit draws the whole kit from it:
   paste into a mail program. They are made from the same templates: the artwork drawn behind,
   the fields as real text in the brand's faces (embedded in the Word files where their licence
   allows), lines that share a baseline on tab stops.
+- **Maps**: how the brand's maps look, from `maps` in brand.json: basemap themes that recolour an
+  OpenMapTiles vector style (ground, water, parks, roads, labels…), the land uses the brand shades
+  over it, markers, map icons drawn from the brand's own icons, outlined areas and colour ramps.
+  Each theme is previewed as a schematic map and, on demand, as a live map drawn with
+  [geo-toolkit](https://github.com/ahzs645/geo-toolkit) (the `vendor/geo-toolkit` submodule,
+  MapLibre GL). The kit's `maps/` folder carries the themes as JSON and as a MapLibre module
+  (`themeStyle`, `applyTheme`, `addIcons`, `ramp`), with each icon, marker and preview as SVG.
 - **Template Printer**: the full [Template Printer](https://github.com/ahzs645/template-printer),
   rendered in its own tab as a component from the Git submodule at `vendor/template-printer`:
   the same component the printer's website renders, inside this page rather than a frame. It
@@ -338,6 +345,7 @@ The library components read the host page's custom properties (`--surface`, `--i
 git submodule update --init --recursive
 npm install
 npm run setup:printer                          # install the Template Printer component's dependencies
+npm run setup:geo                              # build geo-toolkit (vendor/geo-toolkit) for the Maps tab's live map
 npm run dev                                    # the app
 npm test                                       # the engine, packs and manual pack, on northwind
 npm run build && npm run test:packs:browser    # packs in Chromium: link, reload, catalog, update, remove

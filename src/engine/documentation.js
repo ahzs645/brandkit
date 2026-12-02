@@ -577,7 +577,9 @@ export const documentationDocumentsFor = (brand) => {
 /** Structured usage guide, suitable for a UI, JSON export or source-facing documentation. */
 export const documentationGuide = (brand, { paper = 'letter' } = {}) => {
   const profile = documentProfile(brand, { paper })
-  const source = SOURCE_GENERATORS[brand.id]
+  // A brand kept in its own repository says how it is made (documentation.source); the brands
+  // made in the builds workspace are listed above.
+  const source = brand.documentation?.source ?? SOURCE_GENERATORS[brand.id]
   const name = text(brand.name)
   return {
     schema: 'brandkit/documentation/1', brandId: brand.id, name, version: text(brand.displayVersion ?? brand.version),
@@ -596,7 +598,7 @@ export const documentationGuide = (brand, { paper = 'letter' } = {}) => {
     source: {
       definition: `brands/${brand.id}/brand.json`, generated: Boolean(source),
       generators: clone(source?.files ?? []), command: source?.command ?? null,
-      usageGuideCommand: 'node scripts/brands/documentation.mjs',
+      usageGuideCommand: source?.usageGuideCommand ?? 'node scripts/brands/documentation.mjs',
       note: source
         ? 'In this repository, edit the generator inputs and rerun the listed command; direct changes to the generated brand.json may be overwritten. In an exported standalone kit, source/brand.json is the editable definition.'
         : 'Edit the brand definition, preserve a previous version, and rebuild the kit.',

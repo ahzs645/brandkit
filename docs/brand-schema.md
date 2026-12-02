@@ -716,6 +716,9 @@ Line height is 1–2, spacing after the block is 0–20 mm, and the character li
 per field. `defaultPurpose` selects the initial Documents starter; `publishedPurposes` selects
 which purposes the release publisher emits in both paper sizes. `documentation.examples`
 can provide per-purpose copy defaults, with caller-supplied values taking precedence.
+`documentation.source` (`{ command, files, usageGuideCommand }`) says how a brand kept in its own
+repository is regenerated: the use guide (USE.md) names those generator files and commands instead
+of brandkit's defaults.
 
 Publication content is a separate `brandkit/publication/1` source model, not part of the
 identity definition. The supported purposes are `product`, `report`, `brief` and `portfolio`. Product
@@ -1040,6 +1043,63 @@ with anything uncited).
 - `print`: `{ pantone: { colourKey: "376" }, cmyk: { colourKey: "C50 Y100" }, note }`, the values a
   manual gives for printing. The Colour tab shows them beside hex and RGB; a colour without a CMYK
   recipe gets one converted from its screen value, marked as converted.
+
+## Maps
+
+The **Maps** tab shows how the brand's maps look; it appears when `maps.themes` has a theme.
+A map is drawn over a public vector basemap the brand does not own (OpenMapTiles schema, such as
+OpenFreeMap's Positron). `maps` says how to recolour it and what the brand draws over it.
+`src/engine/maps.js` is the code; `npm run setup:geo` builds the live map's
+[geo-toolkit](https://github.com/ahzs645/geo-toolkit) submodule.
+
+```json
+"maps": {
+  "status": "Local choices for the project atlas; not an organization-issued standard.",
+  "note": "A quiet basemap keeps the markers legible.",
+  "basemap": { "name": "OpenFreeMap Positron", "style": "https://tiles.openfreemap.org/styles/positron", "schema": "openmaptiles", "attribution": "© OpenMapTiles © OpenStreetMap contributors" },
+  "default": "chalk",
+  "fonts": { "labels": "display", "interface": "body" },
+  "themes": [{
+    "id": "chalk", "label": "Chalk", "use": "The default reading view.",
+    "colours": { "ground": "#F3F1EA", "water": "#BFE0EE", "roadMajor": "white", "label": "charcoal" },
+    "overlays": { "pitches": { "colour": "light-green", "outline": "white" } },
+    "ramps": { "countries": ["#CFE7D6", "light-green", "green"] },
+    "areas": { "hierarchy": "forest" }
+  }],
+  "overlays": [{ "id": "pitches", "label": "Sports pitches", "colour": "light-green", "opacity": 0.75, "outline": "white", "classes": ["pitch", "stadium", "track"], "minzoom": 11, "icon": "pitch" }],
+  "icons": [{ "icon": "school", "label": "Schools", "colour": "amber", "use": "Schools within 1 km." }],
+  "markers": [{ "id": "profile", "label": "Project with a profile", "shape": "circle", "fill": "green", "stroke": "white", "icon": "ball", "meaning": "Opens the project's page." }],
+  "areas": [{ "id": "selected", "label": "Selected area", "stroke": "terracotta", "width": 3, "fill": "terracotta", "fillOpacity": 0.12, "dash": [3, 2] }],
+  "ramps": [{ "id": "countries", "label": "Projects per country", "stops": ["#CFE7D6", "light-green", "green"] }],
+  "preview": { "center": [-99.13, 19.43], "zoom": 12, "places": [{ "label": "A space", "at": [-99.13, 19.43], "marker": "profile" }] },
+  "rules": [{ "title": "Attribution", "text": "Keep the basemap's attribution on every map." }]
+}
+```
+
+Colours are palette keys, roles, `#rrggbb`, `#rrggbbaa`, `rgb()`/`rgba()` or `transparent`.
+
+| Key | What it is |
+| --- | --- |
+| `status`, `note` | Shown at the top of the tab and in `maps/README.md`: whose choices these are, and why. |
+| `basemap` | The vector style the themes recolour: `style` (an https address of a MapLibre style), `name`, `schema` (`openmaptiles`, the only one supported) and the `attribution` every map keeps. The live map and **↓ MapLibre style** fetch it. |
+| `themes[]` | `id`, `label`, `use`, `dark` (the live map's controls go dark) and `colours`, one per kind of basemap feature: `ground`, `water`, `roadMajor` and `label` are required; `waterway`, `park`, `wood`, `residential`, `building`, `buildingLine`, `roadMinor`, `roadCasing`, `rail`, `boundary`, `labelStrong`, `halo` and `waterLabel` fall back to a related slot. A theme may change the colour of the brand's `overlays` (a colour, or `{ colour, outline, opacity }`; `outline: false` removes one), `ramps` (a list of stops) and `areas` (a stroke, or `{ stroke, fill }`) by id. |
+| `default` | The theme a map opens in; otherwise the first. |
+| `fonts` | Font keys for the preview's place `labels` and its `interface` text. A live map's labels use the basemap's own glyphs. |
+| `overlays[]` | Land uses shaded over the basemap, above land cover and under waterways, buildings, roads and labels: `classes` of the OpenMapTiles `landuse` layer (or `sourceLayer`), `colour`, `opacity`, an `outline` (drawn from `outlineMinzoom`, default 13), `minzoom` (default 11), an `icon` for its legend and a `note`. |
+| `icons[]` | Map icons: one of the brand's icons (`icon`, an id in `icons.items`) as a place symbol, in a `colour` (default `ink`), with a `label` and `use`. `id` defaults to the icon's. |
+| `markers[]` | `id`, `label`, `meaning`, `shape` (`circle`, `cluster`, `pin`, `square` or `pitch`), `fill`, `stroke`, `text` (the number or icon colour), `flag` (the `pitch` marker's corner flag) and `icon` (drawn inside it in place of a number). |
+| `areas[]` | Outlines a map draws: `stroke`, `width` (px), `dash` (in widths), `opacity`, `fill`, `fillOpacity` and `use`. |
+| `ramps[]` | Colour ramps for data: `stops` (two or more), `label`, `use`. |
+| `preview` | The live map's `center` (`[longitude, latitude]`), `zoom`, and sample `places`, each `{ label, at, marker, text? }` (`text`: the number or count the marker shows, up to four characters) or `{ label, at, icon }` (a map icon id). |
+| `rules[]` | `{ title, text }`: what a map must and must not do. |
+
+The kit's `maps/` folder (in the **Website** and **Everything** packs) holds `map-themes.json`
+(every colour resolved), `maplibre-theme.js` (an ES module with no dependencies:
+`themeStyle(style, theme)` recolours a fetched basemap style and adds the overlays,
+`applyTheme(map, theme)` switches a loaded map in place, `addIcons(map)` adds every map icon and
+marker as the images `brand-icon-<id>` and `brand-marker-<id>`, `ramp(id, input, min, max)` makes
+an interpolate expression), `README.md`, `preview-<theme>.svg`, `icons/<id>.svg` and
+`markers/<id>.svg`. `maps` is checked with the rest of the brand (`brandkit check`).
 
 ## Vehicles
 

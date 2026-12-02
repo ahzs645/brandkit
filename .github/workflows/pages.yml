@@ -56,6 +56,8 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run setup:printer
+      # geo-toolkit draws the Maps tab's live map (vendor/geo-toolkit).
+      - run: npm run setup:geo
       # The engine, pack and manual-pack tests, on the brand brandkit ships (northwind). The brands
       # made with brandkit are tested where they are kept, against this engine.
       - run: npm test

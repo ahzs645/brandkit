@@ -76,6 +76,7 @@
   ],
   "scripts": {
     "setup:printer": "cd vendor/template-printer/frontend && corepack pnpm install --frozen-lockfile",
+    "setup:geo": "npm ci --prefix vendor/geo-toolkit --no-audit --no-fund && npm run build --prefix vendor/geo-toolkit",
     "vendor:build": "node scripts/build-vendor-document-kit.mjs",
     "dev": "vite",
     "build": "vite build",

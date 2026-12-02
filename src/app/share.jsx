@@ -18,8 +18,8 @@ export const Shared = createContext(false)
 export const useShared = () => useContext(Shared)
 
 // What a shared view offers, and where its link can open.
-export const SHARED_VIEWS = ['overview', 'logos', 'products', 'colour', 'typography', 'organization', 'patterns', 'imagery', 'templates', 'web', 'documents', 'guide', 'motion', 'kit']
-const START_LABELS = { overview: 'Overview', logos: 'Logos', products: 'Products', colour: 'Colour', typography: 'Typography', organization: 'Departments', patterns: 'Patterns', imagery: 'Imagery', templates: 'Templates', web: 'Web', documents: 'Documents', guide: 'Guide', motion: 'Motion', kit: 'Download kit' }
+export const SHARED_VIEWS = ['overview', 'logos', 'products', 'colour', 'typography', 'organization', 'patterns', 'imagery', 'templates', 'web', 'maps', 'documents', 'guide', 'motion', 'kit']
+const START_LABELS = { overview: 'Overview', logos: 'Logos', products: 'Products', colour: 'Colour', typography: 'Typography', organization: 'Departments', patterns: 'Patterns', imagery: 'Imagery', templates: 'Templates', web: 'Web', maps: 'Maps', documents: 'Documents', guide: 'Guide', motion: 'Motion', kit: 'Download kit' }
 
 export const shareUrl = (brandId, view = 'overview', packUrl = null) => {
   const url = new URL(import.meta.env.BASE_URL, globalThis.location.origin)

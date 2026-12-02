@@ -27,11 +27,12 @@ import { assetRecord } from './catalog.js'
 import { inPack, packId } from './packs.js'
 import { readBrandAsset } from '../assets.js'
 import { appIconSvg, brandCss, coloursJson, faviconSvg, gimpPalette, indexHtml, landingHtml, reactComponent, tokens } from './web.js'
+import { hasMaps, mapIconSvg, mapIcons, mapMarkerSvg, mapPreviewSvg, mapReadme, mapThemeModule, mapThemes, mapTokens } from './maps.js'
 import { hasProducts, productArrangements, productDirection, productDocument, productFamilyKey, productTile, productTileStyles, productVariant, productVariants, productsOf } from './products.js'
 
-export const GROUPS = ['Logos', 'Symbols', 'Templates', 'Office documents', 'Patterns', 'Supporting icons', 'Web assets', 'Guidelines', 'Motion', 'Revisions', 'Fonts', 'Build sources', 'References', 'Package files']
+export const GROUPS = ['Logos', 'Symbols', 'Templates', 'Office documents', 'Patterns', 'Supporting icons', 'Web assets', 'Maps', 'Guidelines', 'Motion', 'Revisions', 'Fonts', 'Build sources', 'References', 'Package files']
 
-const GROUP_BY_FOLDER = { logos: 'Logos', symbol: 'Symbols', templates: 'Templates', documents: 'Office documents', patterns: 'Patterns', icons: 'Supporting icons', web: 'Web assets', guidelines: 'Guidelines', motion: 'Motion', fonts: 'Fonts', source: 'Build sources', reference: 'References', revisions: 'Revisions', site: 'Guidelines' }
+const GROUP_BY_FOLDER = { logos: 'Logos', symbol: 'Symbols', templates: 'Templates', documents: 'Office documents', patterns: 'Patterns', icons: 'Supporting icons', web: 'Web assets', maps: 'Maps', guidelines: 'Guidelines', motion: 'Motion', fonts: 'Fonts', source: 'Build sources', reference: 'References', revisions: 'Revisions', site: 'Guidelines' }
 export const groupOf = (path) => (path.includes('/') ? GROUP_BY_FOLDER[path.split('/')[0]] ?? 'Package files' : 'Package files')
 
 const LAYOUTS = ['horizontal', 'stacked', 'wordmark']
@@ -318,6 +319,16 @@ export const planKit = (brand, { rasters = true, pdfs = true, assets = true, off
     add({ path: 'web/apple-touch-icon.png', kind: 'png', width: 180, svg: appIconSvg })
     for (const size of FAVICON_SIZES) add({ path: `web/favicon-${size}.png`, kind: 'png', width: size, svg: faviconSvg })
     add({ path: 'web/favicon.ico', kind: 'ico', sizes: FAVICON_SIZES.map((size) => `web/favicon-${size}.png`) })
+  }
+
+  // Maps: the basemap themes as data and as a MapLibre module, and a preview of each (maps.js).
+  if (hasMaps(brand)) {
+    add({ path: 'maps/map-themes.json', kind: 'text', make: (ctx) => json(mapTokens(ctx)) })
+    add({ path: 'maps/maplibre-theme.js', kind: 'text', make: mapThemeModule })
+    add({ path: 'maps/README.md', kind: 'text', make: mapReadme })
+    for (const theme of mapThemes(brand)) svgEntry(`maps/preview-${theme.id}.svg`, (ctx) => mapPreviewSvg(ctx.brand, theme.id))
+    for (const entry of mapIcons(brand)) svgEntry(`maps/icons/${entry.id}.svg`, (ctx) => mapIconSvg(ctx.brand, entry.id))
+    for (const marker of brand.maps.markers ?? []) svgEntry(`maps/markers/${marker.id}.svg`, (ctx) => mapMarkerSvg(ctx.brand, marker.id))
   }
 
   // Revisions: each proposal's artwork beside the approved files, and its definition, so it can
