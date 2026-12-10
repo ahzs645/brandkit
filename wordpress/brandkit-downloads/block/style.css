@@ -1,0 +1,45 @@
+.wp-block-brandkit-download.bkdl-download {
+    box-sizing: border-box;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    column-gap: 1.5rem;
+    row-gap: .85rem;
+    border-top: 1px solid currentColor;
+    border-color: color-mix(in srgb, currentColor 28%, transparent);
+    padding-block: 1.25rem;
+}
+.bkdl-copy { flex: 1 1 15rem; min-width: 0; overflow-wrap: anywhere; }
+.bkdl-title { display: block; font: inherit; font-weight: 650; line-height: 1.3; }
+.bkdl-description { margin: .35rem 0 0; font-size: .92em; line-height: 1.45; }
+.bkdl-meta { display: block; margin-top: .5rem; font: 500 .75rem/1.4 ui-monospace, monospace; letter-spacing: .035em; }
+.bkdl-download .bkdl-link {
+    display: inline-flex; align-items: center; justify-content: center; gap: .45em;
+    padding: .55em 1.05em; min-height: 2.75rem; box-sizing: border-box;
+    border: 1px solid currentColor; border-radius: .25rem;
+    font: inherit; font-size: .88em; font-weight: 600;
+    color: inherit; text-decoration: none; line-height: 1.25;
+}
+.bkdl-download a.bkdl-link:hover { background: color-mix(in srgb, currentColor 8%, transparent); text-decoration: underline; }
+.bkdl-download a.bkdl-link:focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }
+.bkdl-download [hidden] { display: none !important; }
+.bkdl-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .25rem .7rem; }
+.bkdl-download .bkdl-secondary, .bkdl-page-toolbar button {
+    background: transparent; color: inherit; border: 0; font: inherit; font-size: .83em;
+    cursor: pointer; min-height: 2.75rem; padding: .3rem .12rem;
+    text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: .2em;
+}
+.bkdl-download button:focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }
+.bkdl-download button:disabled { opacity: .5; cursor: default; }
+.bkdl-preview {
+    flex: 0 0 100%; min-width: 0; box-sizing: border-box; padding: clamp(.8rem, 2vw, 1.35rem);
+    background: #f4f5f2; border: 1px solid #d9dfd8; border-radius: .25rem; color: #1e2922; font-size: .9rem;
+}
+.bkdl-preview > img { display: block; max-height: 28rem; max-width: 100%; height: auto; width: auto; object-fit: contain; margin: 0 auto; }
+.bkdl-preview pre { overflow: auto; max-height: 22rem; white-space: pre-wrap; overflow-wrap: anywhere; margin: 0; }
+.bkdl-mail { width: 100%; overflow: hidden; background: white; }
+.bkdl-page-toolbar { display: flex; gap: 1rem; justify-content: center; align-items: center; margin-top: .6rem; font-size: .85rem; }
+.bkdl-page-toolbar button { font-size: 1em; }
+.bkdl-feedback { flex: 0 0 100%; font-size: .82rem; }
+.bkdl-feedback:empty { display: none; }

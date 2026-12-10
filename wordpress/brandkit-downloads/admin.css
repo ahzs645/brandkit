@@ -1,0 +1,19 @@
+.bkdl-admin { max-width: 860px; }
+.bkdl-panel { background: #fff; border: 1px solid #c3c4c7; padding: 20px 24px; margin: 18px 0; }
+.bkdl-panel h2 { margin-top: 0; }
+.bkdl-panel [hidden] { display: none !important; }
+.bkdl-panel fieldset { margin: 0; padding: 0; border: 0; min-width: 0; }
+#brandkit-import fieldset > label { display: block; margin: 12px 0; font-weight: 600; }
+#brandkit-import input[type="file"], #brandkit-import input[type="search"], #brandkit-import select { display: block; margin-top: 5px; max-width: 100%; }
+#brandkit-choices { max-height: 23rem; overflow: auto; border: 1px solid #c3c4c7; padding: 12px 16px; }
+#brandkit-choices legend { font-weight: 600; padding: 4px 0; }
+#brandkit-choices fieldset + fieldset { margin-top: 14px; }
+#brandkit-choices label { display: flex; gap: 8px; align-items: baseline; font-weight: 400 !important; margin: 0 !important; padding: 5px 0; overflow-wrap: anywhere; }
+#brandkit-choices label input { flex-shrink: 0; }
+#brandkit-choices small { color: #50575e; margin-left: auto; }
+#brandkit-review button { margin-top: 12px; }
+#brandkit-status:empty { display: none; }
+.bkdl-kit { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; border-top: 1px solid #dcdcde; padding: 12px 0; }
+.bkdl-kit summary { cursor: pointer; }
+.bkdl-kit summary strong { margin-right: 6px; }
+.bkdl-kit li { overflow-wrap: anywhere; }

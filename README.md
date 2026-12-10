@@ -142,6 +142,20 @@ Nothing is uploaded: the drawing, the PNGs (canvas), the PDFs (jsPDF and svg2pdf
 
 **[Open brandkit](https://projects.ahmadjalil.com/brandkit/)**
 
+## WordPress downloads
+
+Run `npm run build:wordpress` from this checkout to create `dist/wordpress/brandkit-downloads.zip`.
+The Pages workflow includes the installable ZIP in its **brandkit-wordpress-plugin** artifact. The **WordPress plugin release** workflow builds the release tag and attaches `brandkit-downloads.zip` directly to the GitHub release. To attach it before publishing an immutable release, push the tag, create the draft release, and run the workflow manually with that tag. Re-running it verifies an existing asset against the newly built ZIP.
+In WordPress, use **Plugins → Add Plugin → Upload Plugin** to install and activate it.
+The plugin requires WordPress 6.5+, PHP 8.1+ with ZIP, and HTTPS (or localhost) for browser-side file verification.
+
+1. Open **Media → Brand kits** as an administrator and choose a pack, an exported kit ZIP, or a source ZIP containing a brand folder. If the ZIP contains several brand definitions, choose the one to import.
+2. Select the downloads to prepare. Brandkit renders the kit’s Office documents, HTML email signatures, editable SVG templates and logo arrangements. You can also select supplied files such as PDFs and artwork. Only the selection is uploaded to WordPress.
+3. In the block editor, insert **Brand kit download**, pick the kit and file, and use the block settings to change its display name, description or link text. Set **Preview** to show a button or expand it when the page opens. Images, signatures, text, PDFs and supported Office files have previews. Visitors can page through a document or slide deck. Enable the **Copy** button to offer a formatted signature, a PNG of artwork, or plain text on browsers with clipboard support. Add a block for each download you want on the page.
+4. Publish the page with the appropriate WordPress visibility. Downloads follow the post or page’s public, private or password-protected access. Removing a block withdraws its download link from that page. Archiving a kit under Media disables all its downloads until restored.
+
+Each import is a separate edition. Existing blocks keep the edition they reference. The importer accepts source ZIPs up to 32 MB and selections of up to 100 files, 8 MB each and 32 MB combined, subject to the site's upload limit. Selected files live in the site's WordPress database. The plugin uses the local Brandkit engine and bundled open-licence fonts during import.
+
 ## Managed website welcome packs
 
 Generate a provider-branded welcome guide and quick-start sheet alongside a client-branded

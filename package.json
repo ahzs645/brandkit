@@ -80,6 +80,7 @@
     "vendor:build": "node scripts/build-vendor-document-kit.mjs",
     "dev": "vite",
     "build": "vite build",
+    "build:wordpress": "node scripts/build-wordpress-plugin.mjs",
     "preview": "vite preview",
     "test": "node --test \"test/*.test.js\"",
     "build:kit": "node bin/brandkit.mjs build",
