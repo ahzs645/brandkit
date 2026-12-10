@@ -50,43 +50,20 @@
         return { table, text: plain.textContent.split('\n').map(line => line.trim()).filter(Boolean).join('\n') }
     }
 
-    function imageURL(blob, signal) {
-        signal.throwIfAborted()
-        const url = URL.createObjectURL(blob)
-        signal.addEventListener('abort', () => URL.revokeObjectURL(url), { once: true })
-        return url
+    function pageURL(options, page) {
+        const url = new URL(options.url)
+        url.searchParams.set('brandkit_preview', page)
+        return url.href
     }
 
-    function officePicture(blob, signal) {
-        return new Promise((resolve, reject) => {
-            signal.throwIfAborted()
-            const worker = new Worker(window.bkdlPreviewConfig.worker, { type: 'module' })
-            const cancel = () => finish(null, new DOMException('Closed', 'AbortError'))
-            const timer = setTimeout(() => finish(null, Error('This document took too long to preview. You can still download it.')), 30000)
-            function finish(result, error) {
-                clearTimeout(timer)
-                worker.terminate()
-                signal.removeEventListener('abort', cancel)
-                if (error) reject(error)
-                else resolve(result)
-            }
-            signal.addEventListener('abort', cancel, { once: true })
-            worker.onmessage = ({ data }) => finish(data.svg, data.error && Error(data.error))
-            worker.onerror = () => finish(null, Error('The document viewer could not load.'))
-            blob.arrayBuffer().then(buffer => {
-                if (!signal.aborted) worker.postMessage({ buffer, fonts: window.bkdlPreviewConfig.fonts }, [buffer])
-            }).catch(error => finish(null, error))
-        })
-    }
-
-    function documentPages(panel, bytes, options, signal) {
-        const xml = new DOMParser().parseFromString(new TextDecoder().decode(bytes), 'image/svg+xml')
-        const sheet = xml.documentElement
-        const pages = Array.from(sheet.children).filter(node => node.hasAttribute('data-page'))
-        if (!pages.length) throw Error('No pages are available to preview.')
-        const noun = ['pptx', 'potx'].includes(options.ext) ? 'Slide' : 'Page'
+    function showImages(panel, options) {
         const doc = panel.ownerDocument
         const img = doc.createElement('img')
+        const error = doc.createElement('p')
+        error.hidden = true
+        error.textContent = 'This preview could not load. You can still download the file.'
+        img.onerror = () => { error.hidden = false }
+        const noun = ['pptx', 'potx'].includes(options.ext) ? 'Slide' : 'Page'
         const toolbar = doc.createElement('div')
         toolbar.className = 'bkdl-page-toolbar'
         const name = doc.createElement('span')
@@ -95,34 +72,23 @@
         prev.type = next.type = 'button'
         prev.textContent = 'Previous'
         next.textContent = 'Next'
-        let index = 0, url
-        function draw(i) {
-            const group = pages[i].cloneNode(true)
-            group.removeAttribute('transform')
-            const rect = group.firstElementChild
-            const svg = sheet.cloneNode(false)
-            const width = rect.getAttribute('width'), height = rect.getAttribute('height')
-            svg.setAttribute('viewBox', '0 0 ' + width + ' ' + height)
-            svg.setAttribute('width', width)
-            svg.setAttribute('height', height)
-            for (const defs of sheet.children) if (defs.localName === 'defs') svg.append(defs.cloneNode(true))
-            svg.append(group)
-            if (url) URL.revokeObjectURL(url)
-            url = URL.createObjectURL(new Blob([new XMLSerializer().serializeToString(svg)], { type: 'image/svg+xml' }))
-            img.alt = options.title + ', ' + noun.toLowerCase() + ' ' + (i + 1)
-            img.src = url
-            index = i
-            name.textContent = noun + ' ' + (i + 1) + ' of ' + pages.length
-            prev.disabled = i === 0
-            next.disabled = i === pages.length - 1
+        let page = 1
+        function draw(number) {
+            page = number
+            error.hidden = true
+            img.alt = options.kind === 'image' ? options.title : options.title + ', ' + noun.toLowerCase() + ' ' + number
+            img.src = pageURL(options, number)
+            name.textContent = noun + ' ' + number + ' of ' + options.pages
+            prev.disabled = number === 1
+            next.disabled = number === options.pages
         }
-        prev.onclick = () => draw(index - 1)
-        next.onclick = () => draw(index + 1)
-        if (pages.length > 1) toolbar.append(prev, name, next)
+        prev.onclick = () => draw(page - 1)
+        next.onclick = () => draw(page + 1)
+        if (options.pages > 1) toolbar.append(prev, name, next)
         else toolbar.append(name)
-        signal.addEventListener('abort', () => URL.revokeObjectURL(url), { once: true })
-        draw(0)
-        panel.replaceChildren(img, toolbar)
+        panel.replaceChildren(img, error)
+        if (options.kind === 'document') panel.append(toolbar)
+        draw(1)
     }
 
     function showSignature(panel, table, signal) {
@@ -149,40 +115,32 @@
     async function preview(panel, options, signal) {
         panel.textContent = 'Loading preview…'
         try {
-            const blob = await file(options, signal)
+            if (options.kind === 'document' || options.kind === 'image') {
+                showImages(panel, options)
+                return
+            }
+            const response = await fetch(pageURL(options, 1), { credentials: 'same-origin', signal })
+            if (!response.ok || !response.headers.get('Content-Type')?.startsWith('text/plain')) throw Error('This preview is unavailable.')
+            const raw = await response.text()
             signal.throwIfAborted()
-            if (options.kind === 'document') {
-                const picture = await officePicture(blob, signal)
-                signal.throwIfAborted()
-                documentPages(panel, picture, options, signal)
-            } else if (options.kind === 'image') {
-                const img = panel.ownerDocument.createElement('img')
-                img.alt = options.title
-                img.src = imageURL(blob.slice(0, blob.size, imageTypes[options.ext]), signal)
-                await img.decode()
-                if (!signal.aborted) panel.replaceChildren(img)
-            } else {
-                const raw = await blob.text()
-                signal.throwIfAborted()
-                if (options.kind === 'signature') showSignature(panel, signature(raw).table, signal)
-                else {
-                    const pre = panel.ownerDocument.createElement('pre')
-                    pre.textContent = raw.length > 20000 ? raw.slice(0, 20000) + '\n…' : raw
-                    panel.replaceChildren(pre)
-                }
+            if (options.kind === 'signature') showSignature(panel, signature(raw).table, signal)
+            else {
+                const pre = panel.ownerDocument.createElement('pre')
+                pre.textContent = raw
+                panel.replaceChildren(pre)
             }
         } catch (error) {
             if (!signal.aborted) panel.textContent = error.message || 'Preview unavailable. You can still download the file.'
         }
     }
 
-    async function png(blob, ext) {
+    async function png(blob, ext, maxEdge = 2400) {
         const img = new Image()
         const url = URL.createObjectURL(blob.slice(0, blob.size, imageTypes[ext]))
         try {
             img.src = url
             await img.decode()
-            const scale = Math.min(1, 2400 / Math.max(img.naturalWidth, img.naturalHeight))
+            const scale = Math.min(1, maxEdge / Math.max(img.naturalWidth, img.naturalHeight))
             const canvas = document.createElement('canvas')
             canvas.width = Math.max(1, Math.round(img.naturalWidth * scale))
             canvas.height = Math.max(1, Math.round(img.naturalHeight * scale))
@@ -215,5 +173,5 @@
         }
         return navigator.clipboard.write([new ClipboardItem(representations)])
     }
-    window.bkdlViewer = { preview, copy, canCopy }
+    window.bkdlViewer = { preview, copy, canCopy, signature, png }
 })()

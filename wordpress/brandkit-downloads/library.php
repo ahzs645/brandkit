@@ -31,7 +31,7 @@ function list_kits() {
             $kits[] = array(
                 'id' => $post->ID, 'name' => $post->post_title, 'version' => $catalog['version'],
                 'date' => get_the_date( '', $post ), 'assets' => array_values( array_map(
-                    static fn( $file ) => $file + file_controls( $file ), $catalog['assets']
+                    static fn( $file ) => $file + file_controls( $file ) + array( 'pages' => count( preview_pages( $file['id'] ) ) ), $catalog['assets']
                 ) ),
             );
         }
@@ -53,10 +53,11 @@ function asset_info( $id ) {
 }
 
 add_action( 'before_delete_post', function ( $id, $post ) {
-    if ( 'bkdl_kit' !== $post->post_type ) {
+    $child_type = array( 'bkdl_kit' => 'bkdl_file', 'bkdl_file' => 'bkdl_preview' )[ $post->post_type ] ?? '';
+    if ( ! $child_type ) {
         return;
     }
-    $children = get_posts( array( 'post_type' => 'bkdl_file', 'post_status' => 'private', 'post_parent' => $id, 'numberposts' => -1, 'fields' => 'ids' ) );
+    $children = get_posts( array( 'post_type' => $child_type, 'post_status' => 'private', 'post_parent' => $id, 'numberposts' => -1, 'fields' => 'ids' ) );
     foreach ( $children as $child ) {
         wp_delete_post( $child, true );
     }

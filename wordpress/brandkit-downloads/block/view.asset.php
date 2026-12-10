@@ -1,2 +1,2 @@
 <?php
-return array( 'dependencies' => array( 'bkdl-viewer' ), 'version' => '1.1.0' );
+return array( 'dependencies' => array( 'bkdl-viewer' ), 'version' => '1.2.0' );

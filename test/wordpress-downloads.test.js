@@ -2,11 +2,24 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate'
 import { listDownloads, makeImport, openArchive } from '../wordpress/importer/assets.js'
+import { makePreviewBundle } from '../wordpress/importer/prepare-previews.js'
 import { sha256 } from '../src/pack/format.js'
 
 const brand = { schema: 'brandkit/1', id: 'sample', name: 'Sample', version: '1.0' }
 const json = value => strToU8(JSON.stringify(value))
 const pdf = strToU8('%PDF-1.7\nSample')
+
+test('preparing a text preview saves a numbered excerpt and preserves the complete download', async () => {
+  const original = '#'.repeat(20000) + '\nBrand blue #244C9E'
+  const file = new Blob([original])
+  const item = { filename: 'palette.txt', kind: 'text' }
+  const bundle = await makePreviewBundle(file, item, { uploadLimit: 1024 })
+  const pages = unzipSync(bundle)
+  assert.deepEqual(Object.keys(pages), ['1'])
+  assert.equal(strFromU8(pages['1']), original.slice(0, 20000) + '\n…')
+  assert.equal(await file.text(), original)
+  await assert.rejects(makePreviewBundle(file, item, { uploadLimit: 1 }), /site upload limit/)
+})
 
 test('a repository ZIP isolates each brand and exports only selected asset bytes', async () => {
   const { entries, definitions } = openArchive(zipSync({

@@ -1,8 +1,10 @@
 import { limits, listDownloads, makeImport, openArchive } from './assets.js'
 import { rasterise } from '../../src/export/render.js'
 import { sha256 } from '../../src/pack/format.js'
+import { enablePreviewPreparation } from './prepare-previews.js'
 
 const form = document.getElementById('brandkit-import')
+enablePreviewPreparation(form)
 const zipInput = form.elements.archive
 const brandSelect = form.elements.definition
 const review = document.getElementById('brandkit-review')

@@ -5,7 +5,7 @@
   "title": "Brand kit download",
   "category": "media",
   "icon": "download",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "Share a file from an imported brand kit.",
   "keywords": ["asset", "template", "signature"],
   "textdomain": "brandkit-downloads",

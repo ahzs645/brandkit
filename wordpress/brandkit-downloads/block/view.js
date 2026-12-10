@@ -4,7 +4,7 @@
             const link = row.querySelector('a.bkdl-link')
             if (!link || row.dataset.bkdlReady) continue
             row.dataset.bkdlReady = 'true'
-            const options = { kind: row.dataset.bkdlKind, ext: row.dataset.bkdlExt, title: row.querySelector('.bkdl-title').textContent, url: link.href }
+            const options = { kind: row.dataset.bkdlKind, ext: row.dataset.bkdlExt, pages: Number(row.dataset.bkdlPages), title: row.querySelector('.bkdl-title').textContent, url: link.href }
             const toggle = row.querySelector('[data-bkdl-preview]')
             if (toggle) {
                 let controller

@@ -20,7 +20,8 @@
             const controller = new AbortController()
             const url = new URL(window.bkdlEditor.url)
             url.searchParams.set('id', asset.id)
-            window.bkdlViewer.preview(panel.current, { url: url.href, kind: asset.kind, ext: asset.filename.split('.').pop().toLowerCase(), title }, controller.signal)
+            if (asset.pages) window.bkdlViewer.preview(panel.current, { url: url.href, kind: asset.kind, pages: asset.pages, ext: asset.filename.split('.').pop().toLowerCase(), title }, controller.signal)
+            else panel.current.textContent = 'An administrator can generate this preview under Media → Brand kits.'
             return () => controller.abort()
         }, [asset, title])
         return el('div', { ref: panel, className: 'bkdl-preview', role: 'region', 'aria-label': title + ' preview', contentEditable: false })

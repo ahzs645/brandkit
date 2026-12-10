@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Brandkit Downloads
  * Description: Import a brand kit and publish selected files with the Brand kit download block.
- * Version: 1.1.0
+ * Version: 1.2.0
  * Requires at least: 6.5
  * Requires PHP: 8.1
  * Text Domain: brandkit-downloads
@@ -11,20 +11,18 @@
 namespace Brandkit\Downloads;
 
 defined( 'ABSPATH' ) || exit;
-const VERSION = '1.1.0';
+const VERSION = '1.2.0';
 
 require_once __DIR__ . '/library.php';
+require_once __DIR__ . '/previews.php';
 require_once __DIR__ . '/admin.php';
 
 add_action( 'init', function () {
     $options = array( 'public' => false, 'rewrite' => false, 'query_var' => false, 'supports' => array( 'title' ), 'can_export' => false );
     register_post_type( 'bkdl_kit', array_merge( $options, array( 'label' => 'Brand kits' ) ) );
     register_post_type( 'bkdl_file', array_merge( $options, array( 'label' => 'Brand kit files' ) ) );
+    register_post_type( 'bkdl_preview', array_merge( $options, array( 'label' => 'Brand kit preview pages' ) ) );
     wp_register_script( 'bkdl-viewer', plugins_url( 'block/viewer.js', __FILE__ ), array(), VERSION, true );
-    wp_add_inline_script( 'bkdl-viewer', 'window.bkdlPreviewConfig=' . wp_json_encode( array(
-        'worker' => plugins_url( 'assets/office-preview.js', __FILE__ ) . '?ver=' . VERSION,
-        'fonts' => plugins_url( 'assets/library/fonts/desktop/', __FILE__ ),
-    ) ) . ';', 'before' );
     register_block_type( __DIR__ . '/block', array( 'render_callback' => __NAMESPACE__ . '\\render_download' ) );
 } );
 
@@ -39,7 +37,11 @@ add_action( 'wp_ajax_bkdl_editor_file', function () {
     if ( ! current_user_can( 'edit_posts' ) && ! current_user_can( 'edit_pages' ) ) {
         unavailable();
     }
-    send_file( absint( $_GET['id'] ?? 0 ) );
+    $id = absint( $_GET['id'] ?? 0 );
+    if ( isset( $_GET['brandkit_preview'] ) ) {
+        send_preview( $id, $_GET['brandkit_preview'] );
+    }
+    send_file( $id );
 } );
 
 add_action( 'rest_api_init', function () {
@@ -65,20 +67,21 @@ function render_download( $attrs, $content, $block ) {
     $url = add_query_arg( 'brandkit_download', $id, $permalink );
     $tools = file_controls( $item );
     $mode = $attrs['preview'] ?? 'off';
-    $offer_preview = $tools['kind'] && in_array( $mode, array( 'button', 'open' ), true );
+    $pages = $tools['kind'] && in_array( $mode, array( 'button', 'open' ), true ) ? count( preview_pages( $id ) ) : 0;
     $offer_copy = $tools['copyLabel'] && ! empty( $attrs['showCopy'] );
     $panel_id = wp_unique_id( 'bkdl-preview-' );
     ob_start();
     ?>
     <div <?php echo get_block_wrapper_attributes( array( 'class' => 'bkdl-download' ) ); ?>
-        data-bkdl-kind="<?php echo esc_attr( $tools['kind'] ); ?>" data-bkdl-ext="<?php echo esc_attr( strtolower( $type ) ); ?>">
+        data-bkdl-kind="<?php echo esc_attr( $tools['kind'] ); ?>" data-bkdl-ext="<?php echo esc_attr( strtolower( $type ) ); ?>"
+        data-bkdl-pages="<?php echo esc_attr( $pages ); ?>">
         <div class="bkdl-copy">
             <strong class="bkdl-title"><?php echo esc_html( $title ); ?></strong>
             <?php if ( $description ) : ?><p class="bkdl-description"><?php echo esc_html( $description ); ?></p><?php endif; ?>
             <span class="bkdl-meta"><?php echo esc_html( $type . ' · ' . size_format( $item['bytes'], 1 ) ); ?></span>
         </div>
         <div class="bkdl-actions">
-            <?php if ( $offer_preview ) : ?>
+            <?php if ( $pages ) : ?>
                 <button hidden class="bkdl-secondary" type="button" data-bkdl-preview="<?php echo esc_attr( $mode ); ?>"
                     aria-expanded="false" aria-controls="<?php echo esc_attr( $panel_id ); ?>">Preview</button>
             <?php endif; ?>
@@ -90,7 +93,7 @@ function render_download( $attrs, $content, $block ) {
                 <span aria-hidden="true">↓</span> <?php echo esc_html( $label ); ?>
             </a>
         </div>
-        <?php if ( $offer_preview ) : ?>
+        <?php if ( $pages ) : ?>
             <div hidden class="bkdl-preview" id="<?php echo esc_attr( $panel_id ); ?>" role="region" aria-label="<?php echo esc_attr( $title . ' preview' ); ?>"></div>
         <?php endif; ?>
         <?php if ( $offer_copy ) : ?><span class="bkdl-feedback" role="status"></span><?php endif; ?>
@@ -100,9 +103,10 @@ function render_download( $attrs, $content, $block ) {
 }
 
 /** An old link stops working when its block is removed or the host page becomes inaccessible. */
-function blocks_offer_asset( $blocks, $id, &$seen ) {
+function blocks_offer_asset( $blocks, $id, &$seen, $preview = false ) {
     foreach ( $blocks as $block ) {
-        if ( 'brandkit/download' === $block['blockName'] && $id === absint( $block['attrs']['assetId'] ?? 0 ) ) {
+        if ( 'brandkit/download' === $block['blockName'] && $id === absint( $block['attrs']['assetId'] ?? 0 )
+            && ( ! $preview || in_array( $block['attrs']['preview'] ?? 'off', array( 'button', 'open' ), true ) ) ) {
             return true;
         }
         if ( 'core/block' === $block['blockName'] ) {
@@ -111,12 +115,12 @@ function blocks_offer_asset( $blocks, $id, &$seen ) {
                 $seen[ $ref ] = true;
                 $pattern = get_post( $ref );
                 if ( $pattern && 'wp_block' === $pattern->post_type && 'publish' === $pattern->post_status
-                    && ! post_password_required( $pattern ) && blocks_offer_asset( parse_blocks( $pattern->post_content ), $id, $seen ) ) {
+                    && ! post_password_required( $pattern ) && blocks_offer_asset( parse_blocks( $pattern->post_content ), $id, $seen, $preview ) ) {
                     return true;
                 }
             }
         }
-        if ( ! empty( $block['innerBlocks'] ) && blocks_offer_asset( $block['innerBlocks'], $id, $seen ) ) {
+        if ( ! empty( $block['innerBlocks'] ) && blocks_offer_asset( $block['innerBlocks'], $id, $seen, $preview ) ) {
             return true;
         }
     }
@@ -141,8 +145,12 @@ add_action( 'template_redirect', function () {
     $private = 'private' === $post->post_status && current_user_can( 'read_post', $post->ID );
     $preview = is_preview() && current_user_can( 'edit_post', $post->ID );
     $seen = array();
-    if ( ! ( $public || $private || $preview ) || ! blocks_offer_asset( parse_blocks( $post->post_content ), $id, $seen ) ) {
+    $wants_preview = isset( $_GET['brandkit_preview'] );
+    if ( ! ( $public || $private || $preview ) || ! blocks_offer_asset( parse_blocks( $post->post_content ), $id, $seen, $wants_preview ) ) {
         unavailable();
+    }
+    if ( $wants_preview ) {
+        send_preview( $id, $_GET['brandkit_preview'] );
     }
     send_file( $id );
 }, 99 );

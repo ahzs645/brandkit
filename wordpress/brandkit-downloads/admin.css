@@ -17,3 +17,4 @@
 .bkdl-kit summary { cursor: pointer; }
 .bkdl-kit summary strong { margin-right: 6px; }
 .bkdl-kit li { overflow-wrap: anywhere; }
+.bkdl-preparation { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem .75rem; margin-top: .5rem; }
