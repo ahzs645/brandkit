@@ -1,0 +1,6 @@
+[
+  "svg", "png", "jpg", "jpeg", "webp", "gif", "avif", "ico",
+  "pdf", "docx", "dotx", "pptx", "potx", "xlsx", "odt", "odp", "ods",
+  "html", "css", "json", "txt", "md", "csv", "zip",
+  "ttf", "otf", "woff", "woff2", "ai", "psd", "eps", "mp4", "webm"
+]

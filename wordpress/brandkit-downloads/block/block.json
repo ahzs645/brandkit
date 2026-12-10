@@ -1,0 +1,26 @@
+{
+  "$schema": "https://schemas.wp.org/trunk/block.json",
+  "apiVersion": 3,
+  "name": "brandkit/download",
+  "title": "Brand kit download",
+  "category": "media",
+  "icon": "download",
+  "version": "1.2.0",
+  "description": "Share a file from an imported brand kit.",
+  "keywords": ["asset", "template", "signature"],
+  "textdomain": "brandkit-downloads",
+  "attributes": {
+    "kitId": { "type": "number" },
+    "assetId": { "type": "number" },
+    "title": { "type": "string" },
+    "description": { "type": "string" },
+    "label": { "type": "string" },
+    "preview": { "type": "string", "enum": ["off", "button", "open"], "default": "off" },
+    "showCopy": { "type": "boolean", "default": false }
+  },
+  "usesContext": ["postId"],
+  "supports": { "html": false, "align": ["wide", "full"], "spacing": { "margin": true } },
+  "editorScript": "file:./index.js",
+  "viewScript": "file:./view.js",
+  "style": "file:./style.css"
+}

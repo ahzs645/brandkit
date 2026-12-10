@@ -126,6 +126,15 @@ jobs:
         if: github.event_name != 'pull_request'
         with:
           path: ./dist
+      # Build after the Pages artifact is sealed so its site contains only the web application.
+      - name: Build the WordPress plugin
+        run: npm run build:wordpress
+      - name: Attach the installable WordPress ZIP
+        uses: actions/upload-artifact@v4
+        with:
+          name: brandkit-wordpress-plugin
+          path: dist/wordpress/brandkit-downloads.zip
+          if-no-files-found: error
 
   deploy:
     if: github.event_name != 'pull_request'
