@@ -291,9 +291,10 @@ A family with `stackedWordmark` also supports the `wordmark-stacked` layout, whi
 ## Product families
 
 A company whose products share its identity declares them in `products`. The parent logo is a
-locked asset: a product never gets a wordmark of its own, and no lockup redraws, re-typesets or
-rescales the logo. A product varies only by its name, a descriptor, an accent colour and a
-pictogram.
+locked asset: no lockup redraws, re-typesets or rescales it. A product varies only by its name, a
+descriptor, an accent colour and a pictogram, and, where the product already has finished
+artwork for its name (a publication's title), by that [logotype](#logotypes) in place of the
+typeset name.
 
 ```json
 "products": {
@@ -343,6 +344,7 @@ Each item:
 | `onAccent` | What is drawn on the accent (a pictogram, the symbol). When absent: the `reverse` role if it reaches 3 : 1 on the accent, else `primary` at the same ratio, else whichever of reverse and ink reads better. |
 | `accentOnDark` | The accent beside a reversed logo. A lockup painted in a light colour is on a dark ground, where a deep accent would sink, so its rule or bar takes this tone (a filled tile keeps the accent). When absent it is the accent itself if that reaches 3 : 1 on the darker of `primary` and `ink`, otherwise the accent lightened towards `reverse` until it does. |
 | `icon` | Optional. The pictogram: an id in `icons.items`, or `{ content, size?, attrs? }` drawn with `icons.attrs`. A family may have none and use the brand symbol throughout. |
+| `logotype` | Optional. The product's name as finished artwork, drawn where the name would be set. See [Logotypes](#logotypes). |
 
 Any other key (`accentName`, `symbol`, `accentOnDark`…) is kept as written and ignored by the engine.
 
@@ -373,6 +375,46 @@ reversed on the primary colour over a band of the accent), `icon` (the pictogram
 the symbol small in the corner) or `paper` (the pictogram in `accentText` on paper). A product
 without an `icon` takes the brand symbol instead: in `onAccent` on the accent for `icon`, and for
 `paper` in the primary colour over a band of the accent, so an accent never paints the symbol.
+
+### Logotypes
+
+A product whose name already exists as artwork (a report's title, a lettered product name) can
+carry it, and the lockups place that artwork instead of setting `name` in type. The parent logo
+is untouched; the rule, bar or tile stays.
+
+```json
+"logotype": {
+  "label": "State of the North", "source": "state-of-the-north-horizontal.svg",
+  "bounds": [0, 0, 4743.52, 519.98], "markup": "<g>…</g>",
+  "baseline": 519.98, "capHeight": 506.7,
+  "colourways": {
+    "reverse": { "source": "state-of-the-north-stacked-reverse.svg", "bounds": [0, 0, 2332.92, 1114.12], "markup": "…", "fit": "height" },
+    "mono": { "markup": "<g fill=\"{ink}\">…</g>" }
+  },
+  "arrangements": {
+    "product-led": { "bounds": [0, 0, 2332.92, 1114.12], "markup": "…", "fit": "height",
+      "colourways": { "reverse": { "markup": "…" }, "mono": { "markup": "…" } } }
+  }
+}
+```
+
+| Key | What it is |
+| --- | --- |
+| `bounds`, `markup` | The artwork, as a signature's `art`: SVG markup and the box it fills, `[x1, y1, x2, y2]` in its own units. The markup is inline and outlined (no text, images, scripts or links), so lockups stay self-contained; a generator that keeps the artwork as files reads them into `markup`. `{ink}` in it becomes the logo's colour and `{accent}` the accent beside it (its dark-ground tone beside a reversed logo); paths without a fill take the logo's colour. |
+| `label`, `source` | The text the artwork reads, for its `aria-label` (default the item's `name`), and the file it came from (informational). |
+| `baseline`, `capHeight` | Where its first line of capitals sits, in its own units: the baseline (default the foot of `bounds`) and their height (default from the top of `bounds` to the baseline). |
+| `fit` | `cap-height` (default): the capitals are as tall as the typeset name's would be (the name's `size` times its face's cap height, a fraction of `H`) and stand on the name's baseline. `height`: the artwork fills the height the name has, centred in it: `H` beside the logo in `endorsed` and `compact` (from `pad`, as the rule), and the tile's `K` in `product-led`. The `label` arrangement always fits by cap height, to its small name. |
+| `size` | A factor on what `fit` gives (default `1`). |
+| `colourways` | The artwork for other grounds. `reverse` is drawn beside a light logo colour (a dark ground) while the accent is on; `mono` is the one-colour artwork, drawn in the logo's colour with `accent: false` or an inherited colour, and on a dark ground when there is no `reverse`. An entry without `bounds` is the same drawing recoloured and keeps the artwork's box, baseline, cap height and fit; one with `bounds` stands alone. Where the ground needs a colourway the product lacks, the name is set in type. |
+| `arrangements` | Artwork for one arrangement in place of the default (a stacked title beside the `product-led` tile, say): each a whole logotype with its own `colourways`, but no further `arrangements`. |
+
+The name stays in `name`: the lockups' titles, the Products tab and running text use it, and a
+logotype does not change with it. A descriptor hangs `0.3 H` under the artwork's foot, and in
+`product-led` the parent drops to stay `0.3 H` under whatever reaches lowest. App tiles and the
+family key never show a name, so they are unchanged. `productLogotype(brand, product,
+{ arrangement, colourway })` returns the artwork a lockup would draw, and
+`productLogotypeDocument(ctx, { product, arrangement, colourway, colour })` the artwork alone as
+a file; the consumer profile carries it as `logotype`.
 
 ### Variants, naming and the rest of a family
 
@@ -464,7 +506,8 @@ The kit carries, for every product:
   and `--<prefix>-product-<id>`, `--<prefix>-product-<id>-text`, `--<prefix>-product-<id>-on` and `--<prefix>-product-<id>-on-dark`
   in `web/brand.css`;
 - `products` in `source/consumer-profile.json`: each product with its accents and its outlined
-  lockup in the primary colour.
+  lockup in the primary colour, and a product with a logotype its artwork alone (`logotype.primary`,
+  and `logotype.reverse` where it has a reverse or one-colour version).
 
 While no `direction` is set, every arrangement and tile style on offer is built, for comparison.
 Once one is set, only its arrangement (with `compact`, where offered) and its tile style are.

@@ -3,7 +3,8 @@
 // The parent logo is a locked asset. A product lockup never redraws, re-typesets or rescales it:
 // the parent is drawn by lockup(), exactly as the Logos tab and the kit draw it, and its artwork is
 // embedded as it is. What varies from product to product is the name, a descriptor, an accent
-// colour and a pictogram, all sized from the parent's own height:
+// colour, a pictogram and, where the product has one, its own logotype artwork in place of the
+// typeset name, all sized from the parent's own height:
 //
 //   brand.products: {
 //     label?, status?, note?,
@@ -13,8 +14,14 @@
 //     directions?: [{ id, label, summary?, arrangement, tile, variant?, status? }], direction?,
 //     variants?: [{ id, label, summary?, status?, lockup }], variant?,
 //     naming?: { fullName }, positioning?: { line, status? }, decision?: { date?, summary? },
-//     items: [{ id, name, fullName?, descriptor?, role?, status?, accent, accentName?, accentText?, onAccent?, icon? }]
+//     items: [{ id, name, fullName?, descriptor?, role?, status?, accent, accentName?, accentText?, onAccent?, icon?, logotype? }]
 //   }
+//
+// A logotype is the product's name as finished artwork (a title drawn by the publisher), set where
+// the name would be and sized by the rules that size the name:
+//
+//   logotype: { label?, source?, bounds: [x1, y1, x2, y2], markup, baseline?, capHeight?, fit?, size?,
+//               colourways?: { reverse?, mono? }, arrangements?: { <arrangement>: { bounds, markup, …, colourways? } } }
 //
 // A variant is a named set of lockup settings over `lockup` (how the name is set, the separator,
 // whether the name stacks under the logo): the endorsed lockups being compared, A1 to A6.
@@ -25,13 +32,13 @@
 //   product-led  a pictogram tile in the accent and the name, large; the parent signs off beneath
 //   compact      the symbol alone, the rule and the name: for widths below the full logo's minimum
 
-import { PRODUCT_ARRANGEMENTS, PRODUCT_SEPARATORS, PRODUCT_TILE_STYLES, colour as resolveColour, contrast, face as faceOf, family as findFamily, luminance, rgb } from './brand.js'
+import { PRODUCT_ARRANGEMENTS, PRODUCT_LOGOTYPE_COLOURWAYS, PRODUCT_LOGOTYPE_FITS, PRODUCT_SEPARATORS, PRODUCT_TILE_STYLES, colour as resolveColour, contrast, face as faceOf, family as findFamily, luminance, rgb } from './brand.js'
 import { lockup, mark, svgDocument } from './artwork.js'
 import { attrs, escape, n } from './format.js'
 import { paintFor } from './signatures.js'
 
 // What sits between the logo and the name: the accent rule, a quiet neutral rule, or space alone.
-export { PRODUCT_ARRANGEMENTS, PRODUCT_SEPARATORS, PRODUCT_TILE_STYLES }
+export { PRODUCT_ARRANGEMENTS, PRODUCT_LOGOTYPE_COLOURWAYS, PRODUCT_LOGOTYPE_FITS, PRODUCT_SEPARATORS, PRODUCT_TILE_STYLES }
 
 const HEX = /^#[0-9a-f]{6}$/i
 const DEFAULT_ICON_ATTRS = { fill: 'none', stroke: 'currentColor', 'stroke-width': '2' }
@@ -244,6 +251,61 @@ const placeSymbol = (ctx, x, y, box, colour, micro = false) => {
   return `<g transform="translate(${n(x + (box - sw * scale) / 2)} ${n(y + (box - sh * scale) / 2)}) scale(${n(scale)})">${mark(ctx, colour, micro)}</g>`
 }
 
+// --- Logotypes ----------------------------------------------------------------------------------
+
+const LOGOTYPE_METRICS = ['bounds', 'baseline', 'capHeight', 'fit', 'size']
+
+/**
+ * The logotype artwork an arrangement draws, in one of its colourways, or null where there is none
+ * (the name is then set in type). `colourway` is `positive` (the artwork itself), `reverse` (for a
+ * light logo colour on a dark ground; else `mono`) or `mono` (one colour, the logo's).
+ * `arrangements[arrangement]` replaces the whole artwork for that arrangement. A colourway that
+ * gives its own `bounds` stands alone; one that does not is the same drawing recoloured and keeps
+ * the artwork's bounds, baseline, cap height and fit. Returns `{ variant, label, bounds, markup,
+ * baseline, capHeight, fit, size }`, the baseline and cap height filled in from the bounds.
+ */
+export const productLogotype = (brand, product, { arrangement, colourway = 'positive' } = {}) => {
+  const item = typeof product === 'object' && product ? product : (brand?.products?.items ?? []).find((entry) => entry.id === product)
+  const spec = item?.logotype
+  if (!spec || typeof spec !== 'object') return null
+  const base = (arrangement && spec.arrangements?.[arrangement]) || spec
+  const ways = base.colourways ?? {}
+  const variant = colourway === 'positive' ? 'positive' : colourway === 'reverse' && ways.reverse ? 'reverse' : ways.mono ? 'mono' : null
+  if (!variant) return null
+  const chosen = variant === 'positive' ? base : ways[variant]
+  const art = chosen === base || chosen.bounds
+    ? chosen
+    : { ...Object.fromEntries(LOGOTYPE_METRICS.filter((key) => base[key] != null).map((key) => [key, base[key]])), ...chosen }
+  if (!Array.isArray(art.bounds) || typeof art.markup !== 'string') return null
+  const [, y1] = art.bounds
+  const baseline = typeof art.baseline === 'number' ? art.baseline : art.bounds[3]
+  return {
+    variant,
+    label: chosen.label ?? base.label ?? spec.label ?? item.name,
+    bounds: art.bounds,
+    markup: art.markup,
+    baseline,
+    capHeight: typeof art.capHeight === 'number' ? art.capHeight : baseline - y1,
+    fit: PRODUCT_LOGOTYPE_FITS.includes(art.fit) ? art.fit : 'cap-height',
+    size: typeof art.size === 'number' ? art.size : null
+  }
+}
+
+/** A logotype's markup painted: {ink} is the logo's colour, {accent} the accent beside it; paths without a fill take ink. */
+const logotypeArt = (logo, left, top, scale, ink, accent) => {
+  const [x1, y1] = logo.bounds
+  const markup = logo.markup.replace(/\{(ink|accent)\}/g, (match, role) => (role === 'ink' ? ink : accent))
+  return `<g data-product-logotype="${logo.variant}" role="img" aria-label="${escape(logo.label)}" transform="translate(${n(left - x1 * scale)} ${n(top - y1 * scale)}) scale(${n(scale)})" fill="${ink}">${markup}</g>`
+}
+
+/** The height of a face's capitals per unit of size: declared (`fonts.*.capHeight`), else measured, else 0.72. */
+const capHeightOf = (ctx, key) => {
+  const declared = ctx.brand.fonts?.[key]?.capHeight
+  if (typeof declared === 'number' && declared > 0) return declared
+  const box = ctx.fonts?.has?.(key) ? ctx.fonts.bounds?.('H', key, 1, 0) : null
+  return box && box.y1 < 0 ? -box.y1 : 0.72
+}
+
 // --- Lockups -------------------------------------------------------------------------------------
 
 const lettering = (brand, spec = brand.products?.lockup ?? {}) => {
@@ -318,6 +380,10 @@ export const productLockup = (ctx, { product, arrangement, colour: given, colour
   const caps = (text) => (type.label.caps ? String(text).toUpperCase() : String(text))
   const nameText = type.name.caps ? String(item.name).toUpperCase() : String(item.name)
   const describe = descriptor && item.descriptor ? String(item.descriptor) : ''
+  // The product's own logotype, where it has one: the positive artwork beside a dark logo, the
+  // reverse (or one-colour) artwork beside a light one, and the one-colour artwork alone when the
+  // lockup is in one colour. Without the variant a ground needs, the name is set in type.
+  const logo = productLogotype(brand, item, { arrangement: kind, colourway: !coloured ? 'mono' : reversed ? 'reverse' : 'positive' })
   const parts = []
   let right = 0
   let bottom = 0
@@ -333,6 +399,27 @@ export const productLockup = (ctx, { product, arrangement, colour: given, colour
     grow(x + PW - pad, y + PH - pad)
     return { x, y, width: PW, height: PH }
   }
+  /**
+   * The name at x, its baseline on `baseline` at `size`: the logotype where there is one, else set
+   * in type. A logotype fitted by cap height has capitals as tall as the typeset name's, on the same
+   * baseline; one fitted by height fills `box` ({ top, height }) and is centred in it. Either is
+   * scaled by its `size`. Without a box (the label arrangement) it fits by cap height. Returns
+   * `{ bottom, foot }`: the lowest point drawn and where a descriptor hangs from.
+   */
+  const setName = (x, { baseline, size, face = type.name, text = nameText, fill = nameFill, box = null }) => {
+    if (!logo) {
+      const set = line(text, face, size, x, baseline, fill)
+      return { bottom: set.bottom, foot: baseline }
+    }
+    const [x1, y1, x2, y2] = logo.bounds
+    const byHeight = logo.fit === 'height' && box
+    const scale = (logo.size ?? 1) * (byHeight ? box.height / (y2 - y1) : size * capHeightOf(ctx, face.font) / logo.capHeight)
+    const height = (y2 - y1) * scale
+    const top = byHeight ? box.top + (box.height - height) / 2 : baseline - (logo.baseline - y1) * scale
+    parts.push(logotypeArt(logo, x, top, scale, ink, tone))
+    grow(x + (x2 - x1) * scale, top + height)
+    return { bottom: top + height, foot: top + height }
+  }
   const stroke = Math.max(1, H / 48)
   const rule = (d) => {
     if (separator === 'space') return
@@ -345,8 +432,8 @@ export const productLockup = (ctx, { product, arrangement, colour: given, colour
     rule(`M${n(ruleX)} ${n(pad)}V${n(pad + H)}`)
     if (separator !== 'space') grow(ruleX + stroke / 2, pad + H)
     const nameX = separator === 'space' ? x + 0.42 * H : ruleX + 0.3 * H
-    line(nameText, type.name, (type.name.size ?? 0.6) * H, nameX, B, nameFill)
-    if (describe) line(caps(describe), type.label, 0.115 * H, nameX, B + 0.3 * H)
+    const set = setName(nameX, { baseline: B, size: (type.name.size ?? 0.6) * H, box: { top: pad, height: H } })
+    if (describe) line(caps(describe), type.label, 0.115 * H, nameX, set.foot + 0.3 * H)
   }
   /** The name under the logo, the rule between them, across the logo's width. */
   const stackedName = (left, right, top) => {
@@ -354,7 +441,7 @@ export const productLockup = (ctx, { product, arrangement, colour: given, colour
     rule(`M${n(left)} ${n(ruleY)}H${n(right)}`)
     if (separator !== 'space') grow(right, ruleY + stroke / 2)
     const size = (type.name.size ?? 0.6) * H
-    const set = line(nameText, type.name, size, left, ruleY + 0.2 * H + 0.73 * size, nameFill)
+    const set = setName(left, { baseline: ruleY + 0.2 * H + 0.73 * size, size, box: { top: ruleY + 0.2 * H, height: H } })
     if (describe) line(caps(describe), type.label, 0.115 * H, left, set.bottom + 0.3 * H)
   }
 
@@ -371,8 +458,8 @@ export const productLockup = (ctx, { product, arrangement, colour: given, colour
     const barHeight = Math.max(2, H / 24)
     parts.push(`<rect data-product-rule="" x="${n(x)}" y="${n(B + 0.2 * H)}" width="${n(0.5 * H)}" height="${n(barHeight)}" fill="${tone}"/>`)
     grow(x + 0.5 * H, B + 0.2 * H + barHeight)
-    line(caps(item.name), type.label, (type.label.size ?? 0.2) * H, x, B + 0.56 * H)
-    if (describe) line(caps(describe), type.label, 0.115 * H, x, B + 0.78 * H)
+    const set = setName(x, { baseline: B + 0.56 * H, size: (type.label.size ?? 0.2) * H, face: type.label, text: caps(item.name), fill: ink })
+    if (describe) line(caps(describe), type.label, 0.115 * H, x, set.foot + 0.22 * H)
   } else if (kind === 'product-led') {
     const K = 1.5 * H
     const pictogram = productPictogram(brand, item)
@@ -389,10 +476,11 @@ export const productLockup = (ctx, { product, arrangement, colour: given, colour
       grow(pad + K, pad + K)
     }
     const nameX = tile ? pad + K + 0.35 * H : pad
-    line(nameText, type.name, (type.name.leadSize ?? 1.05) * H, nameX, pad + 0.74 * K, nameFill)
-    if (describe) line(caps(describe), type.label, 0.14 * H, nameX, pad + 0.74 * K + 0.3 * H)
-    // The parent signs off beneath, its artwork 0.3 H under the tile.
-    placed = placeParent(0, K + 0.3 * H)
+    const set = setName(nameX, { baseline: pad + 0.74 * K, size: (type.name.leadSize ?? 1.05) * H, box: { top: pad, height: K } })
+    if (describe) line(caps(describe), type.label, 0.14 * H, nameX, set.foot + 0.3 * H)
+    // The parent signs off beneath, its artwork 0.3 H under the tile, or under a logotype or
+    // descriptor that reaches lower.
+    placed = placeParent(0, Math.max(K, bottom - pad) + 0.3 * H)
   } else {
     const [, , sw, sh] = brand.symbol.viewBox
     const scale = H / sh
@@ -418,6 +506,23 @@ export const productDocument = (ctx, { product, arrangement, colour, colourKey, 
   const paint = colourway ?? (colourKey === 'currentColor' || resolved === 'currentColor' ? 'currentcolor' : colourKey ?? resolved ?? 'currentcolor')
   const named = variant === null ? null : productVariant(brand, variant)
   return svgDocument(ctx, width, height, art, `${brand.name} / ${item.name} / ${kind}${named && kind === 'endorsed' ? ` (${named.label ?? named.id})` : ''} / ${paint}`)
+}
+
+/**
+ * A product's logotype on its own, as a file: the artwork an arrangement uses, in a colourway
+ * (`positive`, `reverse` or `mono`), its {ink} in `colour` (default: the primary colour for
+ * positive, the reverse colour for reverse, ink for mono). Null where the product has none in that
+ * colourway.
+ */
+export const productLogotypeDocument = (ctx, { product, arrangement, colourway = 'positive', colour } = {}) => {
+  const { brand } = ctx
+  const item = productOf(brand, product)
+  const logo = productLogotype(brand, item, { arrangement: arrangement ?? defaultProductArrangement(brand), colourway })
+  if (!logo) return null
+  const paint = colour ?? resolveColour(brand, colourway === 'positive' ? 'primary' : colourway === 'reverse' ? 'reverse' : 'ink')
+  const [x1, y1, x2, y2] = logo.bounds
+  const art = logotypeArt(logo, 0, 0, 1, paint, logo.variant === 'positive' ? item.accent : item.accentOnDark)
+  return svgDocument(ctx, x2 - x1, y2 - y1, art, `${brand.name} / ${item.name} / logotype / ${logo.variant}`)
 }
 
 // --- App tiles -----------------------------------------------------------------------------------

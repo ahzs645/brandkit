@@ -148,7 +148,7 @@ const FamilyView = ({ brand, fonts }) => {
             <div><dt>Parent logo</dt><dd>{parent.label}, unchanged</dd></div>
             <div><dt>Lockup</dt><dd>{lockupName}</dd></div>
             <div><dt>Products</dt><dd>{items.length}</dd></div>
-            <div><dt>Each adds</dt><dd>A name, {items.some((item) => item.descriptor) ? 'a descriptor, ' : ''}an accent{productsOf(brand).some((item) => productPictogram(brand, item)) ? ', a pictogram' : ''}</dd></div>
+            <div><dt>Each adds</dt><dd>A name{items.some((item) => item.logotype) ? ' (or its own logotype)' : ''}, {items.some((item) => item.descriptor) ? 'a descriptor, ' : ''}an accent{productsOf(brand).some((item) => productPictogram(brand, item)) ? ', a pictogram' : ''}</dd></div>
           </dl>
           {/* While a family is still being compared, say what the kit carries. */}
           {!approved && directions.length > 1 && <p className="muted">{chosen ? `Chosen direction: ${chosen.label}. The kit carries that arrangement${arrangements.includes('compact') && chosen.arrangement !== 'compact' ? ' and the compact one' : ''} for every product.` : 'No direction is chosen yet, so the kit carries every arrangement on offer for comparison.'}</p>}

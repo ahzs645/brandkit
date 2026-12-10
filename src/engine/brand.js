@@ -71,6 +71,9 @@ export const contrast = (a, b) => {
 export const PRODUCT_ARRANGEMENTS = ['endorsed', 'label', 'product-led', 'compact']
 export const PRODUCT_TILE_STYLES = ['symbol', 'icon', 'paper']
 export const PRODUCT_SEPARATORS = ['rule', 'neutral', 'space']
+/** A product logotype's variants beside the positive artwork, and how it is sized (./products.js). */
+export const PRODUCT_LOGOTYPE_COLOURWAYS = ['reverse', 'mono']
+export const PRODUCT_LOGOTYPE_FITS = ['cap-height', 'height']
 
 /** Values computed from the definition, available to copy as {derived.*}. */
 export const derive = (brand) => {
@@ -183,6 +186,37 @@ export const validateBrand = (brand) => {
     const known = (value, list, what) => need(list.includes(value), `${what} \`${value}\` is not one of ${list.join(', ')}.`)
     need(products && typeof products === 'object' && Array.isArray(products.items) && products.items.length > 0, '`products.items` needs at least one product.')
     const items = Array.isArray(products?.items) ? products.items : []
+    // A logotype: the product's name as finished artwork, inline (a generator reads the files), and
+    // outlined, since the lockups it goes into must stay self-contained vector geometry.
+    const logotypeProblems = (art, where, { inherits = false, nested = false } = {}) => {
+      if (!art || typeof art !== 'object' || Array.isArray(art)) { need(false, `${where}\` must be an object.`); return }
+      if (art.file != null) need(false, `${where}.file\` is not read; inline the artwork as \`markup\` (a generator can read the file).`)
+      const box = art.bounds
+      const boxed = Array.isArray(box) && box.length === 4 && box.every((value) => typeof value === 'number' && Number.isFinite(value)) && box[2] > box[0] && box[3] > box[1]
+      if (box != null || !inherits) need(boxed, `${where}.bounds\` must be [x1, y1, x2, y2] with x2 > x1 and y2 > y1.`)
+      need(typeof art.markup === 'string' && art.markup.trim(), `${where}.markup\` must be the artwork's SVG markup.`)
+      if (typeof art.markup === 'string') need(!/<(?:text|image|script|foreignObject)\b/i.test(art.markup) && !/(?:href|xlink:href)\s*=/i.test(art.markup), `${where}.markup\` must be outlined vector artwork, with no text, images, scripts or links.`)
+      for (const key of ['baseline', 'capHeight', 'size']) {
+        if (art[key] != null) need(typeof art[key] === 'number' && Number.isFinite(art[key]) && (key === 'baseline' || art[key] > 0), `${where}.${key}\` must be ${key === 'baseline' ? 'a number (in the artwork\'s units)' : 'a positive number'}.`)
+      }
+      if (boxed && typeof art.baseline === 'number') need(art.baseline > box[1] && art.baseline <= box[3], `${where}.baseline\` must fall inside its bounds.`)
+      if (art.fit != null) known(art.fit, PRODUCT_LOGOTYPE_FITS, `${where}.fit\``)
+      for (const key of ['label', 'source']) if (art[key] != null) need(typeof art[key] === 'string', `${where}.${key}\` must be text.`)
+      if (art.colourways != null) {
+        if (typeof art.colourways !== 'object' || Array.isArray(art.colourways)) need(false, `${where}.colourways\` must be an object.`)
+        else for (const [key, entry] of Object.entries(art.colourways)) {
+          known(key, PRODUCT_LOGOTYPE_COLOURWAYS, `${where}.colourways\` key`)
+          logotypeProblems(entry, `${where}.colourways.${key}`, { inherits: true, nested: true })
+        }
+      }
+      if (art.arrangements != null) {
+        if (nested || typeof art.arrangements !== 'object' || Array.isArray(art.arrangements)) need(false, `${where}.arrangements\` must be an object, and only at the top of the logotype.`)
+        else for (const [key, entry] of Object.entries(art.arrangements)) {
+          known(key, PRODUCT_ARRANGEMENTS, `${where}.arrangements\` key`)
+          logotypeProblems(entry, `${where}.arrangements.${key}`, { nested: true })
+        }
+      }
+    }
     const seen = new Set()
     for (const item of items) {
       const id = item?.id
@@ -196,6 +230,7 @@ export const validateBrand = (brand) => {
       if (item?.accentOnDark != null) need(/^#[0-9a-f]{6}$/i.test(colour(brand, item.accentOnDark) ?? ''), `Product \`${id ?? '?'}\`: \`accentOnDark\` must be a palette colour, a role or a six-digit hex value.`)
       if (typeof item?.icon === 'string') need(brand.icons?.items?.some((entry) => entry.id === item.icon), `Product \`${id ?? '?'}\` names icon \`${item.icon}\`, which is not in \`icons.items\`.`)
       else if (item?.icon != null) need(typeof item.icon === 'object' && typeof item.icon.content === 'string' && item.icon.content, `Product \`${id ?? '?'}\`: \`icon\` must be an icon id or { content }.`)
+      if (item?.logotype != null) logotypeProblems(item.logotype, `Product \`${id ?? '?'}\`: \`logotype`)
     }
     const parent = products?.parent ?? {}
     if (parent.family != null) need(brand.families?.some((entry) => entry.id === parent.family), `\`products.parent.family\` names family \`${parent.family}\`, which is not defined.`)

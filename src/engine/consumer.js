@@ -4,7 +4,7 @@
 import { logoDocument } from './artwork.js'
 import { colour, COLOUR_ROLES, logoOptions } from './brand.js'
 import { identityRules } from './identity.js'
-import { defaultProductArrangement, hasProducts, productDocument, productsOf } from './products.js'
+import { defaultProductArrangement, hasProducts, productDocument, productLogotypeDocument, productsOf } from './products.js'
 
 export const CONSUMER_PROFILE_SCHEMA = 'brandkit/consumer-profile/1'
 
@@ -49,7 +49,14 @@ export const consumerProfile = (ctx) => {
     if (/<(?:text|image|script|foreignObject)\b/i.test(svg) || /(?:href|xlink:href)\s*=/i.test(svg)) {
       throw new Error('A consumer product logo must contain self-contained vector geometry. Load the brand fonts before exporting.')
     }
-    return { id: item.id, name: item.name, fullName: item.fullName ?? null, descriptor: item.descriptor ?? null, accent: item.accent, accentText: item.accentText, onAccent: item.onAccent, accentOnDark: item.accentOnDark, logo: { svg, viewBox: viewBoxOf(svg) } }
+    // A product with its own logotype also hands over that artwork alone, for where the name stands
+    // without the parent: positive, and for dark grounds the reverse (or one-colour) artwork.
+    const logotype = Object.fromEntries([['primary', 'positive'], ['reverse', 'reverse']].flatMap(([key, colourway]) => {
+      const art = productLogotypeDocument(ctx, { product: item.id, colourway })
+      if (art && (/<(?:text|image|script|foreignObject)\b/i.test(art) || /(?:href|xlink:href)\s*=/i.test(art))) throw new Error('A consumer product logotype must be self-contained vector geometry.')
+      return art ? [[key, { svg: art, viewBox: viewBoxOf(art) }]] : []
+    }))
+    return { id: item.id, name: item.name, fullName: item.fullName ?? null, descriptor: item.descriptor ?? null, accent: item.accent, accentText: item.accentText, onAccent: item.onAccent, accentOnDark: item.accentOnDark, logo: { svg, viewBox: viewBoxOf(svg) }, ...(logotype.primary && { logotype }) }
   }) : null
   return {
     schema: CONSUMER_PROFILE_SCHEMA,

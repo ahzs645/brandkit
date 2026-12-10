@@ -23,7 +23,8 @@ brandkit draws the whole kit from it:
   rotate) from the brand's real logo, each as SVG and PNG.
 - **Products**: for a brand with a product family (`products`), every product's name set beside
   the parent logo, which is embedded exactly as it is and never redrawn. A product differs only by
-  its name, descriptor, accent and pictogram; the lockup arrangement (endorsed, label, product-led,
+  its name (or the product's own logotype artwork, in positive, reverse and one-colour versions),
+  descriptor, accent and pictogram; the lockup arrangement (endorsed, label, product-led,
   compact) and the app-tile style are chosen once for the whole family, with named directions to
   compare while it is still a proposal, and endorsed variants (rule, matched, plain, accent name,
   mono, stacked) for how the name is set. Lockups, tiles and the family key download as SVG, PNG

@@ -8,7 +8,7 @@ import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import {
   brandCss, colour, consumerProfile, contrast, inPack, lockup, n, planKit, productArrangements, productDirections, productDocument,
-  productLockup, productTile, productTileStyles, productTokens, productsOf, hasProducts, tokens, validateBrand, withRevision
+  productLockup, productLogotype, productLogotypeDocument, productTile, productTileStyles, productTokens, productsOf, hasProducts, tokens, validateBrand, withRevision
 } from '../src/engine/index.js'
 import { loadBrandFontsFromDisk } from '../src/fonts/node.js'
 
@@ -319,4 +319,169 @@ test('a proposed family is a revision: the approved brand is unchanged, the revi
   decided.revisions[0].changes.products.direction = 'a'
   const kept = planKit(withRevision(decided, 'product-family')).map((entry) => entry.path).filter((path) => path.startsWith('logos/products/route/') && path.endsWith('-ink.svg'))
   assert.deepEqual(kept.sort(), ['logos/products/route/compact-ink.svg', 'logos/products/route/endorsed-ink.svg'])
+})
+
+// A product's own logotype: finished artwork set where the name would be, sized by the name's rules.
+const LOGOTYPE = {
+  label: 'Route',
+  bounds: [0, -10, 400, 100],
+  markup: '<path fill="#123456" d="M0 0H300V100H0Z"/><path fill="{accent}" d="M320 0H400V100H320Z"/>',
+  baseline: 100,
+  capHeight: 100,
+  colourways: {
+    reverse: { markup: '<path fill="#FAFAFA" d="M0 0H300V100H0Z"/><path fill="{accent}" d="M320 0H400V100H320Z"/>' },
+    mono: { markup: '<path fill="{ink}" d="M0 0H400V100H0Z"/>' }
+  },
+  arrangements: {
+    'product-led': {
+      bounds: [0, 0, 200, 220], fit: 'height', markup: '<path fill="#123456" d="M0 0H200V100H0Z"/><path fill="#654321" d="M0 120H200V220H0Z"/>',
+      colourways: { mono: { markup: '<path d="M0 0H200V100H0ZM0 120H200V220H0Z"/>' } }
+    }
+  }
+}
+const withLogotype = (logotype = LOGOTYPE) => withProducts({ ...PRODUCTS, items: PRODUCTS.items.map((item) => (item.id === 'route' ? { ...item, logotype: structuredClone(logotype) } : item)) })
+const transformOf = (art) => /data-product-logotype="([^"]+)" role="img" aria-label="([^"]*)" transform="translate\(([^ ]+) ([^)]+)\) scale\(([^)]+)\)" fill="([^"]+)"/.exec(art)
+
+test('a logotype validates, and its mistakes are named', () => {
+  const brand = withLogotype()
+  assert.deepEqual(validateBrand(brand), [])
+  const problems = (change) => { const next = withLogotype(); change(next.products.items[1].logotype); return validateBrand(next).join(' ') }
+  assert.match(problems((l) => { l.bounds = [0, 0, 10] }), /Product `route`: `logotype\.bounds` must be \[x1, y1, x2, y2\]/)
+  assert.match(problems((l) => { l.bounds = [10, 0, 0, 10] }), /`logotype\.bounds` must be/)
+  assert.match(problems((l) => { delete l.markup }), /`logotype\.markup` must be the artwork's SVG markup/)
+  assert.match(problems((l) => { l.markup = '<text>Route</text>' }), /`logotype\.markup` must be outlined vector artwork/)
+  assert.match(problems((l) => { l.markup = '<image href="route.png"/>' }), /must be outlined vector artwork/)
+  assert.match(problems((l) => { l.file = 'route.svg' }), /`logotype\.file` is not read; inline the artwork as `markup`/)
+  assert.match(problems((l) => { l.fit = 'width' }), /`logotype\.fit` `width` is not one of cap-height, height/)
+  assert.match(problems((l) => { l.size = 0 }), /`logotype\.size` must be a positive number/)
+  assert.match(problems((l) => { l.baseline = 500 }), /`logotype\.baseline` must fall inside its bounds/)
+  assert.match(problems((l) => { l.colourways.white = { markup: '<path d="M0 0H1V1Z"/>' } }), /`logotype\.colourways` key `white` is not one of reverse, mono/)
+  assert.match(problems((l) => { l.colourways.reverse = {} }), /`logotype\.colourways\.reverse\.markup` must be/)
+  assert.match(problems((l) => { l.arrangements.sideways = l.arrangements['product-led'] }), /`logotype\.arrangements` key `sideways` is not one of/)
+  assert.match(problems((l) => { delete l.arrangements['product-led'].bounds }), /`logotype\.arrangements\.product-led\.bounds` must be/)
+  assert.match(problems((l) => { l.arrangements['product-led'].arrangements = {} }), /only at the top of the logotype/)
+  assert.match(problems((l) => { l.colourways = [] }), /`logotype\.colourways` must be an object/)
+})
+
+test('a logotype takes the name’s place, sized by the rules that size the name', async () => {
+  const fonts = await fontsReady
+  const brand = withLogotype()
+  brand.products.lockup = { baseline: 0.75 }
+  const ctx = { brand, fonts }
+  const pad = brand.lockup.canvasPadding
+  const parent = lockup(ctx, { family: 'northwind', layout: 'horizontal', colour: '#14171A' })
+  const H = parent.height - 2 * pad
+  const route = productsOf(brand)[1]
+  const typeset = productLockup({ brand: withProducts(), fonts }, { product: 'route', arrangement: 'endorsed', colour: '#14171A' })
+  const drawn = productLockup(ctx, { product: 'route', arrangement: 'endorsed', colour: '#14171A' })
+  // The parent and the rule are as they were; the name is the artwork, not type.
+  assert.ok(drawn.art.includes(`<g data-parent-logo="northwind" transform="translate(0 0)">${parent.art}</g>`))
+  assert.ok(drawn.art.includes(`<path data-product-rule="" d="M${n(parent.width - pad + 0.3 * H)} ${n(pad)}V${n(pad + H)}" fill="none" stroke="#CD6448" stroke-width="${n(H / 48)}"/>`))
+  assert.ok(!drawn.art.includes('aria-label="Route" d=') && /aria-label="Route" d=/.test(typeset.art), 'no typeset name')
+  const [, variant, label, x, y, scale, fill] = transformOf(drawn.art)
+  assert.deepEqual([variant, label, fill], ['positive', 'Route', '#14171A'])
+  // Its capitals as tall as the typeset name's (0.6 H in the display face), on the same baseline,
+  // where the typeset name would start.
+  const cap = -fonts.bounds('H', 'display', 1, 0).y1
+  // The family's baseline, set here so the test knows it: the foot of the parent's lettering.
+  const B = pad + H * 0.75
+  assert.ok(Math.abs(Number(scale) - 0.6 * H * cap / 100) < 1e-3, `scale ${scale}`)
+  assert.ok(Math.abs(Number(y) + 100 * Number(scale) - B) < 0.01, 'its baseline on the name’s')
+  assert.ok(Math.abs(Number(x) - (parent.width - pad + 0.6 * H)) < 0.01, 'where the name would start')
+  assert.ok(Math.abs(drawn.width - (Number(x) + 400 * Number(scale) + pad)) < 0.01, 'the canvas ends past it')
+  // {accent} is the accent in force; {ink} the logo's colour.
+  assert.ok(drawn.art.includes(`<path fill="${route.accent}" d="M320 0H400V100H320Z"/>`))
+  // Sizes are data: `size` scales what the rules give.
+  const larger = productLockup({ brand: withLogotype({ ...LOGOTYPE, size: 1.5 }), fonts }, { product: 'route', arrangement: 'endorsed', colour: '#14171A' })
+  assert.ok(Math.abs(Number(transformOf(larger.art)[5]) - 1.5 * Number(scale)) < 1e-3)
+  // The label arrangement fits it to the label's small name.
+  const labelled = productLockup(ctx, { product: 'route', arrangement: 'label', colour: '#14171A' })
+  const labelCap = -fonts.bounds('H', 'label', 1, 0).y1
+  assert.ok(Math.abs(Number(transformOf(labelled.art)[5]) - 0.2 * H * labelCap / 100) < 1e-3)
+  // A descriptor hangs under the artwork.
+  const described = productLockup(ctx, { product: 'route', arrangement: 'endorsed', colour: '#14171A', descriptor: true })
+  assert.match(described.art, /aria-label="VOYAGE LOGGING"/)
+  // Other products, and a brand without logotypes, are set in type as before.
+  const without = { ...brand, products: { ...brand.products, items: PRODUCTS.items } }
+  assert.equal(productLockup(ctx, { product: 'chart', arrangement: 'endorsed', colour: '#14171A' }).art, productLockup({ brand: without, fonts }, { product: 'chart', arrangement: 'endorsed', colour: '#14171A' }).art)
+})
+
+test('an arrangement may have its own logotype, fitted to the height it has', async () => {
+  const fonts = await fontsReady
+  const brand = withLogotype()
+  const ctx = { brand, fonts }
+  const pad = brand.lockup.canvasPadding
+  const parent = lockup(ctx, { family: 'northwind', layout: 'horizontal', colour: '#14171A' })
+  const H = parent.height - 2 * pad
+  const K = 1.5 * H
+  const led = productLockup(ctx, { product: 'route', arrangement: 'product-led', colour: '#14171A' })
+  const [, variant, , x, y, scale] = transformOf(led.art)
+  assert.equal(variant, 'positive')
+  assert.ok(led.art.includes('fill="#654321"'), 'the product-led artwork, not the endorsed one')
+  assert.ok(Math.abs(Number(scale) * 220 - K) < 1e-3 && Math.abs(Number(y) - pad) < 1e-3, 'as tall as the tile, level with it')
+  assert.ok(Math.abs(Number(x) - (pad + K + 0.35 * H)) < 1e-3, '0.35 H past the tile')
+  assert.deepEqual(led.parent, { x: 0, y: K + 0.3 * H, width: parent.width, height: parent.height }, 'the parent 0.3 H under the tile')
+  // A descriptor under artwork that fills the tile's height pushes the parent down to clear it.
+  const described = productLockup(ctx, { product: 'route', arrangement: 'product-led', colour: '#14171A', descriptor: true })
+  assert.ok(described.parent.y > K + 0.3 * H)
+  assert.ok(described.art.split('data-parent-logo').length === 2 && described.art.includes(parent.art))
+})
+
+test('the logotype follows the ground: positive, reverse, or one colour', async () => {
+  const fonts = await fontsReady
+  const brand = withLogotype()
+  const ctx = { brand, fonts }
+  const route = productsOf(brand)[1]
+  const drawn = (options, logotype) => productLockup(logotype ? { brand: withLogotype(logotype), fonts } : ctx, { product: 'route', arrangement: 'endorsed', ...options })
+  const variantOf = (lockupArt) => transformOf(lockupArt.art)?.[1] ?? null
+  assert.equal(variantOf(drawn({ colour: '#14171A' })), 'positive')
+  const reversed = drawn({ colour: '#FFFFFF' })
+  assert.equal(variantOf(reversed), 'reverse')
+  assert.ok(reversed.art.includes(`<path fill="${route.accentOnDark}" d="M320 0H400V100H320Z"/>`), '{accent} beside a reversed logo is its dark-ground tone')
+  // One colour: the mono artwork in the logo's colour, accent or not.
+  const inherited = drawn({ colour: 'currentColor' })
+  assert.equal(variantOf(inherited), 'mono')
+  assert.ok(inherited.art.includes('<path fill="currentColor" d="M0 0H400V100H0Z"/>') && !inherited.art.includes(route.accent))
+  assert.ok(drawn({ colour: '#14171A', accent: false }).art.includes('<path fill="#14171A" d="M0 0H400V100H0Z"/>'))
+  // Without a reverse, a dark ground takes the mono artwork; without either, the name is set in type.
+  const { reverse, ...monoOnly } = LOGOTYPE.colourways
+  assert.equal(variantOf(drawn({ colour: '#FFFFFF' }, { ...LOGOTYPE, colourways: monoOnly })), 'mono')
+  const bare = { ...LOGOTYPE, colourways: undefined }
+  assert.equal(variantOf(drawn({ colour: '#FFFFFF' }, bare)), null)
+  assert.match(drawn({ colour: '#FFFFFF' }, bare).art, /aria-label="Route" d=/)
+  // A colourway with bounds of its own stands alone: its own box and fit.
+  const stacked = drawn({ colour: '#FFFFFF' }, { ...LOGOTYPE, colourways: { reverse: { bounds: [0, 0, 200, 220], fit: 'height', markup: '<path fill="#FAFAFA" d="M0 0H200V220H0Z"/>' } } })
+  const parent = lockup(ctx, { family: 'northwind', layout: 'horizontal', colour: '#FFFFFF' })
+  const H = parent.height - 2 * brand.lockup.canvasPadding
+  assert.ok(Math.abs(Number(transformOf(stacked.art)[5]) * 220 - H) < 1e-3, 'as tall as the parent’s artwork')
+  // The product-led artwork's own mono has no fills: the logo's colour paints it.
+  const ledMono = productLockup(ctx, { product: 'route', arrangement: 'product-led', colour: 'currentColor' })
+  assert.match(ledMono.art, /data-product-logotype="mono"[^>]*fill="currentColor"><path d="M0 0H200V100H0ZM0 120H200V220H0Z"\/>/)
+})
+
+test('the logotype reaches files, the kit and the consumer profile', async () => {
+  const fonts = await fontsReady
+  const brand = withLogotype()
+  const ctx = { brand, fonts }
+  const svg = productDocument(ctx, { product: 'route', arrangement: 'endorsed', colourKey: 'primary' })
+  assert.match(svg, /data-product-logotype="positive"/)
+  assert.ok(!/<text\b/.test(svg))
+  const plan = planKit(brand, { rasters: false, pdfs: false })
+  assert.ok(plan.some((entry) => entry.path === 'logos/products/route/endorsed-white.svg'))
+  assert.match(plan.find((entry) => entry.path === 'logos/products/route/endorsed-white.svg').make(ctx), /data-product-logotype="reverse"/)
+  // The artwork on its own.
+  const alone = productLogotypeDocument(ctx, { product: 'route' })
+  assert.match(alone, /viewBox="0 0 400 110"/)
+  assert.ok(alone.includes('translate(0 10)') && alone.includes(`fill="${colour(brand, 'primary')}"`))
+  assert.match(productLogotypeDocument(ctx, { product: 'route', arrangement: 'product-led', colourway: 'mono', colour: '#000000' }), /data-product-logotype="mono"[^>]*fill="#000000"/)
+  assert.equal(productLogotypeDocument(ctx, { product: 'chart' }), null)
+  assert.equal(productLogotype(brand, 'chart'), null)
+  assert.deepEqual(productLogotype(brand, 'route', { arrangement: 'endorsed', colourway: 'mono' }).bounds, LOGOTYPE.bounds, 'a recoloured drawing keeps the artwork’s box')
+  const profile = consumerProfile({ brand, fonts })
+  const [chart, route] = profile.products
+  assert.ok(!('logotype' in chart))
+  assert.deepEqual(Object.keys(route.logotype), ['primary', 'reverse'])
+  assert.deepEqual(route.logotype.primary.viewBox, [0, 0, 400, 110])
+  assert.match(route.logotype.reverse.svg, /data-product-logotype="reverse"/)
+  assert.match(route.logo.svg, /data-product-logotype="positive"/)
 })
