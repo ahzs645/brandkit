@@ -92,8 +92,11 @@ img { max-width: 100%; }
 .badge--revision { background: #dbe8ff; color: #123b7a; }
 .masthead__actions { display: flex; gap: 6px; margin-left: auto; flex-wrap: wrap; }
 .tabs { display: flex; gap: 2px; margin-top: 10px; overflow-x: auto; scrollbar-width: none; }
-/* On a phone most tabs are off to the side: the row fades out to say there are more. */
-@media (max-width: 760px) { .tabs { mask-image: linear-gradient(90deg, #000 82%, transparent); padding-right: 32px; } }
+@media (min-width: 601px) {
+  .tabs[data-more-left] { --fade-left: 28px; }
+  .tabs[data-more-right] { --fade-right: 28px; }
+  .tabs { mask-image: linear-gradient(90deg, transparent, #000 var(--fade-left, 0px), #000 calc(100% - var(--fade-right, 0px)), transparent); }
+}
 .tabs button { border: 0; background: none; padding: 9px clamp(8px, .7vw, 12px) 11px; color: var(--ink-muted); font-weight: 550; border-bottom: 2px solid transparent; cursor: pointer; white-space: nowrap; }
 .tabs button:hover { color: var(--ink); }
 .tabs button[aria-current='page'] { color: var(--ink); border-bottom-color: var(--ink); }

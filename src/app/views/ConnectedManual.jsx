@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { connectedDiagramChoices, renderConnectedDiagram, connectedOptionsFrom, readConnectedSettings, setConnectedControl } from '../../engine/connected-manual-registry.js'
 import { download, pdf } from '../../export/render.js'
 import { useEditPreviewDock } from '../../ui/EditPreviewDock.jsx'
+import { GuideTitle } from './GuideTitle.jsx'
 import './guide-tools.css'
 import './connected-manual.css'
 
@@ -57,7 +58,7 @@ const connectionText = annotation => {
 }
 
 /** Shared by the app and the self-contained proof. Every edit reruns the real model. */
-export const ConnectedManual = ({ brand, fonts, sourceAssets, openManual, openVehicle, initialDiagramId, manualBase }) => {
+export const ConnectedManual = ({ brand, fonts, sourceAssets, openManual, openVehicle, onClose, initialDiagramId, manualBase }) => {
   const dock = useEditPreviewDock({ initial: 'preview', label: 'Diagram controls or preview' })
   const province = brand.id === 'bc-province-1977'
   const choices = useMemo(() => connectedDiagramChoices(brand), [brand])
@@ -140,17 +141,18 @@ export const ConnectedManual = ({ brand, fonts, sourceAssets, openManual, openVe
     }
   }
 
-  if (result.loading) return <section className="connected-manual"><p className="cm-load">Loading the actual brand fonts and connected elements…</p></section>
-  if (result.error) return <section className="connected-manual"><div className="cm-error">{result.error} <button type="button" className="button button--quiet" onClick={reset}>Reset diagram</button></div></section>
+  const title = <GuideTitle onClose={onClose}>Connected diagrams</GuideTitle>
+  if (result.loading) return <section className="connected-manual">{title}<p className="cm-load">Loading the actual brand fonts and connected elements…</p></section>
+  if (result.error) return <section className="connected-manual">{title}<div className="cm-error">{result.error} <button type="button" className="button button--quiet" onClick={reset}>Reset diagram</button></div></section>
   const study = province && openVehicle && studyForTemplate(brand.templates?.find(t=>t.id===id))
   const displaySvg = diagram.svg.replace('</svg>', `${highlights(model, selected)}</svg>`)
   return (
     <section className="connected-manual" aria-label="Connected manual inspector">
-      <header className="panel cm-header">
-        <div><div className="cm-eyebrow">{brand.name} · {province ? 'Visual Identity Program · 1977' : 'Graphic Standards Manual · 1983'}</div><h2>Connected diagrams</h2><p>Select artwork or a measurement to inspect it. Dimensions update as you edit.</p></div>
+      <header className="cm-header">
+        {title}
         <div className={`cm-status${failures.length ? ' cm-status--fail' : ''}`} role="status">{failures.length ? `${failures.length} ${failures.length === 1 ? 'check needs' : 'checks need'} attention` : checked ? `${checked} checks passed` : `${model.measurements.length} connected measurements`}</div>
       </header>
-      <nav className="panel cm-nav" aria-label="Manual diagram">{province ? <><label className="field cm-template-search">Find an application<input type="search" value={query} onChange={event => setQuery(event.target.value)} placeholder="Stationery, signs, vehicles…" /></label><label className="field cm-template-select">Application template<Select value={id} onChange={pick} options={available.map(item => ({ value: item.id, label: item.label }))} /></label><span className="cm-muted">{choices.length} connected application templates</span></> : choices.map(item => <button type="button" className="button button--quiet" key={item.id} aria-pressed={id === item.id} onClick={() => pick(item.id)}>{item.label}</button>)}
+      <nav className="panel cm-nav" aria-label="Manual diagram">{province ? <><label className="field cm-template-search">Find an application<input type="search" value={query} onChange={event => setQuery(event.target.value)} placeholder="Stationery, signs, vehicles…" /></label><label className="field cm-template-select">Application template<Select value={id} onChange={pick} options={available.map(item => ({ value: item.id, label: item.label }))} /></label><span className="cm-muted">{choices.length} templates</span></> : choices.map(item => <button type="button" className="button button--quiet" key={item.id} aria-pressed={id === item.id} onClick={() => pick(item.id)}>{item.label}</button>)}
         {study && <button type="button" className="button button--quiet" onClick={() => openVehicle(study)}>Open {study.sourcePage} in Vehicles</button>}
       </nav>
       <div ref={dock.ref} className={`cm-layout ${dock.className}`}>
@@ -165,7 +167,7 @@ export const ConnectedManual = ({ brand, fonts, sourceAssets, openManual, openVe
             </div>
           </div>
           {mode === 'overlay' && <label className="cm-opacity">Generated layer <input type="range" min="0" max="100" value={opacity} onChange={event => setOpacity(Number(event.target.value))} />{opacity}%</label>}
-          <p className="cm-caption">{mode === 'connected' ? 'Live physical geometry. Click the artwork or a measurement. The drawing uses the supplied brand outlines and font files.' : mode === 'source' ? `${asset.label}. ${province ? 'This baseline is reconstructed artwork from the supplied brand pack; no original scan is loaded.' : 'This is the original scanned artwork, with its printed witness lines.'}` : mode === 'before' ? 'Previous reconstructed SVG, rendered at the original PDF coordinates. This is the version being corrected.' : province ? 'Baseline: supplied application. Coloured layer: current elements. Registration stays fixed as you edit; comparisons do not certify the original printing.' : 'Black: original scan. Coloured layer: current connected drawing. Fixed page registration, uniform 1:1 scale; changing an object does not realign the overlay.'}</p>
+          <p className="cm-caption">{mode === 'connected' ? 'Select artwork or a measurement to inspect it. Dimensions update as you edit.' : mode === 'source' ? `${asset.label}. ${province ? 'This baseline is reconstructed artwork from the supplied brand pack; no original scan is loaded.' : 'This is the original scanned artwork, with its printed witness lines.'}` : mode === 'before' ? 'Previous reconstructed SVG, rendered at the original PDF coordinates. This is the version being corrected.' : province ? 'Baseline: supplied application. Coloured layer: current elements. Registration stays fixed as you edit; comparisons do not certify the original printing.' : 'Black: original scan. Coloured layer: current connected drawing. Fixed page registration, uniform 1:1 scale; changing an object does not realign the overlay.'}</p>
           <div className="cm-actions">
             <button type="button" className="button" disabled={Boolean(busy)} onClick={() => run('pdf', async () => download(await pdf([{ svg: diagram.svg, width: diagram.width * (diagram.unit === 'px' ? 0.75 : 1), height: diagram.height * (diagram.unit === 'px' ? 0.75 : 1), unit: diagram.unit === 'px' ? 'pt' : diagram.unit ?? 'pt' }], { title: `${brand.name} — ${model.label}`, subject: 'Connected manual diagram; current model measurements and source provenance' }), `${brand.id}-${id}-connected.pdf`))}>{busy === 'pdf' ? 'Creating PDF…' : 'Export PDF'}</button>
             <button type="button" className="button button--quiet" onClick={() => download(diagram.svg, `${brand.id}-${id}-connected.svg`, 'image/svg+xml')}>Export SVG</button>
@@ -190,7 +192,7 @@ export const ConnectedManual = ({ brand, fonts, sourceAssets, openManual, openVe
         </aside>
         {dock.bar}
       </div>
-      <footer className="panel cm-evidence"><div><h3>{province ? 'Reference and coverage' : 'Checked against the original'}</h3>{province ? <><p>The baseline comes from the Province of BC application templates. Changes are measured against those defaults; archival rules are identified separately when verified.</p><p>Original Province scans are not included in this comparison. The historical manual pages remain available as reconstructed references.</p>{openManual && (model.source.sources ?? model.sources ?? []).filter(source => source.book && source.page).map(source => <button type="button" className="button button--quiet" key={`${source.book}-${source.page}`} onClick={() => openManual(source.book, source.page)}>Open {source.book} · {source.page}</button>)}</> : <><p><strong>{model.source.document}</strong>, printed page {model.source.printed} (PDF page {model.source.pdfPage}). The supplied PDF is the comparison source.</p><p>Measurements are computed from element bounds, baselines and real font metrics. The source image stays at a fixed page position during edits.</p>{openManual && <button type="button" className="button button--quiet" onClick={() => openManual('hydro', model.source.page)}>Open manual page</button>}</>}</div><div><h3>Fidelity notes</h3><ul>{model.warnings.map(warning => <li key={warning}>{warning}</li>)}</ul><p>{province ? 'Application geometry is connected. Reconstructed manual pages and their positioned text can also be reused in Generate a guide.' : 'These four diagrams are connected. Other pages in the 48-page reconstruction remain available as reusable page templates.'}</p></div></footer>
+      <footer className="panel cm-evidence"><div><h3>{province ? 'Reference and coverage' : 'Checked against the original'}</h3>{province ? <><p>The baseline comes from the Province of BC application templates. Changes are measured against those defaults; archival rules are identified separately when verified.</p><p>Original Province scans are not included in this comparison. The historical manual pages remain available as reconstructed references.</p>{openManual && (model.source.sources ?? model.sources ?? []).filter(source => source.book && source.page).map(source => <button type="button" className="button button--quiet" key={`${source.book}-${source.page}`} onClick={() => openManual(source.book, source.page)}>Open {source.book} · {source.page}</button>)}</> : <><p><strong>{model.source.document}</strong>, printed page {model.source.printed} (PDF page {model.source.pdfPage}). The supplied PDF is the comparison source.</p><p>Measurements are computed from element bounds, baselines and real font metrics. The source image stays at a fixed page position during edits.</p>{openManual && <button type="button" className="button button--quiet" onClick={() => openManual('hydro', model.source.page)}>Open manual page</button>}</>}</div><div><h3>Fidelity notes</h3><ul>{model.warnings.map(warning => <li key={warning}>{warning}</li>)}</ul><p>{province ? 'Application geometry is connected. Reconstructed manual pages and their positioned text can also be reused in Guide builder.' : 'These four diagrams are connected. Other pages in the 48-page reconstruction remain available as reusable page templates.'}</p></div></footer>
     </section>
   )
 }

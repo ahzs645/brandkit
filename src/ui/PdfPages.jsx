@@ -99,8 +99,10 @@ const PdfPage = ({ source, number, width, height }) => {
 /**
  * The pages of `snapshot` (a documentSnapshot), fitted to the width they are given. `immediate` lays
  * out without waiting for typing to settle (a document opened, not edited).
+ * A custom layout can draw selected pages and thumbnails from this same PDF.js
+ * document. All other consumers retain the continuous, width-fitted list.
  */
-export const PdfPages = ({ snapshot, label = 'Pages as printed', immediate = false, onView }) => {
+export const PdfPages = ({ snapshot, label = 'Pages as printed', immediate = false, onView, renderPages }) => {
   const [view, setView] = useState(null)
   const [failure, setFailure] = useState(null)
   const [room, setRoom] = useState(0)
@@ -132,18 +134,20 @@ export const PdfPages = ({ snapshot, label = 'Pages as printed', immediate = fal
 
   const error = failure?.target === snapshot ? failure.message : undefined
   const updating = snapshot && view?.target !== snapshot && !error
+  const draw = (index, width) => {
+    const { widthPt, heightPt } = view.pdf.pageSizes[index]
+    return <PdfPage key={index} source={view.source} number={index + 1} width={width} height={width * heightPt / widthPt} />
+  }
   return (
     <div className="pdf-pages" ref={box}>
       {updating && <p className="pdf-pages__status" role="status">{view ? 'Updating the pages…' : 'Laying out the pages…'}</p>}
       {error && <p className="notice notice--error" role="alert">The pages could not be laid out: {error}</p>}
       {!!view?.pdf.notices?.length && <div className="notice pdf-pages__notices" role="note">{view.pdf.notices.map((notice) => <p key={notice}>{notice}</p>)}</div>}
-      {view && room > 0
-        ? <div className="pdf-pages__list" aria-label={label} data-pages={view.source.numPages}>
-          {view.pdf.pageSizes.map(({ widthPt, heightPt }, index) => {
-            const width = Math.min(room - 24, widthPt * PX_PER_PT)
-            return <PdfPage key={index} source={view.source} number={index + 1} width={width} height={width * heightPt / widthPt} />
-          })}
-        </div>
+      {view && (renderPages || room > 0)
+        ? renderPages ? renderPages(view.pdf.pageSizes, draw)
+          : <div className="pdf-pages__list" aria-label={label} data-pages={view.source.numPages}>
+            {view.pdf.pageSizes.map(({ widthPt }, index) => draw(index, Math.min(room - 24, widthPt * PX_PER_PT)))}
+          </div>
         : !error && <div className="pdf-pages__skeleton" />}
     </div>
   )

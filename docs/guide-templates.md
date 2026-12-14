@@ -12,13 +12,15 @@ PDF and print HTML are available for both publication and page workflows. The ad
 
 ## Preview and export
 
-Open **Guide → Generate a guide**. On a phone use **Edit** and **Preview & export** to switch between the settings and the pages. Each format keeps its own edits while the builder stays open.
+Open **Guide → Guide builder** or choose **Edit page** while reading a guide to edit that page in its original layout. The back arrow returns to the guide you opened. Each mode keeps its own edits while the builder stays open. Use **Settings → Save settings** to download them before leaving.
+
+On a phone, switch between **Edit** and **Preview**. Use the page arrows or choose a page by name or number. Larger screens also show a strip of thumbnails for the generated document. **Fit page** shows the whole sheet, **Fit width** makes small text easier to read, and the zoom menu goes up to 200%. Use **Export** for the file formats available in the current mode. The **Topics** and **Pages to export** controls show how many items are selected. In Manual pages you can preview a page without including it in the export.
 
 | Tool | Page production | Preview |
 | --- | --- | --- |
-| New document | Document Kit writes Word and print HTML. Its layout worker makes the PDF from the Word file. PptxGenJS writes editable slides. | The same PDF pages as the download, rendered with PDF.js |
+| Document | Document Kit writes Word and print HTML. Its layout worker makes the PDF from the Word file. PptxGenJS writes editable slides. | The same PDF pages as the download, rendered with PDF.js |
 | Documents and Client pack publications | Document Kit writes the publication and lays out its Word file | The same PDF viewer and document cache |
-| Original guide layout and Manual pages | Brandkit draws SVG pages. jsPDF and svg2pdf.js make the PDF. The docx library and PptxGenJS place the pages in Office files. | Edited, original, overlay and difference views |
+| Original layout and Manual pages | Brandkit draws SVG pages. jsPDF and svg2pdf.js make the PDF. The docx library and PptxGenJS place the pages in Office files. | Edited, original, overlay and difference views |
 | Connected diagrams | Brandkit redraws the measured SVG from the current settings. The vector renderer makes the PDF. | Live diagram, source and overlay |
 | Template Printer | The embedded Template Printer handles card imposition and PDF output. | Front and back card previews |
 

@@ -22,3 +22,21 @@
 }
 :where(.guide-builder, .connected-manual) :where(.field) { display: grid; gap: 6px; }
 :where(.guide-builder, .connected-manual) :where(.link) { font-size: 13px; text-decoration: underline; background: transparent; border: 0; }
+
+.gb-title, .gb-icon-button { display: flex; align-items: center; gap: 8px; }
+.gb-title h2 { font-size: 20px; margin: 0; letter-spacing: -.02em; }
+.gb-icon-button {
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  flex: none;
+  border: none;
+  border-radius: 50%;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+.gb-title .gb-icon-button { background: var(--surface, #fff); width: 40px; height: 40px; }
+.gb-icon-button:disabled { opacity: .35; cursor: default; }
+.gb-icon-button:hover:enabled, .gb-icon-button[aria-pressed=true] { background: var(--track, #e7e9ec); }
+@media (max-width: 760px) { .gb-title h2 { font-size: 18px; } }

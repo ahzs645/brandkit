@@ -124,7 +124,7 @@ const Book = ({ book, family, thumbOf, open, focusPage, showBack, backLabel, act
   )
 }
 
-const Page = ({ book, page, srcOf, open, aside, overlay, showBack, backLabel }) => {
+const Page = ({ book, page, srcOf, open, aside, overlay, actions, showBack, backLabel }) => {
   const index = book.pages.findIndex((entry) => entry.id === page.id)
   const previous = book.pages[index - 1]
   const next = book.pages[index + 1]
@@ -166,6 +166,7 @@ const Page = ({ book, page, srcOf, open, aside, overlay, showBack, backLabel }) 
           <div className="guides__zoom" role="group" aria-label="Zoom">
             {ZOOMS.map((entry) => <button key={entry.id} type="button" aria-pressed={zoom === entry.id} onClick={() => setZoom(entry.id)}>{entry.label}</button>)}
           </div>
+          {actions}
           <a className="guides__download" href={src} download={`${page.file ?? page.id}.svg`} aria-label="Download SVG"><span aria-hidden="true">↓ </span><span className="guides__download-word">Download </span>SVG</a>
         </div>
       </div>
@@ -226,11 +227,12 @@ export const pageUrlFrom = (base) => (book, page, ext = 'svg') => `${base}${book
  * @param {Function} [props.renderLink]    renders a family link (a host's router link, say)
  * @param {string} [props.initialBook]     open on this book instead of the families
  * @param {(book) => React.ReactNode} [props.bookActions]   extra controls on a book's page
+ * @param {(book, page) => React.ReactNode} [props.pageActions]   extra controls in the page toolbar
  * @param {(book, page) => React.ReactNode} [props.pageAside]   shown under a page (what it links to, say)
  */
 export const ManualLibrary = ({
   books, families, pageUrl, urlState = DEFAULT_URL_STATE, renderLink, heading = 'Manuals', intro, footnote,
-  initialBook = null, bookActions, pageAside, pageOverlay, label = 'Manuals'
+  initialBook = null, bookActions, pageActions, pageAside, pageOverlay, label = 'Manuals'
 }) => {
   const findBook = useCallback((id) => books.find((book) => book.id === id) ?? null, [books])
   const groups = useMemo(() => families ?? books.map((book) => ({ id: book.id, title: book.title, books: [book.id] })), [families, books])
@@ -257,7 +259,7 @@ export const ManualLibrary = ({
 
   return (
     <section className="guides" aria-label={label}>
-      {page ? <Page book={book} page={page} srcOf={srcOf} open={open} aside={pageAside?.(book, page)} overlay={pageOverlay?.(book,page)} showBack={!single} backLabel={heading} />
+      {page ? <Page book={book} page={page} srcOf={srcOf} open={open} aside={pageAside?.(book, page)} overlay={pageOverlay?.(book,page)} actions={pageActions?.(book, page)} showBack={!single} backLabel={heading} />
         : book ? <Book book={book} family={familyOf(book.id)} thumbOf={thumbOf} open={open} focusPage={focusPage} showBack={!single} backLabel={heading} actions={bookActions?.(book)} />
           : <Families families={groups} findBook={findBook} thumbOf={thumbOf} open={open} heading={heading} intro={intro} footnote={footnote} Link={Link} />}
     </section>

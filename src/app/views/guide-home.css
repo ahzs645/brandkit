@@ -1,0 +1,46 @@
+/* On the guide shelf the book and its pages come before related examples. */
+.guide-home .guides__intro:has(.guides__toolbar) {
+  display: grid;
+  grid-template-columns: minmax(0,1fr) auto;
+  align-items: center;
+  gap: 4px 16px;
+}
+.guide-home .guides__intro:has(.guides__toolbar) h2 { font-size: 20px; margin: 0; }
+.guide-home .guides__intro:has(.guides__toolbar) .guides__toolbar {
+  margin: 0;
+  grid-column: 2;
+  grid-row: 1 / 3;
+  gap: 8px;
+}
+.guide-home .guides__pages { grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 24px 18px; }
+.guide-home .guides__thumb:hover .guides__thumb-page { box-shadow: inset 0 0 0 1px var(--ink-muted); }
+.guide-home .setup-quick__examples .guide-link img { display: block; }
+.guide-home .setup-quick__examples .guide-link { flex: 1 1 240px; max-width: 340px; }
+.guide-home .setup-quick__examples .guide-link svg { margin-left: auto; }
+@media (max-width: 1080px) {
+  .guide-home .guides__intro:has(.guides__toolbar) { display: block; }
+  .guide-home .guides__intro:has(.guides__toolbar) .guides__toolbar { margin-top: 12px; }
+}
+@media (max-width: 640px) {
+  .guide-home .guides__intro:has(.guides__toolbar) h2 { font-size: 18px; margin-bottom: 6px; }
+  .guide-home .guides__pages { grid-template-columns: repeat(2, minmax(0,1fr)); gap: 16px 12px; }
+  .guide-home .guides__toolbar .button { font-size: 13px; padding-inline: 12px; }
+}
+
+.guide-home .guides__page-head { top: calc(var(--masthead-h) + 8px); }
+.guide-home .guides__viewer { background: var(--track); }
+.guide-home .guides__download { text-underline-offset: 3px; }
+@media (min-width: 1081px) {
+  .guide-home .guide-home__edit { order: 1; margin-left: 8px; }
+  .guide-home .guides__download { margin-left: 6px; }
+}
+@media (max-width: 640px) {
+  .guide-home .guides__page-head { position: static; top: auto; }
+  .guide-home .guides__page-head:has(.guide-home__edit) { position: relative; }
+  .guide-home .guides__page-head:has(.guide-home__edit) h2 { padding-right: 94px; }
+  .guide-home .guide-home__edit { position: absolute; top: 16px; right: 16px; }
+  .guide-home .guides__step button, .guide-home .guides__zoom button { padding-inline: 8px; }
+  .guide-home .guides__intro:has(+ .guides__pages) .guides__toolbar { display: grid; grid-template-columns: 1fr 1fr; }
+  .guide-home .guides__toolbar .ui-menu .button { width: 100%; }
+  .guide-home .guide-home__diagrams { grid-column: 1 / -1; background: var(--page); }
+}

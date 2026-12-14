@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { fill } from '../../engine/brand.js'
 import { guidePages, guideSheets } from '../../engine/guide.js'
 import { download, pdf, zip } from '../../export/render.js'
+import { MenuButton } from '../../ui/MenuButton.jsx'
 import { ManualLibrary } from '../../manuals/ManualLibrary.jsx'
 import { ManualSources } from './Sources.jsx'
 import { ConnectedManual } from './ConnectedManual.jsx'
@@ -10,6 +11,7 @@ import { featuredPickup } from '../../mockups/province-fleet.js'
 import { guideExamples } from '../guide-examples.js'
 import { GuideLinks, GuideSpots } from './GuideLinks.jsx'
 import { GuideBuilder } from './GuideBuilder.jsx'
+import './guide-home.css'
 
 const pdfPage = (svg, page) => ({ svg, width: page.width * 0.75, height: page.height * 0.75, unit: 'pt' })
 
@@ -29,15 +31,29 @@ export const Guide = ({ brand, fonts, openManual, entries = [], openComponent, s
   const [builder, setBuilder] = useState(() => new URLSearchParams(globalThis.location?.search).get('builder'))
   const hasConnectedManual = ['bc-hydro-1983', 'bc-province-1977'].includes(brand.id)
   const province = brand.id === 'bc-province-1977'
+  const openConnected = () => {
+    setConnected(true)
+    const url = new URL(location.href)
+    url.searchParams.set('connected', province ? 'gu-card' : 'card')
+    history.replaceState(null, '', url)
+    globalThis.scrollTo({ top: 0 })
+  }
   const closeTools = () => {
     setConnected(false); setBuilder(null)
     const url = new URL(location.href)
-    for (const key of ['builder', 'connected', 'guide', 'page']) url.searchParams.delete(key)
+    if (!url.searchParams.has('book')) url.searchParams.delete('page')
+    for (const key of ['builder', 'connected', 'guide']) url.searchParams.delete(key)
     history.replaceState(null, '', url)
+    globalThis.scrollTo({ top: 0 })
   }
-  const showBuilder = () => {
-    setBuilder('adaptive'); setConnected(false)
-    const url = new URL(location.href); url.searchParams.set('builder', 'adaptive'); url.searchParams.delete('connected'); history.replaceState(null, '', url)
+  const showBuilder = (mode = 'adaptive') => {
+    setBuilder(mode)
+    setConnected(false)
+    const url = new URL(location.href)
+    url.searchParams.set('builder', mode)
+    url.searchParams.delete('connected')
+    history.replaceState(null, '', url)
+    globalThis.scrollTo({ top: 0 })
   }
 
   // Object URLs are made and revoked in one effect (see useSvgUrl in ../ui.jsx for why).
@@ -59,36 +75,53 @@ export const Guide = ({ brand, fonts, openManual, entries = [], openComponent, s
   const run = async (label, task) => { setBusy(label); try { await task() } finally { setBusy(null) } }
   const actions = (book) => {
     const pages = book.id === 'guide' ? rendered.pages : rendered.sheets
-    return (
-      <>
-        <button type="button" className="button" disabled={Boolean(busy)} onClick={() => run('pdf', async () => download(await pdf(pages.map((page) => pdfPage(page.svg, page)), { title: book.title, author: brand.name }), `${brand.id}-${book.id === 'guide' ? 'brand-guide' : 'logo-sheets'}.pdf`))}>{busy === 'pdf' ? 'Making the PDF…' : '↓ PDF'}</button>
-        <button type="button" className="button button--quiet" disabled={Boolean(busy)} onClick={() => run('svg', async () => download(await zip(new Map(pages.map((page) => [`${page.id}.svg`, new TextEncoder().encode(page.svg)])), book.id), `${brand.id}-${book.id}-svg.zip`))}>↓ SVG pages</button>
-      </>
-    )
+    const pdfFile = () => run('pdf', async () => {
+      const file = await pdf(pages.map(page => pdfPage(page.svg, page)), { title: book.title, author: brand.name })
+      download(file, `${brand.id}-${book.id === 'guide' ? 'brand-guide' : 'logo-sheets'}.pdf`)
+    })
+    const svgFiles = () => run('svg', async () => {
+      const files = new Map(pages.map(page => [page.id + '.svg', new TextEncoder().encode(page.svg)]))
+      download(await zip(files, book.id), `${brand.id}-${book.id}-svg.zip`)
+    })
+    return <>
+      {rendered.pages.length > 0 && <button type="button" className="button" onClick={() => showBuilder()}>Guide builder</button>}
+      <MenuButton className="button button--quiet" label={busy ? 'Preparing…' : 'Download'} disabled={Boolean(busy)}
+        items={[{ label: 'PDF', hint: 'All pages in one document', onSelect: pdfFile }, { label: 'SVG pages', hint: 'Individual vector files in a ZIP', onSelect: svgFiles }]} />
+      {hasConnectedManual && <button type="button" className="button button--quiet guide-home__diagrams" onClick={openConnected}>Connected diagrams</button>}
+    </>
   }
 
   if (!books) return null
-  if (builder) return <div className="view"><GuideBuilder key={brand.id} brand={brand} fonts={fonts} initialMode={builder} initialBookId={new URLSearchParams(location.search).get('guide')} initialPageId={new URLSearchParams(location.search).get('page')} openManual={openManual} onClose={closeTools} /></div>
-  if (hasConnectedManual && connected) return <div className="view"><div><button type="button" className="button button--quiet" onClick={closeTools}>← Brand guide</button></div><ConnectedManual key={brand.id} brand={brand} fonts={fonts} openManual={openManual} openVehicle={entries.some(e=>e.id==='vehicles') ? openComponent : null} /></div>
+  if (builder) {
+    const params = new URLSearchParams(location.search)
+    return <div className="view"><GuideBuilder key={brand.id} brand={brand} fonts={fonts} initialMode={builder}
+      initialSection={params.get('book') === 'guide' ? params.get('page') : null}
+      initialBookId={params.get('guide')} initialPageId={params.get('page')} openManual={openManual} onClose={closeTools} /></div>
+  }
+  if (hasConnectedManual && connected) return <div className="view">
+    <ConnectedManual onClose={closeTools} key={brand.id} brand={brand} fonts={fonts} openManual={openManual}
+      openVehicle={entries.some(entry => entry.id === 'vehicles') ? openComponent : null} />
+  </div>
   if (!books.length) return <div className="view"><p className="panel">This brand has no guide pages yet. {setup && <button type="button" className="link" onClick={setup}>Browse application guides in Setup</button>}</p></div>
   return (
-    <div className="view">
-      {setup && <section className="panel setup-quick">
-        <div><h2>Application guides</h2><p className="muted">Open the designs behind the examples or link components to guide pages.</p></div>
-        <button type="button" className="button button--quiet" onClick={setup}>Guides in Setup</button>
-        {vehicleGuides.length > 0 && <div className="setup-quick__examples"><strong>Vehicle guides</strong><GuideLinks compact links={vehicleGuides} open={openComponent}/></div>}
-      </section>}
-      <section className="panel cm-page-entry"><div><strong>Turn this guide into a reusable template</strong><p>Choose a document layout, edit the original guide fields, or reuse historical manual pages. Export to Word, PowerPoint, PDF, HTML or SVG.</p></div><button type="button" className="button" onClick={showBuilder}>Generate a guide</button></section>
-      {hasConnectedManual && <section className="panel cm-page-entry"><div><strong>Source diagrams with live measurements</strong><p>{province ? 'Inspect the Province’s 113 application templates, edit their actual elements, and compare against the supplied template geometry.' : 'Inspect the four Hydro manual examples, edit their actual elements, and compare them with the original scan.'}</p></div><button type="button" className="button" onClick={() => { setConnected(true); const url = new URL(location.href); url.searchParams.set('connected', province ? 'gu-card' : 'card'); history.replaceState(null, '', url) }}>Inspect connected diagrams</button></section>}
+    <div className="view guide-home">
       {!fonts && <p className="notice">Loading the brand’s fonts: until they arrive, the pages use stand-in type.</p>}
       <ManualLibrary key={`${brand.id}-${Boolean(fonts)}`} books={books} families={[{ id: 'brand', title: brand.name, books: books.map((book) => book.id) }]}
-        heading="Brand guide" urlState={{ set: { view: 'guide' }, book: 'book', page: 'page' }}
-        initialBook="guide" bookActions={actions} label="Brand guide"
+        heading="All guides" urlState={{ set: { view: 'guide' }, book: 'book', page: 'page' }}
+        initialBook={books[0].id} bookActions={actions} label="Brand guide"
+        pageActions={book => book.id === 'guide' && <button type="button" className="button guide-home__edit" aria-label="Edit this page in Guide builder" onClick={() => showBuilder('authored')}>Edit page</button>}
         pageOverlay={(book, page) => <GuideSpots page={page} spots={connect(book,page).spots} open={openComponent} />}
         pageAside={(book, page) => <>
           <GuideLinks links={connect(book,page).links} open={openComponent} />
           <ManualSources brand={brand} sources={page.sources} openManual={openManual} heading="This page sums up" />
         </>} />
+      {setup && <section className="panel setup-quick">
+        <div><h2>Application guides</h2><p className="muted">Open an example or manage its links to guide pages.</p></div>
+        <button type="button" className="button button--quiet" onClick={setup}>Guides in Setup</button>
+        {vehicleGuides.length > 0 && <div className="setup-quick__examples">
+          <GuideLinks compact links={vehicleGuides} open={openComponent} />
+        </div>}
+      </section>}
     </div>
   )
 }

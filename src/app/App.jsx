@@ -435,16 +435,24 @@ export const App = () => {
     const row = tabs.current?.querySelector('.tabs')
     const current = row?.querySelector('[aria-current="page"]')
     if (!current) return
+    // Only fade edges with more sections beyond them. The active tab can
+    // sit at either end of the strip on tablets.
+    const edges = () => {
+      row.toggleAttribute('data-more-left', row.scrollLeft > 1)
+      row.toggleAttribute('data-more-right', row.scrollWidth - row.clientWidth - row.scrollLeft > 1)
+    }
     const centre = () => {
       const tab = current.getBoundingClientRect()
       const bounds = row.getBoundingClientRect()
       row.scrollLeft += tab.left - bounds.left + (tab.width - bounds.width) / 2
+      edges()
     }
     centre()
     if (typeof ResizeObserver === 'undefined') return
     const observer = new ResizeObserver(centre)
     observer.observe(row)
-    return () => observer.disconnect()
+    row.addEventListener('scroll', edges, { passive: true })
+    return () => { observer.disconnect(); row.removeEventListener('scroll', edges) }
   }, [view, brand?.id])
   const providers = brandIds.filter((id) => devSession() || !offered.some((entry) => entry.id === id))
   const hasProvider = providers.some((id) => id !== brand?.id)
