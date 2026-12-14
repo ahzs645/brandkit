@@ -16,7 +16,7 @@ import { freightProject } from '../../mockups/freight-project.js'
 import { FREIGHT } from '../../mockups/freight.js'
 import { MANUAL_STUDIES, plateFor, bookFor } from '../../mockups/manual-fleet.js'
 import { originalProject } from '../../mockups/manual-art.js'
-import { manualProject } from '../../mockups/manual-project.js'
+import { manualPaint, manualProject } from '../../mockups/manual-project.js'
 import { hasProvinceFleet } from '../../engine/workspace-sections.js'
 import { provinceFleet, featuredPickup, pickupExample } from '../../mockups/province-fleet.js'
 import { PickupComparison, initialComparison, fleetDownloads } from '../../mockups/PickupComparison.jsx'
@@ -67,8 +67,8 @@ const rgb = (value) => [1, 3, 5].map((index) => parseInt(value.slice(index, inde
 const alike = (a, b) => Math.hypot(...rgb(a).map((channel, index) => channel - rgb(b)[index])) < 28
 
 /** Paint swatches: neutral body colours first (most fleets are white), then the brand's. */
-const paintSwatches = (brand) => {
-  const out = []
+const paintSwatches = (brand, guide = false) => {
+  const out = guide ? [['#ffffff', 'White'], ['#252823', 'Manual black'], ['#ce222c', 'Vehicle red'], ['#56595b', 'Charcoal'], ['#f4df00', 'Equipment yellow']] : []
   const offer = (value, label) => { if (!out.some(([other]) => alike(other, value))) out.push([value, label]) }
   for (const [value, label] of NEUTRALS) offer(value, label)
   for (const key of Object.keys(brand.colours ?? {})) {
@@ -108,6 +108,17 @@ const savedDraft = (brand, logos, patterns) => readMockupDraft({
   validate: (raw) => validateProject(raw, { logos: logos.map((logo) => logo.id), patterns: patterns.map((entry) => entry.id), files: liveryFiles(brand) })
 })
 
+const ArtworkHex = ({ value, onChange }) => {
+  const [text, setText] = useState('')
+  useEffect(() => { setText(value?.toUpperCase() ?? '') }, [value])
+  return <input type="text" aria-label="Artwork hex" spellCheck={false} placeholder="#RRGGBB"
+    maxLength={7} value={text} onBlur={() => setText(value?.toUpperCase() ?? '')}
+    onChange={({ target }) => {
+      setText(target.value)
+      if (/^#?[a-f0-9]{6}$/i.test(target.value)) onChange('#' + target.value.slice(-6).toLowerCase())
+    }} />
+}
+
 const Range = ({ label, value, shown, min, max, step, disabled, onLive, onCommit }) => (
   <label className="field">
     <span className="field__label vehicles__value"><span>{label}</span><output>{shown}</output></span>
@@ -120,6 +131,7 @@ export const Vehicles = ({ openManual, brand, fonts, source, requestedStudy, onS
   const logos = useMemo(() => { try { return vehicleLogos(brand, fonts) } catch { return [] } }, [brand, fonts])
   const patterns = useMemo(() => { try { return wrapPatterns(brand, fonts) } catch { return [] } }, [brand, fonts])
   const stage = useRef(null)
+  const controls = useRef(null)
   const studio = useRef(null)
   const draw = useRef(null)
   const openInput = useRef(null)
@@ -174,7 +186,7 @@ export const Vehicles = ({ openManual, brand, fonts, source, requestedStudy, onS
         // Installed Province packs predate vehicle projects. Start a new
         // workspace with the illustrated pickup and retain every saved draft.
         const fallback = province && !draft.project && !liveriesOf(brand).length
-          ? await originalProject(featuredPickup, logos, MANUAL_STUDIES[featuredPickup].id)
+          ? await originalProject(featuredPickup, logos, provinceFleet[0].plate)
           : startingProject(brand, logos)
         if (!live) return
         setRecovery(draft.recovery)
@@ -190,6 +202,16 @@ export const Vehicles = ({ openManual, brand, fonts, source, requestedStudy, onS
           files: liveryFiles(brand),
           storageKey: draft.storageKey,
           onRecovery: setRecovery,
+          onPickArtwork: () => {
+            setPanel('artwork')
+            requestAnimationFrame(() => {
+              if (!controls.current) return
+              controls.current.scrollTop = 0
+              if (matchMedia('(max-width: 1000px)').matches) {
+                controls.current.scrollIntoView({ block: 'start' })
+              }
+            })
+          },
           onChange: setSnap,
           onStatus: (text, error) => setMessage({ text, error })
         }
@@ -254,9 +276,13 @@ export const Vehicles = ({ openManual, brand, fonts, source, requestedStudy, onS
   const areas = project ? areasFor(project.model, project.configuration) : {}
   const placement = project?.placements[project.area]
   const editable = Boolean(snap?.ready && !snap.busy && !reviewBusy && !pendingStudy)
-  const applyStudy = async (id) => {
+  const applyStudy = async (id, useBrand = false) => {
     const message = VEHICLE_MODELS[id].label + ' applied. Choose Flat SVG for the elevation sheet.'
     const plate = plateFor(id, id === project?.model ? plateId : null)
+    if (province && plate && !useBrand) {
+      await openPeriod(provinceFleet.find((item) => item.model === id))
+      return
+    }
     const design = plate ? manualProject(id,logos,plate.id) : freightProject(id, logos)
     if (await studio.current?.applyProject(design, message)) {
       setProjectsResetKey(key => key + 1)
@@ -277,7 +303,25 @@ export const Vehicles = ({ openManual, brand, fonts, source, requestedStudy, onS
     setPanel('artwork')
   }
   const commit = () => studio.current?.commit()
-  const swatches = useMemo(() => paintSwatches(brand), [brand])
+  const swatches = useMemo(() => paintSwatches(brand, Boolean(reference)), [brand, reference])
+  const onCargo = project?.configuration?.cargoPaint && (project.area?.endsWith('-body') || project.area === 'rear')
+  const panelPaint = onCargo ? project.configuration.cargoPaint : project?.paint
+  const fleetItem = provinceFleet.find((item) => item.model === project?.model)
+  const paintPages = reference && [...new Set([fleetItem.page, MANUAL_STUDIES[project.model].page, reference.page])]
+    .map(page => ({ page, ...manualPaint(project.model, page) }))
+    .filter((item, i, options) => i === options.findIndex(other => item.paint === other.paint && item.configuration?.cargoPaint === other.configuration?.cargoPaint))
+  const guidePaint = paintPages && <section className="vehicle-paint">
+    <h2>Guide colours</h2>
+    <div className="mockup__row">{paintPages.map(({ page, paint, configuration }) =>
+      <button key={page} type="button" className="button button--quiet" disabled={!editable}
+        aria-pressed={project.paint === paint && project.configuration?.cargoPaint === configuration?.cargoPaint}
+        onClick={() => run('useGuidePaint')(page)}>
+        <span style={{background: paint}} />{configuration && <span style={{background: configuration.cargoPaint}} />}
+        {page} paint
+      </button>
+    )}</div>
+    <span className="field__hint">Keeps your artwork and camera angle.</span>
+  </section>
   const wrapSwatches = useMemo(() => [...brandColours(brand).map((hex) => [hex, hex]), ...NEUTRALS.filter(([hex]) => !brandColours(brand).some((other) => alike(other, hex)))], [brand])
   const logoOptions = logos.map((logo) => ({ value: logo.id, label: logo.label, group: logo.group }))
   const allLiveries = liveriesOf(brand)
@@ -413,7 +457,7 @@ export const Vehicles = ({ openManual, brand, fonts, source, requestedStudy, onS
         </div>
         <p className={`mockup__status vehicle-stage__status${message.error ? ' mockup__status--error vehicle-stage__status--error' : ''}`} role={message.error ? 'alert' : 'status'}>{message.text}</p>
         <div className="mockup__footer">
-          <span className="mockup__hint">{snap?.projection === 'orthographic' ? 'Parallel views · open Artwork to position a mark' : snap?.mode === 'view' ? 'Drag to turn the vehicle · scroll or pinch to zoom' : 'Drag the logo · corners resize · the round handle turns it (Shift: 15° steps) · arrow keys nudge'}</span>
+          <span className="mockup__hint">{snap?.projection === 'orthographic' ? 'Parallel views · select a mark to edit it' : snap?.mode === 'view' ? 'Select a mark to edit · drag to turn · scroll or pinch to zoom' : 'Drag the logo · corners resize · the round handle turns it (Shift: 15° steps) · arrow keys nudge'}</span>
           {snap?.model && <span className="mockup__credits">{snap.model.fidelity === 'reference'
             ? reference && openManual ? <span>Brandkit study · <button type="button" className="link" onClick={()=>openManual(bookFor(reference.page),reference.page)}>BC {reference.page.startsWith('V')?'Vehicle':'General'} Manual · {reference.page}</button></span>
             : <span>Brandkit study · <a href={snap.model.source} target="_blank" rel="noopener noreferrer">{snap.model.title}</a></span>
@@ -423,9 +467,10 @@ export const Vehicles = ({ openManual, brand, fonts, source, requestedStudy, onS
         </div>
       </section>
 
-      <aside className="panel mockup__controls mockup__controls--tabs vehicles__controls" aria-label="Mockup settings">
+      <aside ref={controls} className="panel mockup__controls mockup__controls--tabs vehicles__controls" aria-label="Mockup settings">
         <StudioTabs label="Vehicle tasks" idPrefix="vehicle" value={panel} onChange={setPanel} tabs={[{ id: 'product', label: 'Product' }, { id: 'configure', label: 'Configure' }, { id: 'artwork', label: 'Artwork', count: snap?.unplacedCount }, { id: 'review', label: 'Review' }]} />
         <div role="tabpanel" id="vehicle-panel-product" aria-labelledby="vehicle-tab-product" hidden={panel !== 'product'}>
+          {province && reference && reference.page.startsWith('G') && guidePaint}
           {province && <DesignLibrary brand={brand} kind="vehicles" title="1977 fleet" designs={[]}
             examples={provinceFleet.filter(item=>!liveries.some(l=>l.id===item.id && l.project?.manualView===item.plate))}
             value={project?.manualView && 'bc-'+project.model} disabled={!editable} onChoose={openPeriod} />}
@@ -447,7 +492,7 @@ export const Vehicles = ({ openManual, brand, fonts, source, requestedStudy, onS
           </section></details>
           <details className="mockup__more"><summary>Fleet references</summary><section>
             <h2>1977 manuals</h2>
-            <p className="field__hint">Try a drawing with {brand.name} artwork and sample unit numbers. This replaces the mockup. Undo restores it.</p>
+            <p className="field__hint">{province ? 'Open the colour Vehicle Manual designs.' : 'Try a drawing with ' + brand.name + ' artwork and sample unit numbers.'} This replaces the mockup. Undo restores it.</p>
             {Object.entries({...MANUAL_STUDIES, trailer: FREIGHT.trailer, 'box-truck': FREIGHT['box-truck']}).map(([id, spec]) => <div key={id} className="freight-study">
               <button type="button" className="button button--quiet" disabled={!editable} onClick={() => applyStudy(id)}><img alt="" loading="lazy" src={VEHICLE_MODELS[id].thumbnail} />{VEHICLE_MODELS[id].label}</button>
               {openManual && <button type="button" className="link" aria-label={`See ${VEHICLE_MODELS[id].label} on ${spec.page}`} onClick={() => openManual(bookFor(spec.page), spec.page)}>{spec.page}</button>}
@@ -464,6 +509,7 @@ export const Vehicles = ({ openManual, brand, fonts, source, requestedStudy, onS
         </div>
 
         <div role="tabpanel" id="vehicle-panel-configure" aria-labelledby="vehicle-tab-configure" hidden={panel !== 'configure'}>
+        {guidePaint}
         <fieldset className="vehicles__fieldset" disabled={!editable}>
         <section>
           <h2>{project?.configuration ? 'Components and finish' : 'Body paint'}</h2>
@@ -487,7 +533,7 @@ export const Vehicles = ({ openManual, brand, fonts, source, requestedStudy, onS
           <h2>1977 manual</h2>
           <p className="field__hint">Choose a view to compare angles, download the manual SVG or restore period markings.</p>
           <button type="button" className="button button--quiet" disabled={!editable} onClick={() => setDrawing('manual')}>{reference.page} · {reference.title}</button>
-          <button type="button" className="link" disabled={!editable} onClick={()=>applyStudy(project.model)}>Use {brand.name} markings</button>
+          <button type="button" className="link" disabled={!editable} onClick={()=>applyStudy(project.model, true)}>Use {brand.name} markings</button>
           <VehicleReferences key={project.model} model={project.model} disabled={!editable} onAngle={usePhotoAngle} />
         </section>}
         <CameraControls camera={snap?.camera} model={project?.model} onChange={run('adjustCamera')} reset={() => run('cameraView')('angle')} />
@@ -544,6 +590,29 @@ export const Vehicles = ({ openManual, brand, fonts, source, requestedStudy, onS
         </div>
 
         <div role="tabpanel" id="vehicle-panel-artwork" aria-labelledby="vehicle-tab-artwork" hidden={panel !== 'artwork'}>
+        {selectedLayer && !selectedLayer.unplaced && kind !== 'none' && <section className="vehicle-ink">
+          <div className="mockup__heading">
+            <h2>{selectedLayer.name}</h2>
+            <span className="field__hint">{areas[selectedLayer.area]?.label}</span>
+          </div>
+          {snap?.preview && <div className="mockup__preview" style={{background: panelPaint}}><img src={snap.preview} alt="The logo artwork being placed" /></div>}
+          {selectedLayer.locked && <button type="button" disabled={!editable} className="button button--quiet" onClick={() => run('updateLayer')({locked:false})}>Unlock artwork</button>}
+          {!selectedLayer.visible && <button type="button" disabled={!editable} className="button button--quiet" onClick={() => run('updateLayer')({visible:true})}>Show artwork</button>}
+          <fieldset className="vehicles__fieldset" disabled={!layerEditable}>
+            <div className="mockup__heading">
+              <span className="field__label">Artwork colour</span>
+              {project.artwork.ink
+                ? <button type="button" className="link" onClick={() => run('setArtwork')({ink:null})}>Restore original</button>
+                : <span className="field__hint">Original</span>}
+            </div>
+            <Swatches label="Artwork colour" colours={swatches} value={project.artwork.ink}
+              onPick={ink => run('setArtwork')({ink})} onLive={ink => run('setArtwork')({ink}, {live:true})} onCommit={commit} />
+            <div className="mockup__row">
+              <ArtworkHex key={selectedLayer.id} value={project.artwork.ink} onChange={ink => run('setArtwork')({ ink })} />
+              <span className="field__hint">This layer only</span>
+            </div>
+          </fieldset>
+        </section>}
         <section className="vehicles__layers" aria-label="Artwork layers">
           <div className="mockup__heading"><h2>Artwork layers</h2><button type="button" className="button button--quiet" disabled={!editable} onClick={() => run('addLayer')()}>+ Add layer</button></div>
           {[false, true].map((unplaced) => <div key={String(unplaced)} className="vehicles__layer-group">{unplaced && project?.layers?.some((layer) => layer.unplaced) && <h3>Unplaced artwork</h3>}{project?.layers?.filter((layer) => Boolean(layer.unplaced) === unplaced).map((layer) => <button type="button" className="mockup__layer vehicles__layer" key={layer.id} data-layer-id={layer.id} aria-pressed={project.selectedLayerId === layer.id} disabled={!editable} onClick={() => run('selectLayer')(layer.id)}><span className="vehicles__layer-symbol">{layer.unplaced ? '↪' : layer.visible ? '◈' : '○'}</span><span><strong>{layer.name}</strong><small>{layer.unplaced ? layer.unplacedReason : `${areas[layer.area]?.label ?? layer.area} · ${Math.round(layer.placement.width * 1000)} mm`}{!layer.visible ? ' · Hidden' : ''}{layer.locked ? ' · Locked' : ''}</small></span></button>)}</div>)}
@@ -559,7 +628,6 @@ export const Vehicles = ({ openManual, brand, fonts, source, requestedStudy, onS
           <h2>Selected artwork</h2>
           {kind === 'fleet' && <p className="field__hint">Fleet combines the logo with optional supporting text and a website.</p>}
           <Segmented label="Logo" value={kind ?? 'fleet'} onChange={chooseKind} options={kindOptions} />
-          {snap?.preview && kind !== 'none' && <div className="mockup__preview"><img src={snap.preview} alt="The logo artwork being placed" /></div>}
           {kind === 'unit' && <Field label="Unit number">
             <input type="text" maxLength={20} value={project.artwork.tagline} onChange={event => studio.current?.setArtwork({ tagline: event.target.value }, { live: true })} onBlur={commit} />
           </Field>}

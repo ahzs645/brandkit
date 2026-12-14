@@ -1,5 +1,5 @@
 import { hasProvinceFleet } from '../engine/workspace-sections.js'
-import { studyForTemplate } from '../mockups/province-fleet.js'
+import { pickupExample, studyForTemplate } from '../mockups/province-fleet.js'
 import { fill } from '../engine/brand.js'
 
 // A guide refers to stable component IDs. Resolve these against the active
@@ -99,7 +99,7 @@ export const pageConnections = (brand, book, page, targets) => {
     connect('logos')
   if (hasProvinceFleet(brand) && page.sources?.some((source) => source.book === 'general' && source.page === 'G17')) {
     const pickup = targets.get('vehicles/study/g17-pickup') ?? targets.get('vehicles/item/bc-g17-pickup')
-    if (pickup && !links.has(componentKey(pickup))) links.set(componentKey(pickup), pickup)
+    if (pickup && !links.has(componentKey(pickup))) links.set(componentKey(pickup), { ...pickupExample, group: pickup.group, sourcePage: 'G17' })
   }
   const key = book + '/' + page.id
   const selected = brand.guide?.componentLinks?.[key]

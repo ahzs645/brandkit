@@ -56,10 +56,13 @@ export const guidePublicationWithArtwork = async (ctx, publication, { png } = {}
     const plate = guideSpecimenSvg(ctx, page.guideVisuals)
     if (!plate) continue
     const availableWidth = output.profile.paper.widthMm - output.profile.margins.leftMm - output.profile.margins.rightMm
-    const widthMm = Math.min(availableWidth, 88 * plate.width / plate.height)
+    // Reserve room for the table and its references. The table adds a
+    // header and several rows below the swatches on the colour sheet.
+    const maxHeight = page.blocks.some(block => block.type === 'table') ? 72 : 88
+    const widthMm = Math.min(availableWidth, maxHeight * plate.width / plate.height)
     const heightMm = widthMm * plate.height / plate.width
     page.blocks.splice(Math.min(page.blocks.length, page.blocks[1]?.style === 'subtitle' ? 2 : 1), 0, {
-      type: 'figure', src: asData('image/png', await png(plate.svg, Math.min(2400, Math.round(widthMm / 25.4 * 220)))), widthMm, heightMm, alt: `${page.title} — generated brand specimens`, caption: 'Specimens generated from the current brand definition. Artwork remains a graphic; accompanying guide text is editable.'
+      type: 'figure', src: asData('image/png', await png(plate.svg, Math.min(2400, Math.round(widthMm / 25.4 * 220)))), widthMm, heightMm, alt: `${page.title} — generated brand specimens`
     })
   }
   return output

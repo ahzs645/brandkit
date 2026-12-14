@@ -321,7 +321,8 @@ const artworkData = (input, { logos, files } = {}) => {
   if (kind === 'upload' && !upload) throw new Error('This mockup is missing its uploaded artwork.')
   const file = brandFile(artworkIn, files)
   if (kind === 'file' && !file) throw new Error('This mockup is missing its lettering artwork.')
-  return { kind, logo, tagline: text(artworkIn, 'tagline', 100), website: text(artworkIn, 'website', 80), upload, file }
+  const ink = own(artworkIn, 'ink') && artworkIn.ink != null ? hexColour(artworkIn.ink, 'artwork colour') : null
+  return { kind, logo, ...(ink && { ink }), tagline: text(artworkIn, 'tagline', 100), website: text(artworkIn, 'website', 80), upload, file }
 }
 const cloneArtwork = (artwork) => ({ ...artwork, upload: artwork.upload ? { ...artwork.upload } : null })
 const emptyArtwork = () => ({ kind: 'none', logo: '', tagline: '', website: '', upload: null, file: '' })

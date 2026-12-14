@@ -7,6 +7,17 @@ import { SCHEMA, defaultWrap } from './vehicle-layout.js'
 // Match the panel, reading direction and number position of the reference.
 // The same anchors also accept an active brand's wider horizontal lockup.
 const isEquipment = (id) => /^v1[67]-/.test(id)
+// Body fills of the reconstructed illustrations. G16/G17 and the colour
+// Vehicle Manual show the same vehicles with different paint and trim.
+export const manualPaint = (model, page) => {
+  const general = page.startsWith('G')
+  const paint = model === 'v15-trailer' ? '#e3e7df' : isEquipment(model) ? '#f4df00' : general ? freightColours.cab : '#ce222c'
+  const cargo = { V03: '#e8ebe3', V12: '#e3e5df', V13: '#dce0d9', V14: '#d9dedb' }
+  return model === 'semi' || model === 'g17-box'
+    ? { paint, configuration: { cargoPaint: cargo[page] ?? '#fffef5' } }
+    : { paint }
+}
+
 const markings = {
   'v16-backhoe': {
     unit: '7620-2108',
@@ -149,14 +160,6 @@ const placements = (model, logos) => {
   return {
     schema: SCHEMA,
     model,
-    paint:
-      model === 'v15-trailer'
-        ? '#e3e7df'
-        : isEquipment(model)
-          ? '#f9d70a'
-          : model === 'v15-flatbed'
-            ? '#ce222c'
-            : freightColours.cab,
     backdrop: 'studio',
     wrap: defaultWrap(),
     layers,
@@ -171,6 +174,7 @@ export const manualProject = (model, logos, plateId, marks) => {
   const project = FREIGHT[model]
     ? freightProject(model, logos.length ? logos : [{ id: '', ink: '#ffffff' }])
     : placements(model, logos)
+  Object.assign(project, manualPaint(model, source.page))
   project.manualView = source.id
   project.camera = source.camera
   if (!marks && !logos.length) {
@@ -180,8 +184,6 @@ export const manualProject = (model, logos, plateId, marks) => {
   }
   if (marks) {
     const red = source.page.startsWith('V')
-    project.paint = isEquipment(model) ? '#f9d70a' : model === 'v15-trailer' ? '#e3e7df' : red ? '#ce222c' : freightColours.cab
-    if (model === 'semi' || model === 'g17-box') project.configuration = { cargoPaint: red ? '#d9dedb' : '#fffef5' }
     for (const layer of project.layers) {
       const cargo = layer.area.endsWith('body') || ['rear', 'front'].includes(layer.area) || model === 'v15-trailer'
       const number = layer.artwork.kind === 'unit'

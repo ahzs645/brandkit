@@ -10,6 +10,22 @@ The guide builder supports three related workflows. They share brand data, but t
 
 PDF and print HTML are available for both publication and page workflows. The adaptive PDF is laid out from the same generated Word document. Exact pages use the vector SVG PDF renderer. For exact pages, edit the master fields and regenerate: the Word and PowerPoint page pictures are not native paragraphs or independent application objects.
 
+## Preview and export
+
+Open **Guide → Generate a guide**. On a phone use **Edit** and **Preview & export** to switch between the settings and the pages. Each format keeps its own edits while the builder stays open.
+
+| Tool | Page production | Preview |
+| --- | --- | --- |
+| New document | Document Kit writes Word and print HTML. Its layout worker makes the PDF from the Word file. PptxGenJS writes editable slides. | The same PDF pages as the download, rendered with PDF.js |
+| Documents and Client pack publications | Document Kit writes the publication and lays out its Word file | The same PDF viewer and document cache |
+| Original guide layout and Manual pages | Brandkit draws SVG pages. jsPDF and svg2pdf.js make the PDF. The docx library and PptxGenJS place the pages in Office files. | Edited, original, overlay and difference views |
+| Connected diagrams | Brandkit redraws the measured SVG from the current settings. The vector renderer makes the PDF. | Live diagram, source and overlay |
+| Template Printer | The embedded Template Printer handles card imposition and PDF output. | Front and back card previews |
+
+The adaptive builder, Documents and Client pack share the [document snapshot](../src/export/document-source.js). The preview and downloads reuse the same generated files until an edit changes that snapshot. The [PDF viewer](../src/ui/PdfPages.jsx) renders only nearby pages. Print HTML has its own browser pagination.
+
+After building the site, run `npm run test:guide-builder:browser` to check the BC handbook, editable text, downloads, connected diagrams and mobile controls. Set `BC_FLEET_PACK` to a local copy of the catalog ZIP to check an older installation.
+
 ## Recovered work
 
 `src/engine/guide-template-profiles` preserves the earlier Province of British Columbia and B.C. Hydro authored geometry/configuration. The Province guide has nine pages; its explicit fields are derived from its element paths. The recovered Hydro profile preserves its 154 named fields, nine sections, two sheets, and semantic asset mappings.

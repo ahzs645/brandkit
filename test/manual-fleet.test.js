@@ -210,10 +210,14 @@ test('Both pickup doors close at the sill and follow the shoulder up to the roof
 
 test('The BC fleet opens with the C10 and resolves illustrated templates to the matching camera', async () => {
   const { provinceFleet, studyForTemplate } = await import('../src/mockups/province-fleet.js')
-  assert.equal(provinceFleet[0].plate, 'G17-pickup')
+  assert.equal(provinceFleet[0].plate, 'V08-pickup-perspective')
   const seen = new Set()
   for (const { model, plate, preview } of provinceFleet) {
-    assert.equal(plate, MANUAL_VIEWS[model][0].id)
+    assert.equal(plate, MANUAL_VIEWS[model].find(view => view.page.startsWith('V')).id)
+    const project = manualProject(model, logos, plate, {})
+    assert.equal(project.paint, model === 'v15-trailer' ? '#e3e7df' : /^v1[67]-/.test(model) ? '#f4df00' : '#ce222c')
+    if (model === 'semi') assert.equal(project.configuration.cargoPaint, '#d9dedb')
+    if (model === 'g17-box') assert.equal(project.configuration.cargoPaint, '#e3e5df')
     assert.equal(readFileSync(new URL(preview)).toString('ascii', 8, 12), 'WEBP')
     for (const view of MANUAL_VIEWS[model]) {
       const target = studyForTemplate({ elements: [{ type: 'background' }, { type: 'illustration', illustration: view.id }] })
@@ -225,4 +229,14 @@ test('The BC fleet opens with the C10 and resolves illustrated templates to the 
   assert.equal(seen.size, 32)
   assert.equal(provinceFleet.length, 12)
   assert.equal(studyForTemplate({ elements: [{ type: 'illustration', illustration: 'G15-field-jacket' }] }), null)
+})
+
+test('A vehicle colour override is validated and belongs to just one layer', () => {
+  const project = manualProject('g17-pickup', logos, 'G17-pickup')
+  project.layers[0].artwork.ink = '#A1B2C3'
+  const saved = validateProject(JSON.parse(JSON.stringify(project)))
+  assert.equal(saved.artwork.ink, '#a1b2c3')
+  assert.equal(saved.layers[1].artwork.ink, undefined)
+  saved.layers[0].artwork.ink = 'none'
+  assert.throws(() => validateProject(saved), /artwork colour/)
 })

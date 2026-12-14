@@ -15,9 +15,9 @@ for (const [model, views] of Object.entries(MANUAL_VIEWS)) {
 
 export const provinceFleet = [featuredPickup, ...Object.keys(MANUAL_VIEWS).filter((id) => id !== featuredPickup)].map(
   (model) => {
-    const { id: plate, page } = MANUAL_STUDIES[model]
+    const { id: plate, page } = MANUAL_VIEWS[model].find((view) => view.page.startsWith('V'))
     const { label } = VEHICLE_MODELS[model]
-    const pages = [...new Set(MANUAL_VIEWS[model].map((v) => v.page))]
+    const pages = [...new Set([page, ...MANUAL_VIEWS[model].map((v) => v.page)])]
     return {
       id: 'bc-' + model,
       model,
@@ -36,7 +36,7 @@ export const pickupExample = {
   study: featuredPickup,
   plate: MANUAL_STUDIES[featuredPickup].id,
   label: VEHICLE_MODELS[featuredPickup].label,
-  preview: provinceFleet.find((item) => item.model === featuredPickup).preview
+  preview: new URL('./examples/bc-province-1977/general-pickup.webp', import.meta.url).href
 }
 
 export const studyForTemplate = (template) => {

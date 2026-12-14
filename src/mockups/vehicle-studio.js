@@ -10,6 +10,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { DecalGeometry } from 'three/addons/geometries/DecalGeometry.js'
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
 import { MAX_UPLOAD_BYTES, OPPOSITE, SCHEMA, UPLOAD_TYPES, VEHICLES, areasFor, clampPlacement, copyProject, createPlacement, mirrorPlacement, validBackdrop, validAspect, validateProject, wrapWindow, createVehicleLayer, reconcileLayers, selectedLayer, canEditLayer, MAX_LAYERS } from './vehicle-layout.js'
+import { manualPaint } from './manual-project.js'
 import { MANUAL_VIEWS } from './manual-fleet.js'
 import { VEHICLE_MODELS, lengthOf } from './vehicle-models.js'
 import { readMockupDraft } from './mockup-draft.js'
@@ -78,12 +79,29 @@ const decodeDataUrl = (dataUrl) => {
  * An image ready to draw, with its exact proportions. An SVG is drawn at its viewBox size (an
  * SVG without one has no reliable size); an upload is inspected first, brand artwork is trusted.
  */
-const loadImage = async (dataUrl, { trusted = false, size = 2048 } = {}) => {
+const loadImage = async (dataUrl, { trusted = false, size = 2048, ink } = {}) => {
+  if (ink && !/^#[a-f0-9]{6}$/i.test(ink)) throw new Error('Invalid artwork colour.')
+  let tintPixels = Boolean(ink)
   let exactAspect = null
   if (dataUrl.startsWith('data:image/svg+xml')) {
     const source = decodeDataUrl(dataUrl)
     const doc = trusted ? new DOMParser().parseFromString(source, 'image/svg+xml') : inspectSvg(source)
     const svg = doc.documentElement
+    // Change a fresh copy of simple vector artwork so the same ink reaches
+    // the textures and both SVG writers. Leave cuts and stroke-only paths open.
+    if (ink && !svg.querySelector('image, style, mask, filter, pattern, foreignObject')) {
+      if (!svg.hasAttribute('fill')) svg.setAttribute('fill', ink)
+      for (const el of [svg, ...svg.querySelectorAll('[fill], [stroke], [style]')]) {
+        for (const attr of ['fill', 'stroke']) {
+          const style = el.style?.getPropertyValue(attr)
+          const value = style || el.getAttribute(attr)
+          if (!value || /^(none|transparent)$/i.test(value.trim())) continue
+          if (style) el.style.setProperty(attr, ink)
+          else el.setAttribute(attr, ink)
+        }
+      }
+      tintPixels = false
+    }
     const box = svg.getAttribute('viewBox')?.trim().split(/[\s,]+/).map(Number)
     if (box?.length === 4 && box.every(Number.isFinite) && box[2] > 0 && box[3] > 0) {
       exactAspect = box[2] / box[3]
@@ -99,6 +117,18 @@ const loadImage = async (dataUrl, { trusted = false, size = 2048 } = {}) => {
   if (!image.naturalWidth || !image.naturalHeight || image.naturalWidth > 16384 || image.naturalHeight > 16384) throw new Error('Use artwork smaller than 16,384 pixels on each side.')
   const aspect = exactAspect ?? image.naturalWidth / image.naturalHeight
   if (!validAspect(aspect)) throw new Error('Use artwork with proportions between 1:10 and 20:1.')
+  if (tintPixels) {
+    const raster = document.createElement('canvas')
+    const scale = Math.min(1, size / Math.max(image.naturalWidth, image.naturalHeight))
+    raster.width = Math.max(1, Math.round(image.naturalWidth * scale))
+    raster.height = Math.max(1, Math.round(image.naturalHeight * scale))
+    const context = raster.getContext('2d')
+    context.drawImage(image, 0, 0, raster.width, raster.height)
+    context.globalCompositeOperation = 'source-in'
+    context.fillStyle = ink
+    context.fillRect(0, 0, raster.width, raster.height)
+    return { image: raster, aspect, url: raster.toDataURL() }
+  }
   return { image, aspect, url: dataUrl }
 }
 
@@ -157,7 +187,7 @@ const groundTexture = (colour) => {
  * - `storageKey`: where this browser keeps the draft, or null.
  * - `onChange(snapshot)`, `onStatus(message, isError)`.
  */
-export const createVehicleStudio = ({ container, project: initial, fallback, artworkUrl, wrapUrl, backdropFor, logos, patterns, files, storageKey, onChange, onStatus, onRecovery }) => {
+export const createVehicleStudio = ({ container, project: initial, fallback, artworkUrl, wrapUrl, backdropFor, logos, patterns, files, storageKey, onChange, onStatus, onRecovery, onPickArtwork }) => {
   let state = validateProject(initial ?? fallback, { logos, patterns, files, assets: ASSET_REFERENCES })
   let mode = 'view'
   let view = 'angle'
@@ -246,7 +276,7 @@ export const createVehicleStudio = ({ container, project: initial, fallback, art
   canvas.className = 'vehicle-stage__canvas'
   canvas.tabIndex = 0
   canvas.setAttribute('role', 'img')
-  canvas.setAttribute('aria-label', 'The vehicle in 3D. Select a painted body area, drag the artwork, or switch to Rotate car. Arrow keys nudge the artwork; Escape cancels a drag.')
+  canvas.setAttribute('aria-label', 'Select a logo or number to edit its colour and placement. Use the Artwork tab to choose a layer by name. Arrow keys nudge the artwork. Escape cancels a drag.')
   container.prepend(canvas)
 
   const scene = new THREE.Scene()
@@ -926,7 +956,7 @@ export const createVehicleStudio = ({ container, project: initial, fallback, art
       setBusy(false)
       cameraView(view)
       changed()
-      status(mode === 'edit' ? 'Select a body area, then drag the artwork.' : 'Use 3D to rotate the model or choose Artwork to edit a layer.')
+      status('Select a logo or number on the vehicle to edit its colour and placement.')
       return true
     } catch (error) {
       disposeModel(next)
@@ -951,7 +981,7 @@ export const createVehicleStudio = ({ container, project: initial, fallback, art
         const upload = layer.artwork.kind === 'upload'
         const url = upload ? layer.artwork.upload?.dataUrl : await artworkUrl(layer.artwork)
         if (!url) throw new Error('Upload artwork first.')
-        const loaded = await loadImage(url, { trusted: !upload && layer.artwork.kind !== 'file' })
+        const loaded = await loadImage(url, { trusted: !upload && layer.artwork.kind !== 'file', ink: layer.artwork.ink })
         if (token !== artworkToken || disposed) {
           for (const record of pendingTextures.values()) record.texture?.dispose()
           return null
@@ -1111,11 +1141,61 @@ export const createVehicleStudio = ({ container, project: initial, fallback, art
     element.addEventListener('lostpointercapture', (event) => { if (gesture) endGesture(event, true) })
   }
 
-  // A click (not a drag) on painted bodywork selects the area it is in.
+  // Pick the projected meshes in their rendered pose. Several decals can
+  // share an area (e.g. the crest and number on the same tailgate).
+  const pickMark = (event) => posed(() => {
+    root.updateMatrixWorld(true)
+    decals.updateMatrixWorld(true)
+    const at = (point) => {
+      pointerRay(point)
+      const marks = ray.intersectObjects(decals.children, false)
+      if (!marks.length) return null
+      const surface = ray.intersectObject(root, true).find(({ object }) => object.visible)
+      // Coplanar triangles have tiny depth differences. Resolve ties by layer order.
+      const front = Math.min(surface?.distance ?? Infinity, marks[0].distance)
+      const visible = marks.filter(hit => hit.distance <= front + 0.004)
+      if (visible.length) return state.layers[Math.max(...visible.map(hit => hit.object.renderOrder)) - 4]
+    }
+    const exact = at(event)
+    if (exact) return exact
+    // Small numbers can be only a few pixels tall on a phone. Try the
+    // nearest projected centre, still testing occlusion at that point.
+    const rect = canvas.getBoundingClientRect()
+    let distance = event.pointerType === 'touch' ? 16 : 6
+    let near
+    for (const [id, frame] of frames) {
+      const index = state.layers.findIndex(layer => layer.id === id)
+      const mesh = decals.children.find(item => item.renderOrder === index + 4)
+      if (!mesh) continue
+      const p = toScreen(frame.point.clone().applyMatrix4(mesh.matrixWorld))
+      const clientX = p.x + rect.left, clientY = p.y + rect.top
+      const d = Math.hypot(clientX - event.clientX, clientY - event.clientY)
+      if (d < distance) { near = { clientX, clientY }; distance = d }
+    }
+    return near && at(near)
+  })
   let down = null
-  const onCanvasDown = (event) => { down = [event.clientX, event.clientY] }
+  const onCanvasDown = (event) => {
+    down = event.button === 0 && event.isPrimary && !down ? { x: event.clientX, y: event.clientY, id: event.pointerId } : null
+  }
+  const cancelTap = () => { down = null }
+  const onCanvasMove = (event) => {
+    if (down && Math.hypot(event.clientX - down.x, event.clientY - down.y) > 5) cancelTap()
+  }
   const onCanvasUp = (event) => {
-    if (mode !== 'edit' || !ready || busy || !down || Math.hypot(event.clientX - down[0], event.clientY - down[1]) > 5) return
+    onCanvasMove(event)
+    const tap = down?.id === event.pointerId
+    cancelTap()
+    if (!tap || !ready || busy) return
+    const mark = pickMark(event)
+    if (mark) {
+      api.selectLayer(mark.id, { keepCamera: true })
+      setMode('edit')
+      onPickArtwork?.(mark.id)
+      status(mark.locked ? 'Unlock this layer in Artwork to make changes.' : 'Change the colour in Artwork or drag the selected mark.')
+      return
+    }
+    if (mode !== 'edit') return
     pointerRay(event)
     const hit = ray.intersectObject(root, true)[0]
     if (!hit || !body.includes(hit.object)) { status('Choose painted bodywork. Glass, lights and trim stay clear.'); return }
@@ -1152,6 +1232,8 @@ export const createVehicleStudio = ({ container, project: initial, fallback, art
     }
   }
   canvas.addEventListener('pointerdown', onCanvasDown)
+  canvas.addEventListener('pointermove', onCanvasMove)
+  canvas.addEventListener('pointercancel', cancelTap)
   canvas.addEventListener('pointerup', onCanvasUp)
   canvas.addEventListener('keydown', onCanvasKey)
   globalThis.addEventListener('keydown', onWindowKey)
@@ -1332,12 +1414,12 @@ export const createVehicleStudio = ({ container, project: initial, fallback, art
     selectArea,
     undo: () => restore('undo'),
     redo: () => restore('redo'),
-    selectLayer (id) {
+    selectLayer (id, { keepCamera = false } = {}) {
       if (busy || !state.layers.some((layer) => layer.id === id)) return false
       cancelGesture()
       state.selectedLayerId = id
       syncSelection()
-      if (!selection().unplaced) cameraView(VIEW_FOR_AREA[selection().area])
+      if (!keepCamera && !selection().unplaced) cameraView(VIEW_FOR_AREA[selection().area])
       changed()
       persist()
       return true
@@ -1469,6 +1551,16 @@ export const createVehicleStudio = ({ container, project: initial, fallback, art
       persist()
       return true
     },
+    useGuidePaint (page) {
+      if (busy || !MANUAL_VIEWS[state.model]?.some(plate => plate.page === page)) return
+      const before = snapshot()
+      Object.assign(state, manualPaint(state.model, page))
+      paintBody(state.paint)
+      remember(before)
+      emit()
+      requestRender()
+      status(page + ' paint applied. Artwork and camera kept.')
+    },
     /** Paint: `live` while a colour picker moves, then `commit()` once it settles. */
     setPaint (value, { live = false } = {}) {
       if (busy || !/^#[0-9a-f]{6}$/i.test(value)) return
@@ -1492,7 +1584,10 @@ export const createVehicleStudio = ({ container, project: initial, fallback, art
       if (busy || !canEditLayer(state)) return false
       cancelGesture()
       const before = live ? (fieldStart ??= snapshot()) : snapshot()
-      selection().artwork = { ...selection().artwork, ...changes }
+      if (changes.ink != null && !/^#[0-9a-f]{6}$/i.test(changes.ink)) return false
+      const artwork = { ...selection().artwork, ...changes }
+      if (changes.ink === null || changes.logo || changes.kind || changes.file) delete artwork.ink
+      selection().artwork = artwork
       syncSelection()
       emit()
       const result = await updateArtwork()
@@ -1531,6 +1626,7 @@ export const createVehicleStudio = ({ container, project: initial, fallback, art
           return result
         }
         selection().artwork = { ...selection().artwork, kind: 'upload', upload }
+        delete selection().artwork.ink
         syncSelection()
         const result = await updateArtwork()
         if (result === true) { remember(before); status('Artwork added. Drag it into place.') } else if (result === false) { state = before; emit() }

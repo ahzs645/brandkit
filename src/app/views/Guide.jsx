@@ -69,7 +69,7 @@ export const Guide = ({ brand, fonts, openManual, entries = [], openComponent, s
 
   if (!books) return null
   if (builder) return <div className="view"><GuideBuilder key={brand.id} brand={brand} fonts={fonts} initialMode={builder} initialBookId={new URLSearchParams(location.search).get('guide')} initialPageId={new URLSearchParams(location.search).get('page')} openManual={openManual} onClose={closeTools} /></div>
-  if (hasConnectedManual && connected) return <div className="view"><p><button type="button" className="button button--quiet" onClick={closeTools}>← Brand guide</button></p><ConnectedManual key={brand.id} brand={brand} fonts={fonts} openManual={openManual} openVehicle={entries.some(e=>e.id==='vehicles') ? openComponent : null} /></div>
+  if (hasConnectedManual && connected) return <div className="view"><div><button type="button" className="button button--quiet" onClick={closeTools}>← Brand guide</button></div><ConnectedManual key={brand.id} brand={brand} fonts={fonts} openManual={openManual} openVehicle={entries.some(e=>e.id==='vehicles') ? openComponent : null} /></div>
   if (!books.length) return <div className="view"><p className="panel">This brand has no guide pages yet. {setup && <button type="button" className="link" onClick={setup}>Browse application guides in Setup</button>}</p></div>
   return (
     <div className="view">

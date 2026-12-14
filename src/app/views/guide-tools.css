@@ -1,0 +1,24 @@
+/* Low-specificity defaults for the exported guide builder and offline
+   diagram proof. The app's shared classes take precedence in Brandkit. */
+:where(.connected-manual, .guide-builder) {
+  font: 15px/1.5 system-ui, sans-serif;
+  color: var(--ink, #16181c);
+}
+:where(.guide-builder, .connected-manual) :where(button, input, textarea) { color: inherit; font: inherit; }
+:where(.guide-builder, .connected-manual) :where(button) { cursor: pointer; }
+:where(.guide-builder, .connected-manual) :where(.panel) { background: var(--surface, white); border-radius: var(--radius, 16px); padding: 20px; }
+:where(.guide-builder, .connected-manual) :where(.button, .segmented button) {
+  min-height: 40px;
+  padding: 6px 16px;
+  background: var(--ink, #16181c);
+  color: var(--page, #f3f4f6);
+  border: none;
+  border-radius: 999px;
+  font: 600 13.5px/1.25 system-ui, sans-serif;
+}
+:where(.guide-builder, .connected-manual) :where(.button--quiet, .segmented button:not([aria-pressed=true])) {
+  background: var(--track, #e7e9ec);
+  color: var(--ink, #16181c);
+}
+:where(.guide-builder, .connected-manual) :where(.field) { display: grid; gap: 6px; }
+:where(.guide-builder, .connected-manual) :where(.link) { font-size: 13px; text-decoration: underline; background: transparent; border: 0; }

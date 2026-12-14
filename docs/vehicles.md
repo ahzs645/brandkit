@@ -553,9 +553,13 @@ resolution pass. This cache is bounded by entry count, not a measured memory bud
 
 ## Province of British Columbia fleet example
 
-Open the [1977 Province fleet](https://projects.ahmadjalil.com/brandkit/?brand=bc-province-1977&view=vehicles) or choose **Open the G17 pickup** on the Northwind or Province overview. Overview, Setup and guide links open independent copies. **Vehicles** resumes your last draft. A new Province workspace starts with the charcoal pickup and six editable markings. Explicitly hiding Vehicles in Brand settings also hides these links.
+Open the [1977 Province fleet](https://projects.ahmadjalil.com/brandkit/?brand=bc-province-1977&view=vehicles) or choose **Open the G17 pickup** on the Northwind or Province overview. Overview, Setup and guide links open independent copies. **Vehicles** resumes your last draft. A new Province workspace opens the red V08 pickup. Its seven layers include separate door and tailgate artwork, unit numbers and a reflective strip pattern. The G17 example retains the charcoal paint and six markings of the reconstructed General Manual drawing. Explicitly hiding Vehicles in Brand settings also hides these links.
 
-**Product** lists 12 designs. Choose **Manual artwork** for the other views, including V08 and V09. The 32 illustrated vehicle templates cover 33 studies because V14 includes both the tractor and the coupled rig. In the Province guide, select a vehicle drawing for the matching camera. The template links below the page still open the 2D artwork.
+**Product** lists 12 designs in the colours of the Vehicle Manual. **Configure → Guide colours** applies a reference paint scheme to the body and cargo box while keeping the artwork and camera. This also works with an existing saved draft. To replace the whole design, choose a card or use **Manual artwork → Apply period markings**.
+
+Select a signature or unit number directly on the vehicle in 3D or a parallel view. **Artwork colour** applies a single ink to that layer. Pick a swatch, use the colour picker or enter a six-digit hex value. **Restore original** returns to the original artwork, including multicolour logos. Use the layer list to select by name or unlock a layer. Save the mockup to keep the editable design. The new ink follows the artwork into the PNG, GLB and SVG exports.
+
+Choose **Manual artwork** for the other views, including G17 and V09. The 32 illustrated vehicle templates cover 33 studies because V14 includes both the tractor and the coupled rig. In the Province guide, select a vehicle drawing for the matching camera. The template links below the page still open the 2D artwork.
 
 On the pickup, **Compare models** shows a reference beside the editable vehicle. Choose the 1967 long bed or 1970 pickup and select a three-quarter, rear, side or door view. The reference stays fixed as you rotate the study. **Match angle** restores the camera. Closing the comparison leaves that viewpoint available for **Convert to SVG**.
 

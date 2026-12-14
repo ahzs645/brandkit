@@ -126,3 +126,17 @@
   .pickup-compare__description { padding: 7px 10px; }
   .pickup-compare__description p { display: none; }
 }
+
+.vehicles__controls { scroll-margin-top: calc(var(--masthead-h) + 10px); }
+.vehicles__controls .vehicle-ink .vehicles__fieldset { gap: 10px; }
+.vehicle-ink h2 { overflow-wrap: anywhere; }
+.vehicle-ink .mockup__heading { flex-wrap: wrap; }
+.vehicle-ink .mockup__swatch { width: 33px; height: 33px; }
+.vehicle-paint .button { flex: 1; padding-inline: 10px; }
+.vehicle-paint .button[aria-pressed='true'] { box-shadow: inset 0 0 0 1.5px var(--ink); }
+.vehicle-paint .button span { width: 17px; height: 17px; border: 1px solid var(--line); border-radius: 50%; }
+.vehicle-paint .button span + span { margin-left: -10px; }
+.vehicle-ink .mockup__preview { height: 132px; grid-template: minmax(0, 1fr) / minmax(0, 1fr); }
+.vehicle-ink .mockup__preview img { object-fit: contain; width: 100%; height: 100%; }
+.vehicle-ink .mockup__swatch--custom:focus-within { outline: 2px solid var(--focus); outline-offset: 2px; }
+.vehicle-ink .mockup__row input[type='text'] { max-width: 122px; }
