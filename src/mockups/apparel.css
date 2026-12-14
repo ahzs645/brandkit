@@ -17,8 +17,3 @@
 .apparel__number > span { font-size: 12px; position: absolute; right: 12px; top: 50%; transform: translateY(-50%); color: var(--ink-faint); pointer-events: none; }
 .apparel__dimension { display: block; padding: 10px 0; font-size: 13px; font-variant-numeric: tabular-nums; }
 .apparel__dimension > span { font-size: 11px; color: var(--ink-muted); }
-.apparel__spec { margin: 0; }
-.apparel__spec > div { display: flex; justify-content: space-between; gap: 10px; font-size: 12px; padding: 9px 0; border-bottom: 1px solid var(--line); }
-.apparel__spec dt { color: var(--ink-muted); }
-.apparel__spec dd { margin: 0; text-align: right; }
-

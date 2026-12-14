@@ -91,3 +91,12 @@
   .type-scale li { grid-template-columns: 1fr; gap: 4px; }
   .type-scale__sample { font-size: min(var(--sample-size, 16px), 40px); }
 }
+
+.overview-fleet { display: grid; grid-template-columns: minmax(220px, 34%) 1fr; align-items: center; gap: clamp(20px, 3vw, 44px); }
+.overview-fleet img { width: 100%; border-radius: var(--radius-sm); }
+.overview-fleet h2 { margin: 6px 0; }
+.overview-fleet p { max-width: 50ch; margin: 0; }
+.overview-fleet .button { margin-top: 15px; }
+@media (max-width: 640px) {
+  .overview-fleet { grid-template-columns: minmax(0,1fr); }
+}

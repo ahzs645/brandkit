@@ -31,15 +31,21 @@ export const Select = ({ value, options, onChange, disabled, className = '', tri
     const below = innerHeight - box.bottom - 12
     const above = box.top - 12
     const up = below < 220 && above > below
-    setPlace({ left: Math.max(8, Math.min(box.left, innerWidth - Math.max(box.width, 220) - 8)), minWidth: box.width, ...(up ? { bottom: innerHeight - box.top + 6, maxHeight: Math.min(420, above) } : { top: box.bottom + 6, maxHeight: Math.min(420, below) }) })
+    const width = Math.min(innerWidth - 16, Math.max(box.width, 220))
+    const left = Math.max(8, Math.min(box.left, innerWidth - width - 8))
+    setPlace({ left, minWidth: width, maxWidth: Math.min(innerWidth - left - 8, Math.max(width, 440)), ...(up ? { bottom: innerHeight - box.top + 6, maxHeight: Math.min(420, above) } : { top: box.bottom + 6, maxHeight: Math.min(420, below) }) })
   }
   const show = (at = selected) => {
-    if (disabled) return
+    if (disabled || !items.length) return
     measure()
-    setActive(at >= 0 ? at : items.findIndex((item) => !item.disabled))
+    setActive(at >= 0 && !items[at]?.disabled ? at : items.findIndex((item) => !item.disabled))
     setOpen(true)
   }
-  const close = () => { setOpen(false); setQuery('') }
+  const close = () => {
+    if (open) { clearTimeout(typed.current.timer); typed.current.text = '' }
+    setOpen(false)
+    setQuery('')
+  }
   const choose = (index) => {
     const item = items[index]
     if (!item || item.disabled) return

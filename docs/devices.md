@@ -1,9 +1,13 @@
 # Devices
 
+Choose **Product** for a complete mockup, **Configure** for layout, background and status bar settings, or **Screens** for individual frames, screenshots and finishes.
+
 The **Devices** tab shows a brand's screens in device frames: a monitor, a tablet and a phone
 side by side; a laptop with a phone in front; three phones in a row. Whoever is using it chooses
 the scene, each device, its finish and what is on its screen, and exports the picture. It is all
 drawn in the browser; no screenshot leaves the machine.
+
+[Compare the Northwind examples](examples.md). Try **Field service** for a wide three-screen presentation, **Client visits** for a laptop and phone, **Event team** for a square post, or **Site crew** for a transparent tablet cutout. Save your current mockup before choosing a new layout.
 
 - [What it can do](#what-it-can-do)
 - [How it fits together](#how-it-fits-together)

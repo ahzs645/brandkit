@@ -1,0 +1,241 @@
+import { chromium } from 'playwright'
+import { preview } from 'vite'
+import { mkdirSync, writeFileSync, readFileSync } from 'node:fs'
+import { applyProductTemplate, BUILT_IN_PRODUCT_TEMPLATES } from '../../src/engine/product-templates.js'
+import assert from 'node:assert/strict'
+const server = await preview({ logLevel: 'silent', preview: { port: 0, host: '127.0.0.1' } })
+const out = '.documentation/setup/'
+mkdirSync(out, { recursive: true })
+const browser = await chromium.launch({
+  executablePath: process.env.CHROMIUM_PATH,
+  args: JSON.parse(process.env.CHROMIUM_ARGS ?? '["--no-sandbox","--disable-webgl"]')
+})
+const page = await browser.newPage({ viewport: { width: 1440, height: 960 } })
+const errors = []
+page.on('pageerror', (e) => {
+  console.error('Page error', e.message.slice(0, 166))
+  errors.push(e.message)
+})
+page.setDefaultTimeout(45000)
+const btn = (name, parent = page) => parent.getByRole('button', { name, exact: true })
+const tab = (name) => page.getByRole('tab', { name, exact: true })
+const wait = async () => {
+  await page.evaluate(async () => {
+    await document.fonts.ready
+    await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => r())))
+  })
+}
+const shot = async (name) => {
+  await wait()
+  await page.screenshot({ path: out + name + '.jpg', quality: 90 })
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), name + ' overflow')
+}
+const url = server.resolvedUrls.local[0] + '?brand=northwind&view='
+const ready = () => page.locator('.mockup__actions button:enabled').filter({ hasText: 'Export PNG' }).waitFor()
+const read = async () => {
+  const promise = page.waitForEvent('download')
+  await btn('Save mockup').click()
+  const file = await promise
+  return JSON.parse(readFileSync(await file.path(), 'utf8'))
+}
+const back = () => btn('← Back to Guides').click()
+const draft = () => page.evaluate(() => localStorage.getItem('brandkit-vehicle-mockup:northwind'))
+const category = (name) => btn(name, page.locator('.setup-tools')).click()
+const input = async (name, v) => {
+  const field = page.getByRole('spinbutton', { name, exact: true })
+  await field.fill(String(v))
+  await field.press('Enter')
+}
+const application = page.locator('.setup-tile').filter({ has: btn('Read Applications') })
+const choose = async (name, value) => {
+  const control = page.getByRole('combobox', { name, exact: true })
+  const picker = (await control.count()) ? control : page.locator('label.field').filter({ hasText: name }).getByRole('combobox')
+  await picker.click()
+  await page.getByRole('option', { name: value, exact: true }).click()
+}
+const decoded = () => page.locator('.guides__page').evaluate((img) => img.decode())
+const waitForTiles = async () => {
+  await page.locator('.setup-tile').first().waitFor()
+  await page
+    .locator('.setup-tile__art img')
+    .evaluateAll((images) =>
+      Promise.all(images.filter((i) => i.getBoundingClientRect().top < innerHeight).map((i) => i.decode().catch(() => {})))
+    )
+}
+try {
+  await page.goto(url + 'vehicles')
+  await ready()
+  const original = await draft()
+  assert.ok(original)
+  await btn('All sections').click()
+  await page.locator('dialog.directory').getByText('Setup', { exact: true }).click()
+  await waitForTiles()
+  await shot('home')
+  await category('Vehicles')
+  await waitForTiles()
+  await shot('vehicles')
+  await page.getByRole('searchbox', { name: 'Search guides' }).fill('tractor trailer')
+  assert.equal(await page.locator('.setup-tile').count(), 1)
+  await btn('Open Tractor & trailer in Vehicles').click()
+  await ready()
+  await page.locator('.vehicle-camera summary').click()
+  await input('Turn (°)', -42.5)
+  await input('Elevation (°)', 8)
+  await shot('camera')
+  const before = await read()
+  assert.ok(Math.abs(before.camera.azimuth + 42.5) < 0.01)
+  assert.equal(before.layers.length, 12)
+  writeFileSync(out + 'highway-fleet.json', JSON.stringify(before, null, 2))
+  await tab('Review').click()
+  await page.getByRole('textbox', { name: 'Guide name' }).fill('Highway fleet')
+  await page
+    .getByRole('textbox', { name: 'Description (optional)' })
+    .fill('Tractor and trailer with panel logos and unit numbers')
+  await shot('save')
+  await btn('Save to guides').click()
+  await page.locator('.vehicle-guide [role=status]').waitFor()
+  await back()
+  assert.equal(await page.getByRole('searchbox', { name: 'Search guides' }).inputValue(), 'tractor trailer')
+  await page.getByRole('searchbox', { name: 'Search guides' }).clear()
+  await page.reload()
+  await btn('Open Highway fleet in Vehicles').click()
+  await ready()
+  const after = await read()
+  assert.ok(Math.abs(after.camera.azimuth + 42.5) < 0.01)
+  assert.ok(Math.abs(after.camera.elevation - 8) < 0.01)
+  assert.equal(after.layers.length, 12)
+  assert.equal(await draft(), original)
+  console.log('PASS Camera and layered guide survive reload without writing the active vehicle draft')
+  await back()
+  await category('Brand guide')
+  await application.locator('summary').click()
+  await choose('Component for Applications', 'Highway fleet')
+  await application.scrollIntoViewIfNeeded()
+  await shot('link')
+  await btn('Add link', application).click()
+  await application.getByText('Links saved in this browser.').waitFor()
+  await page.reload()
+  await btn('Highway fleet', application).waitFor()
+  await btn('Read Applications').click()
+  await decoded()
+  await page.locator('.guides__paper').scrollIntoViewIfNeeded()
+  await shot('application')
+  await page.locator('.guide-spot').first().click()
+  await page.locator('.studio__item').first().waitFor()
+  assert.match(page.url(), /template=business-card-front/)
+  await btn('← Back to Brand guide').click()
+  await decoded()
+  assert.match(page.url(), /page=guide-07/)
+  await page.locator('.guide-links:not(.guide-links--small)').getByText('Highway fleet', { exact: false }).click()
+  await ready()
+  assert.equal((await read()).model, 'semi')
+  console.log('PASS Linked design and embedded template, with return to the original guide page')
+  await page.goto(url + 'manuals&guide=general&page=G16')
+  await decoded()
+  await page.locator('.guides__paper').scrollIntoViewIfNeeded()
+  await shot('manual')
+  await btn('Inspect 1977 panel van · Right side').click()
+  await ready()
+  assert.equal((await read()).model, 'g16-van')
+  await btn('← Back to Manual').click()
+  await decoded()
+  assert.match(page.url(), /page=G16/)
+  await btn('Inspect Tractor & trailer').click()
+  await ready()
+  assert.equal((await read()).model, 'semi')
+  assert.equal(await draft(), original)
+  console.log('PASS Manual G16 opens independent van and freight studies')
+  await page.goto(url + 'setup&section=vehicles')
+  const field = page.locator('.setup-tile').filter({ hasText: 'Field service' })
+  await btn('Artwork', field).click()
+  await ready()
+  assert.equal(await tab('Artwork').getAttribute('aria-selected'), 'true')
+  await input('Exact width (mm)', 520)
+  await input('Exact rotation (°)', -8.5)
+  await input('Across (m)', -0.04)
+  const edited = await read()
+  const layer = edited.layers.find((l) => l.id === edited.selectedLayerId)
+  assert.equal(layer.placement.rotation, -8.5)
+  assert.equal(layer.placement.width, 0.52)
+  assert.equal(layer.placement.u, -0.04)
+  await choose('Move this layer to', 'Left bed side')
+  const moved = await read()
+  assert.equal(moved.layers.find((l) => l.id === moved.selectedLayerId).area, 'left-bed')
+  assert.equal(edited.layers.length, moved.layers.length)
+  await page.locator('[role=combobox][aria-label="Logo"]').click()
+  await page.getByRole('option', { name: 'Unit number', exact: true }).click()
+  await page.getByRole('textbox', { name: 'Unit number' }).fill('421')
+  assert.equal((await read()).layers.find((l) => l.id === moved.selectedLayerId).artwork.tagline, '421')
+  await tab('Product').click()
+  await page.getByText('Configurable work trucks', { exact: true }).click()
+  await btn('Work truck, canopy').click()
+  await ready()
+  await choose('Canopy sides', 'Access hatches')
+  await ready()
+  await page.getByRole('checkbox', { name: 'Roof / ladder rack' }).check()
+  await ready()
+  await shot('truck')
+  const configured = await read()
+  assert.equal(configured.configuration.sides, 'hatches')
+  assert.equal(configured.configuration.rack, true)
+  assert.equal(await draft(), original)
+  console.log('PASS Numeric placement, layer move, unit marking and configured canopy')
+  await back()
+  await page.setViewportSize({ width: 390, height: 844 })
+  await waitForTiles()
+  await shot('mobile')
+  await btn('Open Highway fleet in Vehicles').click()
+  await ready()
+  await shot('mobile-vehicle')
+  const mobile = await read()
+  assert.equal(mobile.camera.aspect, before.camera.aspect)
+  assert.ok(Math.abs(before.camera.distance - mobile.camera.distance) < 0.01)
+  await back()
+  for (const [section, action, task] of [
+    ['Clothing', 'Artwork', 'apparel-tab-artwork'],
+    ['Devices', 'Screens', 'device-tab-screens']
+  ]) {
+    await category(section)
+    await btn(action, field).click()
+    await page.locator('#' + task + '[aria-selected=true]').waitFor()
+    await shot('mobile-' + section)
+    await back()
+  }
+  await category('Brand guide')
+  await application.locator('summary').click()
+  await btn('Remove Highway fleet ×', application).click()
+  await application.getByText('Links saved in this browser.').waitFor()
+  await page.reload()
+  await waitForTiles()
+  assert.equal(await btn('Highway fleet', application).count(), 0)
+  assert.deepEqual(
+    await page.evaluate(() =>
+      ['brandkit-apparel-draft:northwind', 'brandkit-device-mockup:northwind'].map((k) => localStorage.getItem(k))
+    ),
+    [null, null]
+  )
+  const productBrand = await page.evaluate(() => JSON.parse(localStorage.getItem('brandkit:brands')).northwind)
+  productBrand.products = applyProductTemplate(productBrand, {
+    ...BUILT_IN_PRODUCT_TEMPLATES[0],
+    products: [{ name: 'Inverter', accent: '#007254' }]
+  })
+  productBrand.workspaceSections = { vehicles: false }
+  await page.evaluate((brand) => localStorage.setItem('brandkit:brands', JSON.stringify({ northwind: brand })), productBrand)
+  await page.goto(url + 'setup')
+  await waitForTiles()
+  assert.equal(await btn('Vehicles', page.locator('.setup-tools')).count(), 0)
+  await page.locator('.setup-tile__product img').first().waitFor({ state: 'attached' })
+  await page.getByRole('button', { name: /Open Inverter in / }).click()
+  await page.locator('#product-inverter').waitFor()
+  assert.match(page.url(), /product=inverter/)
+  console.log('PASS Brand-specific product guide and hidden vehicles')
+  assert.deepEqual(errors, [])
+  console.log('PASS Mobile setup, vehicle, clothing and device navigation, link removal and draft isolation')
+} catch (e) {
+  console.log((await page.locator('main').innerText()).slice(0, 750))
+  await page.screenshot({ path: out + 'failed.jpg' })
+  throw e
+} finally {
+  await browser.close()
+  await server.close()
+}

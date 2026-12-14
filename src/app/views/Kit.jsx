@@ -226,7 +226,7 @@ const KitView = ({ brand, fonts, source }) => {
         <fieldset className="kit-step" disabled={Boolean(progress)}>
           <legend><span className="kit-step__number">1</span> What do you need?</legend>
           <div className="kit-packs">
-            {FOCUSED.map((item) => (
+            {FOCUSED.filter((item) => counts[item.id] > 0).map((item) => (
               <label key={item.id} className="kit-card">
                 <input type="radio" name="kit-pack" value={item.id} checked={pack === item.id} onChange={() => choosePack(item.id)} />
                 <span className="kit-card__name">{item.label}</span>

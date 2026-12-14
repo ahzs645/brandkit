@@ -64,6 +64,7 @@ try {
   await ready()
   const renderer = await stage.getAttribute('data-renderer')
   if (expectedRenderer) assert.equal(renderer, expectedRenderer)
+  await page.getByText('Vehicle library', { exact: true }).click()
   for (const id of models) {
     const label = VEHICLE_MODELS[id].label
     await task('product')

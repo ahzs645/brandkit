@@ -7661,7 +7661,7 @@
     }
   ],
   "about": {
-    "mission": "To help people make steady, visible progress, with clear tools and plain words. [placeholder]",
+    "mission": "Northwind is a fictional field service team. Its crews help people plan site visits, follow the work and see what changed.",
     "values": [
       {
         "title": "Clarity",
@@ -7676,29 +7676,30 @@
         "text": "Make things that are easy to use and built to last."
       }
     ],
-    "audience": "Anyone making something with the {name} name on it: our own teams, agencies, partners and press.",
+    "audience": "For crews, event organisers and partners preparing material for a visit.",
     "press": [
       {
         "question": "How do I write the name?",
-        "answer": "As {name}, exactly as it is written here, including at the start of a sentence."
+        "answer": "Use {name} in lowercase in the logo. In running text, capitalise Northwind as a proper name."
       },
       {
-        "question": "When and where was {name} founded?",
-        "answer": "In [placeholder: year], in [placeholder: city]."
+        "question": "Which logo goes in a partner listing?",
+        "answer": "Use the horizontal name and symbol when space allows. For a square listing, use the stacked logo and keep the clear space around it."
       },
       {
-        "question": "Can I use the logo in an article or a partner listing?",
-        "answer": "Yes. Download it from this guide and use it as it is, without changes. For anything else, ask us first."
-      },
-      {
-        "question": "Who do I contact for an interview or a quote?",
-        "answer": "Email press@example.com [placeholder]. We reply within [placeholder] working days."
+        "question": "Where can I find a publication file?",
+        "answer": "Choose SVG for a website or PDF for a print layout. Use PNG when the publishing tool requires a raster image."
       }
     ],
     "contact": {
       "email": "hello@example.com",
       "url": "https://example.com/"
-    }
+    },
+    "purpose": [
+      "Use the full name on first contact. Reserve the symbol for small, familiar spaces such as a sleeve patch.",
+      "Choose a dark mark on light surfaces and a white mark on deep green. Check the contrast at the size people will see.",
+      "Check every side of a vehicle or garment before sharing a proof. Confirm final measurements with the supplier."
+    ]
   },
   "social": [
     {
@@ -7739,9 +7740,7 @@
     }
   ],
   "logoStory": {
-    "text": "The symbol is {derived.dotCount} equal shapes on a square grid, so it can be drawn exactly at any size. [placeholder: why it was drawn this way, in the designer’s words]",
-    "designer": "[Designer]",
-    "year": "[Year]",
+    "text": "The symbol is {derived.dotCount} equal shapes on a square grid. The two open corners give the dots a diagonal rhythm. On a sleeve, the symbol can stand alone. On a vehicle, the full name helps people recognise the team from a distance.",
     "keyColour": "primary"
   },
   "colourNotes": {
@@ -8013,6 +8012,301 @@
       {
         "title": "Attribution",
         "text": "Keep the basemap's attribution on every map."
+      }
+    ]
+  },
+  "vehicles": {
+    "liveries": [
+      {
+        "id": "field-service",
+        "label": "Field service",
+        "description": "Pickup · fleet lettering on both doors",
+        "model": "pickup",
+        "paint": "#ffffff",
+        "lettering": {
+          "fleet": {
+            "logo": "northwind/horizontal/ink"
+          }
+        },
+        "placements": {
+          "left": {
+            "u": -0.315,
+            "v": 0,
+            "width": 0.98,
+            "rotation": 0
+          },
+          "right": {
+            "u": 0.315,
+            "v": 0,
+            "width": 0.98,
+            "rotation": 0
+          }
+        },
+        "wrap": {
+          "coverage": "rear",
+          "graphic": "sweep",
+          "colours": [
+            "#1f4e46",
+            "#cfe4dc"
+          ]
+        }
+      },
+      {
+        "id": "client-visits",
+        "label": "Client visits",
+        "description": "Model 3 · front doors",
+        "model": "model-3",
+        "paint": "#1f4e46",
+        "lettering": {
+          "logo": "northwind/horizontal/white"
+        },
+        "placements": {
+          "left": {
+            "u": -0.345,
+            "v": 0,
+            "width": 0.885,
+            "rotation": 0
+          },
+          "right": {
+            "u": 0.345,
+            "v": 0,
+            "width": 0.885,
+            "rotation": 0
+          }
+        },
+        "backdrop": "#e7eeed"
+      },
+      {
+        "id": "event-team",
+        "label": "Event team",
+        "description": "Compact SUV · rear stripes and side logos",
+        "model": "compact",
+        "paint": "#f3f2ee",
+        "lettering": {
+          "logo": "northwind/horizontal/ink"
+        },
+        "placements": {
+          "left": {
+            "u": -0.536,
+            "v": 0,
+            "width": 0.76,
+            "rotation": 0
+          },
+          "right": {
+            "u": 0.536,
+            "v": 0,
+            "width": 0.76,
+            "rotation": 0
+          }
+        },
+        "wrap": {
+          "coverage": "rear",
+          "graphic": "stripes",
+          "colours": [
+            "#1f4e46",
+            "#cfe4dc"
+          ]
+        }
+      },
+      {
+        "id": "site-crew",
+        "label": "Site crew",
+        "description": "Sprinter · cargo panels and hood",
+        "model": "sprinter-144",
+        "paint": "#ffffff",
+        "lettering": {
+          "logo": "northwind/horizontal/ink"
+        },
+        "backdrop": "#d9e3eb",
+        "placements": {
+          "left-body": {
+            "u": 0.305,
+            "v": 0,
+            "width": 1.775,
+            "rotation": 0
+          },
+          "right-body": {
+            "u": 0.572,
+            "v": 0,
+            "width": 1.775,
+            "rotation": 0
+          },
+          "hood": {
+            "u": 0,
+            "v": 0,
+            "width": 0.84,
+            "rotation": 0
+          },
+          "rear": {
+            "u": 0.217,
+            "v": 0.08,
+            "width": 0.89,
+            "rotation": 0
+          }
+        }
+      }
+    ]
+  },
+  "apparel": {
+    "designs": [
+      {
+        "id": "field-service",
+        "label": "Field service",
+        "description": "Hoodie · chest embroidery",
+        "product": "zip-hoodie",
+        "colour": "#1f4e46",
+        "layers": [
+          {
+            "name": "Brand lockup",
+            "area": "left-chest",
+            "width": 92,
+            "logo": "northwind/horizontal/white",
+            "method": "embroidery"
+          }
+        ]
+      },
+      {
+        "id": "client-visits",
+        "label": "Client visits",
+        "description": "Polo · chest and sleeve",
+        "product": "polo",
+        "colour": "#f5f3ee",
+        "layers": [
+          {
+            "name": "Chest logo",
+            "area": "left-chest",
+            "width": 82,
+            "logo": "northwind/horizontal/ink",
+            "method": "embroidery"
+          },
+          {
+            "name": "Sleeve badge",
+            "area": "left-sleeve",
+            "width": 36,
+            "logo": "symbol/ink",
+            "method": "patch"
+          }
+        ]
+      },
+      {
+        "id": "event-team",
+        "label": "Event team",
+        "description": "T-shirt · centre and back prints",
+        "product": "t-shirt",
+        "colour": "#1f4e46",
+        "layers": [
+          {
+            "name": "Front print",
+            "area": "front",
+            "width": 235,
+            "logo": "northwind/horizontal/white",
+            "method": "print"
+          },
+          {
+            "name": "Back badge",
+            "area": "back",
+            "width": 105,
+            "logo": "symbol/white",
+            "method": "dtf",
+            "y": -28
+          }
+        ]
+      },
+      {
+        "id": "site-crew",
+        "label": "Site crew",
+        "description": "Hoodie · back print and chest patch",
+        "product": "zip-hoodie",
+        "colour": "#202832",
+        "backdrop": "outdoor",
+        "layers": [
+          {
+            "name": "Back print",
+            "area": "back",
+            "width": 240,
+            "logo": "northwind/horizontal/white",
+            "method": "print"
+          },
+          {
+            "name": "Chest patch",
+            "area": "right-chest",
+            "width": 54,
+            "logo": "symbol/ink",
+            "method": "patch"
+          }
+        ]
+      }
+    ]
+  },
+  "devices": {
+    "mockups": [
+      {
+        "id": "field-service",
+        "label": "Field service",
+        "description": "Desktop, tablet and phone",
+        "preset": "three-screens",
+        "canvas": "16:9",
+        "background": "#ffffff",
+        "slots": [
+          {
+            "device": "monitor-27"
+          },
+          {
+            "device": "tablet-11"
+          },
+          {
+            "device": "phone-island"
+          }
+        ]
+      },
+      {
+        "id": "client-visits",
+        "label": "Client visits",
+        "description": "Laptop and phone · presentation",
+        "preset": "laptop-phone",
+        "canvas": "4:3",
+        "background": "#f5f3ee",
+        "slots": [
+          {
+            "device": "laptop-14"
+          },
+          {
+            "device": "phone-punch"
+          }
+        ]
+      },
+      {
+        "id": "event-team",
+        "label": "Event team",
+        "description": "Three phones · square post",
+        "preset": "three-phones",
+        "canvas": "1:1",
+        "background": "#dce8e5",
+        "slots": [
+          {
+            "device": "phone-island"
+          },
+          {
+            "device": "phone-punch"
+          },
+          {
+            "device": "phone-compact"
+          }
+        ]
+      },
+      {
+        "id": "site-crew",
+        "label": "Site crew",
+        "description": "Landscape tablet · transparent",
+        "preset": "single",
+        "canvas": "fit",
+        "background": "transparent",
+        "slots": [
+          {
+            "device": "tablet-11",
+            "turned": true
+          }
+        ]
       }
     ]
   }

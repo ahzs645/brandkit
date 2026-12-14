@@ -2,11 +2,11 @@
 import * as THREE from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { DecalGeometry } from 'three/addons/geometries/DecalGeometry.js'
-import { APPAREL_ASSET, APPAREL_SIZES, apparelPlacement } from './apparel-layout.js'
+import { apparelAsset, APPAREL_SIZES, apparelPlacement } from './apparel-layout.js'
 
 /** Keep the author's textile detail while allowing a colour preview. The original
  * diffuse and normal files remain embedded in the distributed source GLB. */
-const tintableMap = (texture) => {
+const tintableMap = (texture, exposure) => {
   if (!texture?.image) return texture
   const source = texture.image
   const canvas = document.createElement('canvas')
@@ -15,9 +15,9 @@ const tintableMap = (texture) => {
   context.drawImage(source, 0, 0)
   const pixels = context.getImageData(0, 0, canvas.width, canvas.height)
   for (let i = 0; i < pixels.data.length; i += 4) {
-    // This source's cloth is very dark blue; desaturate and expose existing detail.
+    // Exposure compensates for differences in the source fabrics.
     // No cloth pattern, seam, pocket, cord or garment contour is drawn here.
-    const value = Math.min(255, Math.max(pixels.data[i], pixels.data[i + 1], pixels.data[i + 2]) * 13)
+    const value = Math.min(255, Math.max(pixels.data[i], pixels.data[i + 1], pixels.data[i + 2]) * exposure)
     pixels.data[i] = pixels.data[i + 1] = pixels.data[i + 2] = value
   }
   context.putImageData(pixels, 0, 0)
@@ -29,14 +29,15 @@ const tintableMap = (texture) => {
   return map
 }
 
-export const loadApparelGarment = async () => {
-  const { scene } = await new GLTFLoader().loadAsync(APPAREL_ASSET.url)
-  scene.name = APPAREL_ASSET.id
+export const loadApparelGarment = async (product) => {
+  const asset = apparelAsset(product)
+  const { scene } = await new GLTFLoader().loadAsync(asset.url)
+  scene.name = asset.id
   scene.traverse((object) => {
     if (!object.isMesh) return
     object.castShadow = true; object.receiveShadow = true
     for (const material of Array.isArray(object.material) ? object.material : [object.material]) {
-      material.map = tintableMap(material.map)
+      material.map = tintableMap(material.map, asset.exposure ?? 13)
       material.side = THREE.DoubleSide
       material.roughness = 0.94
       material.metalness = 0
@@ -56,7 +57,7 @@ export const configureApparelGarment = (garment, project) => {
 /** A projection basis viewed from outside. Back and sleeve local X stay readable. */
 export const apparelProjection = (project, layer) => {
   const placement = apparelPlacement(project, layer)
-  const height = APPAREL_SIZES[project.size].height / 1000
+  const height = apparelAsset(project.product).height * APPAREL_SIZES[project.size].scale / 1000
   const normal = new THREE.Vector3(...({ front: [0, 0, 1], back: [0, 0, -1], 'left-sleeve': [1, 0, 0], 'right-sleeve': [-1, 0, 0] }[placement.surface]))
   const quaternion = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), normal)
   const horizontal = new THREE.Vector3(1, 0, 0).applyQuaternion(quaternion)

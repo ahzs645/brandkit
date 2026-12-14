@@ -3,7 +3,7 @@
 // the descriptor, the accent and (where a family has them) the pictogram; the arrangement, the colour and the tile style are
 // chosen once for the whole family, so every product is seen the same way.
 
-import { useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { colour, colourName, isDark, paintOptions, validateBrand } from '../../engine/brand.js'
 import { svgDocument } from '../../engine/artwork.js'
 import {
@@ -265,7 +265,10 @@ const StartFamily = ({ brand, onStart, version, onTemplatesChanged }) => {
  * draft the view previews. Saving puts the family into the brand, or into the revision it is
  * proposed in, and keeps the brand in this browser as any edit is kept.
  */
-export const Products = ({ brand, base, fonts, revision, editable = false, onSave }) => {
+export const Products = ({ initialProduct, brand, base, fonts, revision, editable = false, onSave }) => {
+  useEffect(() => {
+    if (initialProduct) document.getElementById('product-' + initialProduct)?.scrollIntoView({ block: 'center' })
+  }, [initialProduct])
   const [draft, setDraft] = useState(null)
   const [starting, setStarting] = useState(false)
   const [templatesVersion, setTemplatesVersion] = useState(0)

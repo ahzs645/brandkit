@@ -21,7 +21,10 @@ export const coverOptionsFor = (model) => model === 'pickup'
 export const isConfigurable = (model) => ['pickup', 'truck-canopy', 'truck-service'].includes(model)
 export const hasCanopy = (configuration) => ['cab-high', 'raised', 'commercial'].includes(configuration?.cover)
 
-export const defaultConfiguration = (model) => model === 'pickup'
+export const hasCargoPaint = (model) => model === 'semi' || model === 'box-truck' || model === 'g17-box'
+export const defaultConfiguration = (model) => hasCargoPaint(model)
+  ? { cargoPaint: '#fffdf3' }
+  : model === 'pickup'
   ? { cover: 'open', sides: 'solid', rack: false, canopyPaint: null }
   : model === 'truck-canopy'
   ? { cover: 'raised', sides: 'solid', rack: false, canopyPaint: null }
@@ -34,6 +37,10 @@ export const normalizeConfiguration = (model, input) => {
   if (input == null) return defaults
   if (typeof input !== 'object' || Array.isArray(input)) throw new Error('Invalid vehicle configuration.')
   const result = { ...defaults, ...input }
+  if (hasCargoPaint(model)) {
+    if (typeof result.cargoPaint !== 'string' || !/^#[0-9a-f]{6}$/i.test(result.cargoPaint)) throw new Error('Choose a valid cargo colour.')
+    return { cargoPaint: result.cargoPaint.toLowerCase() }
+  }
   const covers = model === 'truck-service' ? ['service'] : coverOptionsFor(model).map((entry) => entry.value)
   if (!covers.includes(result.cover)) throw new Error('This rear body does not support that cover.')
   if (!SIDE_OPTIONS.some((entry) => entry.value === result.sides)) throw new Error('Unknown canopy side option.')
@@ -105,6 +112,7 @@ export const configuredAreas = (model, baseAreas, input) => {
 }
 
 export const componentForArea = (model, area) => {
+  if (model === 'trailer' || (hasCargoPaint(model) && (area.endsWith('-body') || area === 'rear'))) return 'cargo'
   if (model === 'pickup' && (area.endsWith('-bed') || area === 'rear')) return 'bed'
   if (model === 'truck-service' && ['left-body', 'right-body', 'rear'].includes(area)) return 'service'
   if (model === 'truck-canopy' && (['left-body', 'right-body'].includes(area) || area.startsWith('canopy-'))) return 'canopy'
@@ -115,6 +123,7 @@ export const componentForArea = (model, area) => {
 export const configurationSummary = (model, input) => {
   const configuration = normalizeConfiguration(model, input)
   if (!configuration) return ''
+  if (hasCargoPaint(model)) return 'Cargo ' + configuration.cargoPaint.toUpperCase()
   const name = configuration.cover === 'service' ? 'Service body' : COVER_OPTIONS.find((entry) => entry.value === configuration.cover).label
   const detail = hasCanopy(configuration) ? SIDE_OPTIONS.find((entry) => entry.value === configuration.sides).label : ''
   return [name, detail, configuration.rack ? 'Ladder rack' : ''].filter(Boolean).join(' · ')

@@ -245,8 +245,7 @@ const applyWebsiteRules = (brand, html) => {
   if (brand.logoPolicy?.standaloneSymbol === false) {
     const primary = `${logoOptions(brand)[0].key}-${paintOptions(brand)[0].id}`
     result = result.replace(`../symbol/${brand.id}-symbol-${brand.roles?.primary ?? 'black'}.svg`, `../logos/outlined/${primary}.svg`)
-      .replace('<option value="symbol">Symbol</option>', '')
-      .replace('<option>symbol</option>', '')
+      .replace(/<option value="symbol">symbol<\/option>/i, '')
   }
   if (brand.logoPolicy?.allowInheritedColour === false) {
     const minimumPx = n6((brand.logoPolicy.minimumWidthMm ?? 0) * 96 / 25.4)
@@ -321,6 +320,11 @@ export const indexHtml = ({ brand }, records) => {
 <style>
 *{box-sizing:border-box}body{margin:0;background:${resolveColour(brand, 'paper')};color:${resolveColour(brand, 'ink')};font-family:var(--${p}-font-body);line-height:1.5}a{color:inherit;text-underline-offset:.2em}img{max-width:100%;height:auto}h1,h2,h3,p{margin:0}h1,h2,h3{font-family:var(--${p}-font-display);font-weight:500;letter-spacing:-.04em}h2{font-size:clamp(1.9rem,3.4vw,2.8rem);line-height:1.15}.wrap{max-width:1328px;margin:0 auto;padding:0 48px}.topbar{min-height:98px;display:flex;align-items:center;justify-content:space-between;gap:24px;border-bottom:1px solid #d1d1cc}.topbar img{width:148px}.topbar nav{display:flex;gap:28px;font-size:.875rem}.intro{padding:64px 0 38px;display:grid;grid-template-columns:1.2fr 1fr;gap:48px;align-items:end}.intro h1{font-size:clamp(3rem,6.6vw,5.25rem);line-height:1.02;margin-top:20px}.intro-copy>p{color:${resolveColour(brand, 'muted')};font-size:1.05rem;line-height:1.65}.resources{display:flex;flex-wrap:wrap;gap:12px 24px;margin-top:22px}.text-link{font-size:.875rem;text-decoration:none;border-bottom:1px solid;padding-bottom:3px}.preview{border:1px solid #c5c7c7;background:#fff}.stage{height:320px;display:flex;align-items:center;justify-content:center;padding:52px 64px}.stage img{width:100%;max-width:980px;max-height:216px;object-fit:contain}.toolbar{display:flex;flex-wrap:wrap;gap:16px;padding:22px 28px;border-top:1px solid #c5c7c7;align-items:end}.field{display:flex;flex-direction:column;gap:6px}.field>span{font-size:.7rem;letter-spacing:.1em;text-transform:uppercase;font-family:var(--${p}-font-label)}select,input{font:inherit;background:#fff;border:1px solid #a4a8a8;min-height:42px;padding:8px 10px}.section{padding:64px 0;border-bottom:1px solid #d1d1cc}.section h2{margin-bottom:24px}.logo-grid,.applications{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px}.logo-card,.application{display:block;border:1px solid #d1d1cc;background:#fff;text-decoration:none}.logo-card-art{height:180px;display:flex;align-items:center;justify-content:center;padding:28px}.logo-card-art img{max-height:105px}.logo-card.reverse{background:${resolveColour(brand, 'primary')};color:#fff}.card-label,.application>span{border-top:1px solid #d1d1cc;padding:14px 16px;font-size:.825rem;display:flex;justify-content:space-between}.application-art{height:220px;padding:20px;display:flex;align-items:center;justify-content:center;background:#e8e7e3}.application-art img{max-height:180px;object-fit:contain}.palette{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:12px}.swatch>div{height:86px;border:1px solid #c4c8cb;margin-bottom:12px}.swatch strong{display:block;font-size:.8rem}.swatch code{font-size:.72rem}.catalog-toolbar{display:grid;grid-template-columns:1fr 210px 150px;gap:16px;padding:0 0 24px}.asset-family{border-top:1px solid #bfc4c8}.asset-family summary{padding:20px 0;font-size:1.1rem;cursor:pointer}.family-count{float:right;font-size:.75rem}.asset-family table{width:100%;border-collapse:collapse;margin-bottom:24px;background:#fff}.asset-family td,.asset-family th{padding:10px 16px;border-bottom:1px solid #e3e5e5;text-align:left;font-size:.85rem;overflow-wrap:anywhere}.file-path{display:block;font-size:.7rem;opacity:.7}[hidden]{display:none!important}.footer{padding:30px 0 50px;font-size:.78rem}
 @media(max-width:760px){.wrap{padding:0 20px}.intro{grid-template-columns:1fr}.logo-grid,.applications{grid-template-columns:1fr 1fr}.catalog-toolbar{grid-template-columns:1fr}}
+.field[hidden]{display:none}.field{min-width:0}.field :is(select,input){min-width:0;max-width:100%;border-radius:8px;color:#16181b}
+.field select{appearance:none;padding-right:34px;background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='8' height='5' viewBox='0 0 8 5'%3E%3Cpath d='M0 0h8L4 5z' fill='%23555b63'/%3E%3C/svg%3E") right 12px center no-repeat;cursor:pointer;text-overflow:ellipsis}
+.field :is(select,input):focus-visible{outline:2px solid #2f6fde;outline-offset:2px}
+@media(max-width:600px){.field :is(select,input){min-height:44px;font-size:16px}}
+@media(forced-colors:active){.field select{appearance:auto;background-image:none}}
 </style>
 </head>
 <body><div class="wrap">
@@ -345,8 +349,13 @@ ${applications ? `<section class="section"><h2>Applications</h2><div class="appl
   const $ = (id) => document.getElementById(id)
   const update = () => {
     const symbol = $('layout').value === 'symbol'
+    $('family').closest('.field').hidden = symbol || $('family').options.length <= 1
+    $('colour').closest('.field').hidden = (symbol && ${!brand.families?.length}) || $('colour').options.length <= 1
     const file = symbol ? 'symbol/${brand.id}-symbol-' + ${brand.families?.length ? "$('colour').value" : `'${brand.rasterColours?.[0] ?? brand.logoColours?.[0] ?? 'black'}'`} + '.svg' : 'logos/outlined/' + ${brand.families?.length ? "$('family').value + '-' + " : ''}$('layout').value + '-' + $('colour').value + '.svg'
     $('preview').src = file; $('download').href = file; $('stage').style.background = ${brand.logoPolicy?.allowInheritedColour === false ? `$('background').value = ${JSON.stringify(Object.fromEntries(paints.map(paint => [paint.id, resolveColour(brand, paint.ground ?? 'white')])))}[$('colour').value]` : "$('background').value"}
+  }
+  for (const field of document.querySelectorAll('.field select')) {
+    if (field.disabled || field.options.length <= 1) field.closest('.field').hidden = true
   }
   ;['family', 'layout', 'colour', 'background'].forEach((id) => $(id).addEventListener('change', update)); update()
   const rows = [...document.querySelectorAll('[data-asset]')]

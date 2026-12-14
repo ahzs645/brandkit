@@ -77,7 +77,7 @@ const Checks = ({ items, chosen, onChange, disabled = () => false }) => (
   ))}</div>
 )
 
-export const ClientPack = ({ brand, fonts, brands, loadBrand }) => {
+export const ClientPack = ({ onBrands, brand, fonts, brands, loadBrand }) => {
   const others = brands.filter((entry) => entry.id !== brand.id)
   const storeKey = `brandkit:pack:${brand.id}`
   const [record, setRecordState] = useState(() => {
@@ -201,7 +201,11 @@ export const ClientPack = ({ brand, fonts, brands, loadBrand }) => {
     </>
   )
 
-  if (!others.length) return <div className="view"><section className="panel"><h2>Add a provider brand</h2><p className="muted">A client pack is set in two brands: the provider’s (such as First Form) for the guide, and this one for its brand reference. Open or add the provider’s brand pack first.</p></section></div>
+  if (!others.length) return <div className="view"><section className="panel">
+    <h2>Add a provider brand</h2>
+    <p className="muted">The provider’s brand appears on the welcome guide. The client’s brand, {brand.name}, appears on the reference sheet. Add a second brand, then return to Documents → Client pack with {brand.name} selected.</p>
+    <button type="button" className="button" onClick={onBrands}>Manage brands</button>
+  </section></div>
 
   return <div className="view documents-view">
     <section className="panel documents-head">

@@ -1,9 +1,10 @@
 // The guideline readers (src/engine/guidelines.js): defaults for a brand that says nothing, the
-// example brand's placeholder content, shades, the fluid type scale, and the checks.
+// starter placeholders and the finished example, shades, the fluid type scale, and the checks.
 
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
+import { starterGuidelines } from '../src/engine/starter.js'
 import { luminance, validateBrand } from '../src/engine/brand.js'
 import {
   DEFAULT_PURPOSE, IMAGE_FORMATS, IMAGE_TREATMENTS, MISUSE_IDS, SHADE_STOPS, TYPE_STEPS,
@@ -51,13 +52,22 @@ test('a brand without guideline keys gets defaults, marked as not given', () => 
   assert.deepEqual(guidelineProblems(bare), [])
 })
 
-test('the example brand carries placeholder content, and nothing in it is a real address', () => {
+test('new brands mark unconfirmed facts as placeholders', () => {
+  const starter = { ...bare, ...starterGuidelines('starter', Object.keys(bare.colours)) }
+  const about = aboutOf(starter)
+  assert.match(about.mission, /\[placeholder\]/)
+  assert.ok(about.press.some((entry) => /\[placeholder/.test(entry.answer)))
+  assert.equal(storyOf(starter).designer, '[Designer]')
+})
+
+test('the finished example identifies itself as fictional and uses example addresses', () => {
   assert.deepEqual(validateBrand(northwind), [])
   const about = aboutOf(northwind)
   assert.equal(about.given, true)
-  assert.match(about.mission, /\[placeholder\]/)
+  assert.match(about.mission, /fictional/)
+  assert.doesNotMatch(JSON.stringify(about), /\[placeholder/)
   assert.ok(about.values.length >= 3)
-  assert.ok(about.press.some((entry) => /\[placeholder/.test(entry.answer)), 'invented facts are marked as placeholders')
+  assert.ok(about.press.length >= 3)
   assert.match(about.contact.email, /@example\.com$/)
   assert.match(about.contact.url, /^https:\/\/example\.com\//)
 
@@ -69,7 +79,7 @@ test('the example brand carries placeholder content, and nothing in it is a real
   assert.equal(socialCounts(northwind).all, social.length)
 
   const story = storyOf(northwind)
-  assert.equal(story.designer, '[Designer]')
+  assert.equal(story.designer, null)
   assert.match(story.text, /^The symbol is 7 equal shapes/, 'placeholders in copy are filled')
   assert.equal(colourNotesOf(northwind).find((entry) => entry.key === 'primary').given, true)
   assert.ok(imageryOf(northwind).policy && imageryOf(northwind).do.length && imageryOf(northwind).dont.length)

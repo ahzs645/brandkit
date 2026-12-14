@@ -118,7 +118,7 @@ const clipCode = (vertices, offset) => {
 }
 
 /** Render the real scene to RGBA pixels. Exported separately for deterministic geometry tests. */
-export const rasterizeModelScene = (scene, camera, { width = 800, height = 500, textureReader = createModelTextureReader(), clearColor = '#f5f6f7' } = {}) => {
+export const rasterizeModelScene = (scene, camera, { width = 800, height = 500, textureReader = createModelTextureReader(), clearColor = '#f5f6f7', surfacePass, depthBuffer } = {}) => {
   width = Math.round(width)
   height = Math.round(height)
   if (!(width > 0 && height > 0 && width <= WIDTH_LIMIT && height <= WIDTH_LIMIT && width * height <= PIXEL_LIMIT)) throw new Error('The model preview dimensions are out of range.')
@@ -128,16 +128,17 @@ export const rasterizeModelScene = (scene, camera, { width = 800, height = 500, 
   const viewProjection = new THREE.Matrix4().multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)
   const frustum = new THREE.Frustum().setFromProjectionMatrix(viewProjection)
   const data = new Uint8ClampedArray(width * height * 4)
-  const depth = new Float32Array(width * height).fill(Infinity)
+  const depth = depthBuffer ?? new Float32Array(width * height).fill(Infinity)
+  if (depth.length !== width * height) throw new Error('Depth buffer must match the projection.')
   const stats = { meshes: 0, triangles: 0, visibleTriangles: 0, fragments: 0, texturedTriangles: 0 }
   const background = scene.background?.isTexture ? textureReader(scene.background) : null
-  const solid = colour(scene.background?.isColor ? scene.background : clearColor)
+  const solid = colour(scene.background?.isColor ? scene.background : (clearColor ?? '#000000'))
   for (let y = 0; y < height; y++) {
     const sample = background ? Math.min(background.height - 1, Math.floor(y / height * background.height)) * background.width * (background.channels ?? 4) : 0
     const r = background ? background.data[sample] : solid.r * 255
     const g = background ? background.data[sample + 1] : solid.g * 255
     const b = background ? background.data[sample + 2] : solid.b * 255
-    for (let x = 0, p = y * width * 4; x < width; x++, p += 4) { data[p] = r; data[p + 1] = g; data[p + 2] = b; data[p + 3] = 255 }
+    for (let x = 0, p = y * width * 4; x < width; x++, p += 4) { data[p] = r; data[p + 1] = g; data[p + 2] = b; data[p + 3] = scene.background || clearColor !== null ? 255 : 0 }
   }
 
   const lights = []
@@ -179,6 +180,14 @@ export const rasterizeModelScene = (scene, camera, { width = 800, height = 500, 
       let nz = n[2] * nx0 + n[5] * ny0 + n[8] * nz0
       const inverseNormalLength = 1 / (Math.hypot(nx, ny, nz) || 1)
       nx *= inverseNormalLength; ny *= inverseNormalLength; nz *= inverseNormalLength
+      if (surfacePass) {
+        // Keep the world normal instead of lighting, including across clipped edges.
+        vertices[p + 6] = nx
+        vertices[p + 7] = ny
+        vertices[p + 8] = nz
+        codes[i] = clipCode(vertices, p)
+        continue
+      }
       let diffuse = 0.28 + 0.17 * Math.max(0, ny)
       for (const light of lights) diffuse += Math.max(0, nx * light.x + ny * light.y + nz * light.z) * light.strength
       vertices[p + 6] = Math.min(1.08, diffuse)
@@ -208,11 +217,11 @@ export const rasterizeModelScene = (scene, camera, { width = 800, height = 500, 
       if (!material?.visible || material.isShadowMaterial || material.opacity <= 0) continue
       const start = Math.max(group.start, geometry.drawRange.start), end = Math.min(group.start + group.count, drawEnd)
       if (end <= start) continue
-      const map = textureInfo(material.map, textureReader)
+      const map = surfacePass ? null : textureInfo(material.map, textureReader)
       const base = colour(material.color)
       const emissive = colour(material.emissive, '#000000')
       const worldPosition = new THREE.Vector3().setFromMatrixPosition(object.matrixWorld).applyMatrix4(viewProjection)
-      draws.push({ vertices, codes, index: geometry.index, start, end, map, base, emissive, material, vertexColor: Boolean(material.vertexColors && vertexColor), faceSign: object.matrixWorld.determinant() < 0 ? -1 : 1, order: object.renderOrder, z: worldPosition.z, transparent: Boolean(material.transparent || material.depthWrite === false) })
+      draws.push({ object, vertices, codes, index: geometry.index, start, end, map, base, emissive, material, vertexColor: Boolean(material.vertexColors && vertexColor), faceSign: object.matrixWorld.determinant() < 0 ? -1 : 1, order: object.renderOrder, z: worldPosition.z, transparent: Boolean(material.transparent || material.depthWrite === false) })
     }
   })
   draws.sort((a, b) => Number(a.transparent) - Number(b.transparent) || a.order - b.order || (a.transparent ? b.z - a.z : a.z - b.z))
@@ -243,7 +252,10 @@ export const rasterizeModelScene = (scene, camera, { width = 800, height = 500, 
     const edge2 = by < ay || (by === ay && bx > ax)
     let row0 = ((bx - x0 - 0.5) * (cy - y0 - 0.5) - (by - y0 - 0.5) * (cx - x0 - 0.5)) * inverseArea
     let row1 = ((cx - x0 - 0.5) * (ay - y0 - 0.5) - (cy - y0 - 0.5) * (ax - x0 - 0.5)) * inverseArea
-    const bias = material.polygonOffset ? (material.polygonOffsetUnits + material.polygonOffsetFactor) * 0.000002 : 0
+    // A drawing pass records visible material boundaries in the same depth
+    // test as the preview. Only resolve the label for a triangle that lands.
+    let label
+    const bias = surfacePass ? 0 : material.polygonOffset ? (material.polygonOffsetUnits + material.polygonOffsetFactor) * 0.000002 : 0
     const basic = material.isMeshBasicMaterial
     const specularStrength = basic ? 0 : (1 - (material.roughness ?? 0.6)) * 0.72 + (material.metalness ?? 0) * 0.3
     const emission = material.emissiveIntensity ?? 1
@@ -256,6 +268,17 @@ export const rasterizeModelScene = (scene, camera, { width = 800, height = 500, 
         if ((Math.abs(l0) <= 1e-7 && !edge0) || (Math.abs(l1) <= 1e-7 && !edge1) || (Math.abs(l2) <= 1e-7 && !edge2)) continue
         const z = l0 * az + l1 * bz + l2 * cz + bias
         if (material.depthTest && z > depth[pixel] + 1e-7) continue
+        if (surfacePass) {
+          label ??= surfacePass(draw.object, material, a, b, c)
+          // A constant material ID, or a per-pixel function with homogeneous
+          // weights. An overlay records coverage and leaves the body intact.
+          const id = typeof label === 'number' ? label : label(x, y, l0 * ia, l1 * ib, l2 * ic)
+          if (id !== undefined) {
+            data[pixel * 4] = id
+            depth[pixel] = z
+          }
+          continue
+        }
         const divisor = l0 * ia + l1 * ib + l2 * ic
         if (divisor <= 0) continue
         const p0 = l0 * ia / divisor, p1 = l1 * ib / divisor, p2 = l2 * ic / divisor
@@ -286,10 +309,12 @@ export const rasterizeModelScene = (scene, camera, { width = 800, height = 500, 
         const r = clamp(tr * base.r * diffuse * vr + specular + emissive.r * emission * 255, 0, 255)
         const g = clamp(tg * base.g * diffuse * vg + specular + emissive.g * emission * 255, 0, 255)
         const blue = clamp(tb * base.b * diffuse * vb + specular + emissive.b * emission * 255, 0, 255)
-        const at = pixel * 4, remaining = 1 - alpha
-        data[at] = r * alpha + data[at] * remaining
-        data[at + 1] = g * alpha + data[at + 1] * remaining
-        data[at + 2] = blue * alpha + data[at + 2] * remaining
+        const at = pixel * 4, remaining = (1 - alpha) * data[at + 3] / 255
+        const coverage = alpha + remaining
+        data[at] = (r * alpha + data[at] * remaining) / coverage
+        data[at + 1] = (g * alpha + data[at + 1] * remaining) / coverage
+        data[at + 2] = (blue * alpha + data[at + 2] * remaining) / coverage
+        data[at + 3] = coverage * 255
         if (material.depthWrite) depth[pixel] = z
         stats.fragments++
       }
@@ -314,9 +339,9 @@ export const rasterizeModelScene = (scene, camera, { width = 800, height = 500, 
 
 /** The WebGLRenderer-sized adapter used by the existing studio and OrbitControls. */
 export const createModelPreviewRenderer = ({ canvas = document.createElement('canvas'), maxInteractivePixels = 480_000 } = {}) => {
-  const context = canvas.getContext('2d', { alpha: false })
+  const context = canvas.getContext('2d', { alpha: true })
   if (!context) throw new Error('This browser cannot create a model preview.')
-  const scratch = document.createElement('canvas'), scratchContext = scratch.getContext('2d', { alpha: false })
+  const scratch = document.createElement('canvas'), scratchContext = scratch.getContext('2d', { alpha: true })
   const textureReader = createModelTextureReader()
   let width = 1, height = 1, ratio = 1, disposed = false, hasFrame = false
   const renderer = {
@@ -345,11 +370,12 @@ export const createModelPreviewRenderer = ({ canvas = document.createElement('ca
       if (disposed) return
       const scale = quality === 'export' ? 1 : Math.min(1, Math.sqrt(maxInteractivePixels / (canvas.width * canvas.height)))
       const renderWidth = Math.max(1, Math.round(canvas.width * scale)), renderHeight = Math.max(1, Math.round(canvas.height * scale))
-      const frame = rasterizeModelScene(scene, camera, { width: renderWidth, height: renderHeight, textureReader })
+      const frame = rasterizeModelScene(scene, camera, { width: renderWidth, height: renderHeight, textureReader, clearColor: null })
       scratch.width = renderWidth; scratch.height = renderHeight
       const image = scratchContext.createImageData(renderWidth, renderHeight)
       image.data.set(frame.data)
       scratchContext.putImageData(image, 0, 0)
+      context.clearRect(0, 0, canvas.width, canvas.height)
       context.drawImage(scratch, 0, 0, canvas.width, canvas.height)
       hasFrame = true
       renderer.info.render = { triangles: frame.stats.visibleTriangles, calls: frame.stats.meshes }

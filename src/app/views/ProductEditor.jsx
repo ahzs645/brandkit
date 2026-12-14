@@ -1,3 +1,4 @@
+import { Select } from '../../ui/Select.jsx'
 // Editing a brand's product family: the family's settings, its products, the lockup variants and
 // directions being compared, and what has been decided. The Products view previews the draft as it
 // changes; nothing is kept until it is saved with the brand (or into the revision it belongs to).
@@ -26,9 +27,7 @@ const Text = ({ label, value, onChange, placeholder, hint, wide, ...rest }) => (
 const Choice = ({ label, value, options, onChange }) => (
   <label className="field">
     <span className="field__label">{label}</span>
-    <select value={value ?? ''} onChange={(event) => onChange(event.target.value)}>
-      {options.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
-    </select>
+    <Select value={value ?? ''} options={options} onChange={onChange} />
   </label>
 )
 const Num = ({ label, value, onChange, step = 0.01, placeholder }) => (

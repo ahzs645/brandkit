@@ -18,7 +18,8 @@ import { contentSize, hasStatusBar, screenHref } from '../../mockups/device-scre
 import { DEVICE_FILE_TYPES, MAX_UPLOAD, brandMockups, catalogFor, createProject, creditsOf, deviceFiles, finishLabel, mockupProject, validateProject } from '../../mockups/device-project.js'
 import { brandScreen } from '../../mockups/device-artwork.js'
 import { brandColours, vehicleLogos } from '../../mockups/vehicle-artwork.js'
-import { Swatches } from '../../mockups/StudioChrome.jsx'
+import { deviceExamples } from '../../mockups/examples.js'
+import { DesignLibrary, StudioTabs, Swatches } from '../../mockups/StudioChrome.jsx'
 import '../../mockups/mockup-studio.css'
 import '../../mockups/devices.css'
 
@@ -88,7 +89,7 @@ const readUpload = async (file) => {
   return { name: file.name.slice(0, 120), dataUrl, width: image.naturalWidth, height: image.naturalHeight, ...edgeColours(image) }
 }
 
-export const Devices = ({ brand, fonts, source }) => {
+export const Devices = ({ brand, fonts, source, example }) => {
   const catalog = useMemo(() => catalogFor(brand), [brand])
   const files = useMemo(() => deviceFiles(brand), [brand])
   const mockups = useMemo(() => brandMockups(brand), [brand])
@@ -109,7 +110,9 @@ export const Devices = ({ brand, fonts, source }) => {
   const openInput = useRef(null)
   const uploadInputs = useRef([])
 
+  const [task, setTask] = useState(example?.task ?? 'product')
   const [project, setProject] = useState(() => {
+    if (example?.design) return mockupProject(brand, example.design, catalog)
     try {
       const raw = localStorage.getItem(storageKey(brand))
       if (raw) return validateProject(JSON.parse(raw), { catalog, files })
@@ -120,6 +123,7 @@ export const Devices = ({ brand, fonts, source }) => {
 
   // The draft is kept in the browser; screenshots too large for it are left out of the draft only.
   useEffect(() => {
+    if (example) return
     try { localStorage.setItem(storageKey(brand), JSON.stringify(project)) } catch {
       try { localStorage.setItem(storageKey(brand), JSON.stringify({ ...project, slots: project.slots.map((slot) => (slot.screen.kind === 'upload' ? { ...slot, screen: { ...slot.screen, kind: 'brand', upload: null } } : slot)) })) } catch { /* no draft */ }
     }
@@ -272,23 +276,19 @@ export const Devices = ({ brand, fonts, source }) => {
         </div>
       </section>
 
-      <aside className="panel mockup__controls devices__controls" aria-label="Mockup settings">
-        {mockups.length > 0 && (
-          <section>
-            <h2>Brand mockups</h2>
-            <div className="mockup__designs">
-              {mockups.map((mockup) => (
-                <button key={mockup.id} type="button" className="mockup__design" aria-pressed={project.mockup === mockup.id}
-                  onClick={() => { setProject(mockupProject(brand, mockup, catalog)); setMessage({ text: `${mockup.label ?? mockup.id} opened: ${brand.name}’s own mockup.`, error: false }) }}>
-                  <strong>{mockup.label ?? mockup.id}</strong>
-                  {mockup.description && <span>{mockup.description}</span>}
-                </button>
-              ))}
-            </div>
-            <p className="field__hint">Mockups {brand.name} defines, with its own screenshots. Change anything below to adapt one.</p>
-          </section>
-        )}
+      <aside className="panel mockup__controls mockup__controls--tabs devices__controls" aria-label="Mockup settings">
+        <StudioTabs label="Device tasks" idPrefix="device" value={task} onChange={setTask} tabs={[
+          { id: 'product', label: 'Product' }, { id: 'configure', label: 'Configure' }, { id: 'screens', label: 'Screens' }
+        ]} />
+        <div role="tabpanel" id="device-panel-product" aria-labelledby="device-tab-product" hidden={task !== 'product'}>
+        <DesignLibrary brand={brand} kind="devices" designs={mockups} examples={deviceExamples()} value={project.mockup}
+          onChoose={(mockup) => {
+            setProject(mockupProject(brand, mockup, catalog))
+            setMessage({ text: `${mockup.label ?? mockup.id} opened.`, error: false })
+          }} />
 
+        </div>
+        <div role="tabpanel" id="device-panel-configure" aria-labelledby="device-tab-configure" hidden={task !== 'configure'}>
         <section>
           <h2>Scene</h2>
           <Field label="Devices">
@@ -306,12 +306,14 @@ export const Devices = ({ brand, fonts, source }) => {
             <Field label="Time in the status bar">
               <input type="text" maxLength={8} value={project.clock.time} onChange={(event) => change({ clock: { ...project.clock, time: event.target.value } })} />
             </Field>
-            <Field label="Date (tablets)">
+            {project.slots.some((slot) => slot.status && catalog[slot.device].category === 'tablet') && <Field label="Date (tablets)">
               <input type="text" maxLength={24} value={project.clock.date} onChange={(event) => change({ clock: { ...project.clock, date: event.target.value } })} />
-            </Field>
+            </Field>}
           </div>}
         </section>
 
+        </div>
+        <div role="tabpanel" id="device-panel-screens" aria-labelledby="device-tab-screens" hidden={task !== 'screens'}>
         <section>
           <h2>Devices</h2>
           {project.slots.map((slot, index) => {
@@ -354,7 +356,7 @@ export const Devices = ({ brand, fonts, source }) => {
                   options={[{ value: 'upright', label: 'Upright' }, { value: 'turned', label: 'On its side' }]} />}
                 <Segmented label="On the screen" value={slot.screen.kind} options={kinds}
                   onChange={(kind) => { if (kind === 'upload' && !slot.screen.upload) { uploadInputs.current[index]?.click(); return } setScreen(index, { kind }) }} />
-                <button type="button" className="button button--quiet mockup__wide" onClick={() => uploadInputs.current[index]?.click()}>{slot.screen.upload ? 'Replace screenshot…' : 'Add a screenshot…'}</button>
+                {slot.screen.kind === 'upload' && <button type="button" className="button button--quiet mockup__wide" onClick={() => uploadInputs.current[index]?.click()}>{slot.screen.upload ? 'Replace screenshot…' : 'Add a screenshot…'}</button>}
                 <input ref={(element) => { uploadInputs.current[index] = element }} type="file" hidden accept="image/png,image/jpeg,image/webp" onChange={fileChosen((file) => upload(index, file))} />
                 {(slot.screen.kind === 'upload' || slot.screen.kind === 'file') && <Segmented label="How the image fits" value={slot.screen.fit} onChange={(fit) => setScreen(index, { fit })}
                   options={[{ value: 'cover', label: 'Fill', title: 'Fills the screen from the top; anything beyond it is cropped' }, { value: 'contain', label: 'Fit', title: 'Shows the whole image, with bars where it does not reach' }]} />}
@@ -370,6 +372,7 @@ export const Devices = ({ brand, fonts, source }) => {
             )
           })}
         </section>
+        </div>
       </aside>
     </div>
   )

@@ -2,7 +2,7 @@ import * as THREE from 'three'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
 import { loadApparelGarment, configureApparelGarment, projectApparelDecal, disposeApparelGarment } from './apparel-garment.js'
-import { APPAREL_ASSET, APPAREL_SIZES, apparelLayerStatus } from './apparel-layout.js'
+import { APPAREL_PRODUCTS, apparelLayerStatus, apparelViewFor } from './apparel-layout.js'
 import { apparelReviewSvg } from './apparel-review-sheet.js'
 import { createModelPreviewRenderer } from './model-preview.js'
 import { gradientTexture } from './stage-backdrop.js'
@@ -32,11 +32,9 @@ export const createApparelStudio = ({ container, onStatus, onReady, backdropFor 
   renderer.toneMapping = THREE.NeutralToneMapping
   renderer.toneMappingExposure = 1.1
   renderer.shadowMap.enabled = false
-  renderer.domElement.setAttribute('aria-label', 'Imported Elvaerwyn hoodie model. Drag to rotate in 3D; choose 2D for orthographic views.')
   renderer.domElement.setAttribute('role', 'img')
   container.append(renderer.domElement)
   container.dataset.renderer = renderer.isModelPreviewRenderer ? 'software' : 'webgl'
-  container.dataset.assetId = APPAREL_ASSET.id
   const scene = new THREE.Scene()
   scene.background = new THREE.Color('#f4f3ef')
   let backdropId = null
@@ -81,10 +79,9 @@ export const createApparelStudio = ({ container, onStatus, onReady, backdropFor 
   const invalidate = () => { if (!disposed && !renderFrame) renderFrame = requestAnimationFrame(render) }
   controls.addEventListener('change', invalidate)
   const frameCamera = (view, mode, width, height) => {
-    const size = APPAREL_SIZES[current?.size ?? 'M'], modelHeight = size.height / 1000
     const aspect = width / height
     perspective.aspect = aspect; perspective.updateProjectionMatrix()
-    const bounds = garment ? new THREE.Box3().setFromObject(garment) : new THREE.Box3(new THREE.Vector3(-0.46, 0, -0.14), new THREE.Vector3(0.46, modelHeight, 0.22))
+    const bounds = new THREE.Box3().setFromObject(garment)
     const target = bounds.getCenter(new THREE.Vector3())
     const dimension = bounds.getSize(new THREE.Vector3())
     const directions = { angle: new THREE.Vector3(0.48, 0.18, 1), front: new THREE.Vector3(0, 0, 1), back: new THREE.Vector3(0, 0, -1), left: new THREE.Vector3(1, 0, 0), right: new THREE.Vector3(-1, 0, 0) }
@@ -108,6 +105,9 @@ export const createApparelStudio = ({ container, onStatus, onReady, backdropFor 
     camera.updateMatrixWorld(true)
   }
   const setView = (view = current?.view ?? 'angle', mode = current?.mode ?? '3d') => {
+    // ResizeObserver may fire while the GLB is still loading. Never cache a
+    // camera position until the selected garment has bounds to frame.
+    if (!garment) return
     const actualView = mode === 'flat' && view === 'angle' ? 'front' : view
     frameCamera(actualView, mode, Math.max(1, container.clientWidth), Math.max(1, container.clientHeight))
     lastView = `${view}/${mode}/${current?.size}`
@@ -121,12 +121,31 @@ export const createApparelStudio = ({ container, onStatus, onReady, backdropFor 
   }
   const observer = new ResizeObserver(resize)
   observer.observe(container)
-  const loaded = loadApparelGarment().then((object) => {
-    if (disposed) { disposeApparelGarment(object); return null }
-    garment = object; scene.add(garment); return garment
-  })
-  // update() reports the failure, including during first load.
-  loaded.catch(() => {})
+  // A load can finish after a different garment was chosen. Keep one active
+  // mesh and dispose superseded requests without adding them to the scene.
+  let pending
+  const load = (product) => {
+    const spec = APPAREL_PRODUCTS[product]
+    if (garment?.name === spec.asset.id) return garment
+    if (pending?.product === product) return pending.promise
+    clearDecals()
+    if (garment) { scene.remove(garment); disposeApparelGarment(garment); garment = null }
+    lastView = ''
+    delete container.dataset.assetId
+    invalidate()
+    onStatus?.(`Loading ${spec.label}…`)
+    const request = { product }
+    pending = request
+    request.promise = loadApparelGarment(product).then((object) => {
+      if (disposed || request !== pending) { disposeApparelGarment(object); return null }
+      garment = object
+      scene.add(object)
+      container.dataset.assetId = spec.asset.id
+      renderer.domElement.setAttribute('aria-label', `${spec.label} by ${spec.creator}. Drag to rotate in 3D or choose a 2D view.`)
+      return object
+    }).finally(() => { if (pending === request) pending = null })
+    return request.promise
+  }
   const imageFor = (entry) => {
     const svg = entry.make()
     if (!images.has(svg)) images.set(svg, logoImage(svg))
@@ -159,7 +178,7 @@ export const createApparelStudio = ({ container, onStatus, onReady, backdropFor 
     current = project; ready = false; container.dataset.ready = 'false'; onReady?.(false)
     applyBackdrop(project.backdrop)
     try {
-      const object = await loaded
+      const object = await load(project.product)
       if (!object || disposed || request !== token) return
       const layers = project.layers.filter((layer) => layer.visible && layer.logo && apparelLayerStatus(project, layer).placed)
       const results = await Promise.allSettled(layers.map(async (layer) => {
@@ -176,7 +195,7 @@ export const createApparelStudio = ({ container, onStatus, onReady, backdropFor 
       }
       configureApparelGarment(object, project)
       clearDecals()
-      let missed = 0
+      let missed = layers.length - prepared.length
       prepared.forEach(({ layer, material }, index) => {
         const decal = projectApparelDecal(object, project, layer, material)
         if (decal) { decal.renderOrder = 10 + index; decals.add(decal) }
@@ -219,7 +238,13 @@ export const createApparelStudio = ({ container, onStatus, onReady, backdropFor 
   const exportReview = async (brandName) => {
     const front = await capture({ width: 1120, height: 920, view: 'front', mode: 'flat', dataUrl: true })
     const back = await capture({ width: 1120, height: 920, view: 'back', mode: 'flat', dataUrl: true })
-    return apparelReviewSvg(current, { brandName, views: { front, back } })
+    const views = { front, back }
+    for (const view of ['left', 'right']) {
+      if (current.layers.some((layer) => layer.visible && apparelViewFor(layer.area) === view && apparelLayerStatus(current, layer).placed)) {
+        views[view] = await capture({ width: 1120, height: 920, view, mode: 'flat', dataUrl: true })
+      }
+    }
+    return apparelReviewSvg(current, { brandName, views })
   }
   setView('angle', '3d'); resize()
   return {

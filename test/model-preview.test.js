@@ -188,7 +188,7 @@ test('the adapter requests only Canvas2D, caps interactive work and exports full
   const oldDocument = globalThis.document, requests = []
   const createCanvas = () => ({ width: 1, height: 1, style: {}, getContext(kind) {
     requests.push(kind)
-    return { createImageData: (w, h) => ({ data: new Uint8ClampedArray(w * h * 4) }), putImageData() {}, drawImage() {} }
+    return { createImageData: (w, h) => ({ data: new Uint8ClampedArray(w * h * 4) }), putImageData() {}, clearRect() {}, drawImage() {} }
   } })
   globalThis.document = { createElement: createCanvas }
   try {
@@ -220,6 +220,7 @@ test('viewport resizes retain visible pixels immediately and unchanged dimension
     })
     canvas.getContext = () => ({
       createImageData: (w, h) => ({ data: new Uint8ClampedArray(w * h * 4) }),
+      clearRect: () => canvas.pixels.fill(0),
       putImageData: (image) => { canvas.pixels = image.data.slice() },
       drawImage: (source) => {
         for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) {
@@ -247,4 +248,16 @@ test('viewport resizes retain visible pixels immediately and unchanged dimension
     assert.deepEqual(Array.from(canvas.pixels.subarray(0, 4)), [255, 0, 0, 255], 'a DPR change also preserves the last frame')
     renderer.dispose()
   } finally { globalThis.document = oldDocument }
+})
+
+test('a transparent background keeps cutouts transparent and composites the first fragment correctly', () => {
+  const model = new THREE.Scene()
+  const patch = plane('#ff4400')
+  patch.material.transparent = true
+  patch.material.opacity = 0.5
+  patch.scale.setScalar(0.5)
+  model.add(patch)
+  const frame = render(model, camera(), { clearColor: null })
+  assert.deepEqual(pixel(frame, 1, 1), [0, 0, 0, 0])
+  assert.deepEqual(pixel(frame, 50, 50), [255, 68, 0, 128])
 })

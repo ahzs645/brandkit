@@ -105,6 +105,16 @@ const nested = (svg, x, y, width, height) => svg
   .replace(/<\?xml[^>]*\?>\s*/, '')
   .replace(/<svg\b[^>]*>/, (tag) => tag.replace(/\s(x|y|width|height)\s*=\s*(["']).*?\2/g, '').replace('<svg', `<svg x="${num(x)}" y="${num(y)}" width="${num(width)}" height="${num(height)}" preserveAspectRatio="xMinYMid meet"`))
 
+// Unit numbers share the same font outlining as the fleet lettering.
+export const unitSvg = ({ brand, fonts, text, ink }) => {
+  const keys = ['body', 'regular', 'semibold']
+  const key = faceKey(brand, fonts, keys)
+  const measured = key && fonts.covers(text, key) ? fonts.width(text, key, 100) : text.length * 60
+  const width = Math.max(100, Math.min(1950, Math.ceil(measured) + 10))
+  const content = line({ brand, fonts, keys, text, ink, x: 5, baseline: 88, size: 100, maxWidth: width - 10, weight: 400 })
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} 110" width="${width}" height="110">${content}</svg>`
+}
+
 export const FLEET = Object.freeze({ width: 1200, height: 360, margin: 64, logoTop: 30, logoHeight: 168 })
 
 /**
@@ -117,13 +127,17 @@ export const fleetSvg = ({ brand, fonts, logoSvg, ink, tagline, website }) => {
   const { width, height, margin, logoTop, logoHeight } = FLEET
   const room = width - 2 * margin
   const aspect = box[2] / box[3]
-  const logoWidth = Math.min(room, logoHeight * aspect)
+  const both = Boolean(tagline && website)
+  const heightForLogo = both ? logoHeight : tagline || website ? 230 : height - 40
+  const logoWidth = Math.min(room, heightForLogo * aspect)
   const drawnHeight = logoWidth / aspect
   const art = [
-    nested(logoSvg, margin, logoTop + (logoHeight - drawnHeight) / 2, logoWidth, drawnHeight),
-    line({ brand, fonts, keys: ['body', 'regular'], text: tagline, x: margin, baseline: 240, size: 32, maxWidth: room, ink, weight: 400 }),
-    `<rect x="${margin}" y="262" width="${room}" height="8" fill="${ink}"/>`,
-    line({ brand, fonts, keys: ['bold', 'semibold', 'display', 'body'], text: website, x: margin, baseline: 322, size: 34, maxWidth: room, ink, weight: 600 })
+    nested(logoSvg, margin, (both ? logoTop : 20) + (heightForLogo - drawnHeight) / 2, logoWidth, drawnHeight),
+    ...(both ? [
+      line({ brand, fonts, keys: ['body', 'regular'], text: tagline, x: margin, baseline: 240, size: 32, maxWidth: room, ink, weight: 400 }),
+      `<rect x="${margin}" y="262" width="${room}" height="8" fill="${ink}"/>`,
+      line({ brand, fonts, keys: ['bold', 'semibold', 'display', 'body'], text: website, x: margin, baseline: 322, size: 34, maxWidth: room, ink, weight: 600 })
+    ] : [line({ brand, fonts, keys: ['body', 'regular'], text: tagline || website || '', x: margin, baseline: 315, size: 48, maxWidth: room, ink, weight: 400 })])
   ]
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}"><title>${escapeXml(brand.name)} fleet layout</title>${art.join('')}</svg>`
 }
@@ -197,7 +211,7 @@ export const wrapPatterns = (brand, fonts) => (brand.patterns ?? [])
 
 // --- Backdrops -----------------------------------------------------------------------------
 
-export const BACKDROP_LABELS = Object.freeze({ studio: 'Studio', dark: 'Dark', brand: 'Brand', outdoor: 'Outdoor' })
+export const BACKDROP_LABELS = Object.freeze({ studio: 'Studio', dark: 'Dark', brand: 'Brand', outdoor: 'Outdoor', transparent: 'Transparent' })
 
 /**
  * The stage behind the vehicle: a gradient from `top` to `bottom`, how dark the vehicle's shadow
@@ -205,7 +219,9 @@ export const BACKDROP_LABELS = Object.freeze({ studio: 'Studio', dark: 'Dark', b
  */
 export const backdrop = (id, brand) => {
   const primary = hex(colour(brand, 'primary')) ?? '#2f6fde'
+  if (hex(id)) return { top: id, bottom: id, shadow: .2, ground: null, light: 1 }
   switch (id) {
+    case 'transparent': return { top: null, bottom: null, shadow: 0, ground: null, light: 1 }
     case 'dark': return { top: '#343a42', bottom: '#0f1114', shadow: 0.55, ground: null, light: 0.85 }
     case 'brand': return { top: mix(primary, '#ffffff', 0.86), bottom: mix(primary, '#ffffff', 0.58), shadow: 0.24, ground: null, light: 1 }
     case 'outdoor': return { top: '#9fc3e6', bottom: '#eef3f6', shadow: 0.42, ground: '#8d9196', light: 1.1 }

@@ -51,8 +51,8 @@ export const Organization = ({ brand, fonts, onDocuments, onTemplates }) => {
     {subLogos ? <SubLogos brand={brand} fonts={fonts} initialName={affiliation.department} actions={name => <>
       {(saveError || message) && <p className={saveError ? 'notice notice--error' : 'notice'} role={saveError ? 'alert' : 'status'}>{saveError || message}</p>}
       <div className="documents-actions">
-        <button type="button" className="button" disabled={!name} onClick={() => useName(name, onDocuments)}>Use in documents</button>
-        <button type="button" className="button button--quiet" disabled={!name} onClick={() => useName(name, onTemplates)}>Use in templates</button>
+        {onDocuments && <button type="button" className="button" disabled={!name} onClick={() => useName(name, onDocuments)}>Use in documents</button>}
+        {onTemplates && <button type="button" className="button button--quiet" disabled={!name} onClick={() => useName(name, onTemplates)}>Use in templates</button>}
       </div>
     </>} /> : <>
       <section className="panel">
@@ -72,8 +72,8 @@ export const Organization = ({ brand, fonts, onDocuments, onTemplates }) => {
           {message && <p className="notice" role="status">{message}</p>}
           <div className="documents-actions">
             <button type="button" className="button" disabled={Boolean(problem)} onClick={() => save()}>Save unit names</button>
-            <button type="button" className="button button--quiet" disabled={Boolean(problem)} onClick={() => save(onDocuments)}>Use in documents</button>
-            <button type="button" className="button button--quiet" disabled={Boolean(problem)} onClick={() => save(onTemplates)}>Use in templates</button>
+            {onDocuments && <button type="button" className="button button--quiet" disabled={Boolean(problem)} onClick={() => save(onDocuments)}>Use in documents</button>}
+            {onTemplates && <button type="button" className="button button--quiet" disabled={Boolean(problem)} onClick={() => save(onTemplates)}>Use in templates</button>}
           </div>
         </section>
         <section className="panel organization-preview-panel" aria-label="Unit naming preview">

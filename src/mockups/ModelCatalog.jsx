@@ -1,3 +1,4 @@
+import { Select } from '../ui/Select.jsx'
 // The library a 3D mockup chooses its model from: search, a category filter, favourites and
 // recently used first, each model a card with a render of its own source mesh. Vehicles and
 // Clothing both use it, so a garment or a vehicle added to brandkit appears the same way.
@@ -29,19 +30,19 @@ export const ModelCatalog = ({ items, value, disabled, onChange, preferenceKey, 
   const toggle = (id) => { const next = favourites.includes(id) ? favourites.filter((other) => other !== id) : [...favourites, id]; setFavourites(next); persist(next, recent) }
   const [one, many] = noun
   return <div className="model-catalog" aria-label={label}>
-    {items.length > 1 && <>
+    {items.length > 4 && <>
       <label className="field"><span className="field__label">Search {many}</span><input type="search" value={query} placeholder={placeholder} onChange={(event) => setQuery(event.target.value)} /></label>
       <div className="model-catalog__filters">
-        {categories.length > 2 ? <select aria-label={`${one[0].toUpperCase()}${one.slice(1)} category`} value={category} onChange={(event) => setCategory(event.target.value)}>{categories.map((name) => <option key={name}>{name}</option>)}</select> : <span />}
+        {categories.length > 2 ? <Select aria-label={`${one[0].toUpperCase()}${one.slice(1)} category`} value={category} onChange={setCategory} options={categories} /> : <span />}
         <button type="button" className="button button--quiet" aria-pressed={favouritesOnly} onClick={() => setFavouritesOnly(!favouritesOnly)}>★ Favourites</button>
       </div>
     </>}
-    <p className="field__hint">{matches.length} {matches.length === 1 ? one : many}{items.length > 1 ? ' · recently used first' : ''}</p>
+    <p className="field__hint">{matches.length} {matches.length === 1 ? one : many}{items.length > 4 ? ' · recently used first' : ''}</p>
     <div className="model-catalog__cards">{matches.map((item) => <div key={item.id} className="model-catalog__card" data-selected={value === item.id}>
       <button type="button" disabled={disabled} className="model-catalog__choose" aria-label={`Choose ${item.label}`} aria-pressed={value === item.id} onClick={() => choose(item.id)}>
-        <img src={item.thumbnail} alt={`${item.label}, rendered from its original 3D model`} loading="lazy" /><strong>{item.label}</strong>{item.detail && <span>{item.detail}</span>}<small>Imported 3D · {item.creator}</small>
+        <img src={item.thumbnail} alt={`${item.label}, rendered from its original 3D model`} loading="lazy" /><strong>{item.label}</strong>{item.detail && <span>{item.detail}</span>}<small>{item.reference ? 'Reference study' : 'Imported 3D'} · {item.creator}</small>
       </button>
-      {items.length > 1 && <button type="button" className="model-catalog__favourite" aria-pressed={favourites.includes(item.id)} aria-label={`Favourite ${item.label}`} onClick={() => toggle(item.id)}>{favourites.includes(item.id) ? '★' : '☆'}</button>}
+      {items.length > 4 && <button type="button" className="model-catalog__favourite" aria-pressed={favourites.includes(item.id)} aria-label={`Favourite ${item.label}`} onClick={() => toggle(item.id)}>{favourites.includes(item.id) ? '★' : '☆'}</button>}
     </div>)}</div>
     {!matches.length && <p className="field__hint">No {many} match. Try another search or category.</p>}
   </div>

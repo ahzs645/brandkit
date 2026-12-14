@@ -1,10 +1,6 @@
 # Qualifying the first model-matched vehicle
 
-The vehicle and apparel expansion adds independent vehicle artwork layers, retained unplaced
-artwork, a searchable catalogue and configurable **generic** pickups. It does not include an
-acquired Ford, Toyota or other manufacturer's matched truck. All five catalogue entries remain
-labelled generic. The next actual-model pilot should pass the process below before its label
-changes to “model matched.”
+The catalogue contains four generic imports, four [illustrative freight models](vehicles.md#reconstructing-the-trucks-and-trailer) and two [original studies](../src/mockups/models/NOTICES.md#brandkit-vehicle-studies). Published overall dimensions make the Sprinter and Model 3 useful for visual comparisons. Neither has verified panel geometry. A vehicle needs the additional checks below before it can be described as model matched.
 
 This guide describes the implementation in this repository. There is no end-user “import any
 GLB” button, automatic canopy fitting or general external model manifest loader. Adding a

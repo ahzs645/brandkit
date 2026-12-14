@@ -3,6 +3,8 @@
 // the work truck 6.77 m); they place artwork in a visual mockup and are not measurements for
 // cutting vinyl.
 
+import { PERIOD_BODIES, MANUAL_VIEWS, PREVIOUS_MESHES } from './manual-fleet.js'
+import { FREIGHT, freightSpec } from './freight.js'
 import { configuredAreas, defaultConfiguration, normalizeConfiguration, componentForArea } from './vehicle-configuration.js'
 
 const area = (label, normal, uAxis, vAxis, origin, width, height) => Object.freeze({
@@ -49,7 +51,45 @@ const truckAreas = (back) => {
  * Each vehicle: its areas, the length it is shown at, and where a rear-half wrap starts (an x on
  * the vehicle; the truck's starts where its canopy or service body does).
  */
+const freightLayout = (model) => {
+  const { length, cab, box, height, floor, rigid } = freightSpec(model)
+  const areas = {}
+  for (const [hand, frame, title] of [['left', LEFT, 'Left'], ['right', RIGHT, 'Right']]) {
+    if (cab) {
+      areas[hand] = side(frame, title + ' cab door', (.78 - length / 2000), 1.545, .78, .52)
+      areas[hand + '-unit'] = side(frame, title + ' cab number', 1.585 - length / 2000, 1.735, .36, .16)
+    }
+    if (box !== null) {
+      const label = rigid ? ' box side' : ' trailer side'
+      areas[cab ? hand + '-body' : hand] = side(frame, title + label, box / 2000, (height + floor) / 2000, (length - box - 260) / 1000, (height - floor - 360) / 1000)
+    }
+  }
+  if (box !== null) {
+    areas.rear = area('Rear doors', ...REAR, [0, (height + floor) / 2000 + .27, 0], 2.14, 1.80)
+    if (model === 'semi') areas.front = area('Upper trailer front', [-1,0,0], [0,0,1], [0,1,0], [0, height / 1000 - .49, 0], 2.25, .64)
+    if (!cab) areas.front = area('Trailer front', [-1,0,0], [0,0,1], [0,1,0], [0, (height+floor)/2000, 0], 2.25, 2.50)
+  }
+  return Object.freeze({ areas: Object.freeze(areas), length: length / 1000, rearHalf: (box ?? 940) / 1000 - length / 2000 })
+}
+
+const periodLayout = ({length,door,unit,body,bed,rear,tailgate,hood,front,doorLabel,bodyLabel}) => {
+  const areas = {}
+  for (const [hand,frame,name] of [['left',LEFT,'Left'],['right',RIGHT,'Right']]) {
+    for (const [spec,suffix,title] of [[door,'',doorLabel??(unit?'door':'deck')],[unit,'-unit','unit number'],[body,'-body',bodyLabel??'body panel'],[bed,'-bed','bed side']]) {
+      if (!spec) continue
+      const [x,y,w,h] = spec
+      areas[hand+suffix] = side(frame,name+' '+title,x-length/2,y,w,h)
+    }
+  }
+  if (hood) areas.hood=area('Hood',...HOOD,[hood[0]-length/2,0,0],hood[1],hood[2])
+  if(front) areas.front=area('Radiator panel',[-1,0,0],[0,0,1],[0,1,0],[0,front[0],0],front[1],front[2])
+  if(rear) areas.rear=area(tailgate?'Upper tailgate':'Rear',...REAR,[0,rear[0],0],rear[1],rear[2])
+  if(tailgate) areas.tailgate=area('Lower tailgate',...REAR,[0,tailgate[0],0],tailgate[1],tailgate[2])
+  return Object.freeze({areas:Object.freeze(areas),length,rearHalf:0})
+}
 export const VEHICLES = Object.freeze({
+  ...Object.fromEntries(Object.entries(PERIOD_BODIES).map(([id,spec])=>[id,periodLayout(spec)])),
+  ...Object.fromEntries(Object.keys(FREIGHT).map(id => [id, freightLayout(id)])),
   pickup: Object.freeze({ areas: Object.freeze({
     left: side(LEFT, 'Left doors', -0.55, 0.86, 1.7, 0.30),
     right: side(RIGHT, 'Right doors', -0.55, 0.86, 1.7, 0.30),
@@ -58,6 +98,20 @@ export const VEHICLES = Object.freeze({
     hood: area('Hood', ...HOOD, [-1.9, 0, 0], 1.30, 0.60),
     rear: area('Tailgate', ...REAR, [0, 1.01, 0], 1.40, 0.20)
   }), length: 5.69, rearHalf: 1.10 }),
+  'sprinter-144': Object.freeze({ areas: Object.freeze({
+    left: side(LEFT, 'Left door', -1.34, .989, .99, .34),
+    right: side(RIGHT, 'Right door', -1.34, .989, .99, .34),
+    'left-body': side(LEFT, 'Left cargo panel', 1.07, 1.82, 2.94, .62),
+    'right-body': side(RIGHT, 'Right cargo panel', 1.07, 1.82, 2.94, .62),
+    hood: area('Hood', ...HOOD, [-2.49, 0, 0], 1.06, .43),
+    rear: area('Rear doors', ...REAR, [0, 1.76, 0], 1.4, .78)
+  }), length: 5.944, rearHalf: .975 }),
+  'model-3': Object.freeze({ areas: Object.freeze({
+    left: side(LEFT, 'Left doors', -.045, .616, 1.67, .355),
+    right: side(RIGHT, 'Right doors', -.045, .616, 1.67, .355),
+    hood: area('Hood', ...HOOD, [-1.557, 0, 0], 1.055, .58),
+    rear: area('Boot', ...REAR, [0, .829, 0], .497, .13)
+  }), length: 4.72, rearHalf: .21 }),
   shc: Object.freeze({ areas: AREAS, length: 4.7, rearHalf: -0.1 }),
   suv: Object.freeze({ areas: AREAS, length: 4.7, rearHalf: -0.1 }),
   compact: Object.freeze({ areas: AREAS, length: 4.7, rearHalf: -0.1 }),
@@ -67,18 +121,19 @@ export const VEHICLES = Object.freeze({
 export const MODEL_IDS = Object.freeze(Object.keys(VEHICLES))
 export const areasFor = (model, configuration) => configuredAreas(model, VEHICLES[model]?.areas ?? AREAS, configuration)
 
-export const OPPOSITE = Object.freeze({ left: 'right', right: 'left', 'left-body': 'right-body', 'right-body': 'left-body', 'left-bed': 'right-bed', 'right-bed': 'left-bed' })
+export const OPPOSITE = Object.freeze({ 'left-unit': 'right-unit', 'right-unit': 'left-unit', left: 'right', right: 'left', 'left-body': 'right-body', 'right-body': 'left-body', 'left-bed': 'right-bed', 'right-bed': 'left-bed' })
 export const SCHEMA = 'brandkit-vehicle-mockup/3'
 const OLD_SCHEMA = 'brandkit-vehicle-mockup/1'
 const LEGACY_SCHEMAS = [OLD_SCHEMA, 'brandkit-vehicle-mockup/2']
 export const ASSET_VERSION = 'vehicle-assets/1'
 export const SURFACE_VERSION = 'vehicle-surfaces/2'
 export const MAX_LAYERS = 32
-export const ARTWORK_KINDS = Object.freeze(['logo', 'fleet', 'upload', 'file', 'none'])
+export const ARTWORK_KINDS = Object.freeze(['logo', 'fleet', 'unit', 'upload', 'file', 'none'])
 export const WRAP_COVERAGE = Object.freeze(['none', 'sides', 'rear', 'full'])
 export const WRAP_SOURCES = Object.freeze(['graphic', 'pattern', 'upload', 'file'])
 export const WRAP_GRAPHICS = Object.freeze(['sweep', 'chevrons', 'stripes', 'two-tone'])
-export const BACKDROPS = Object.freeze(['studio', 'dark', 'brand', 'outdoor'])
+export const BACKDROPS = Object.freeze(['studio', 'dark', 'brand', 'outdoor', 'transparent'])
+export const validBackdrop = (value) => typeof value === 'string' && (BACKDROPS.includes(value) || /^#[0-9a-f]{6}$/i.test(value))
 export const UPLOAD_TYPES = Object.freeze(['image/png', 'image/jpeg', 'image/webp', 'image/svg+xml'])
 export const MAX_UPLOAD_BYTES = 5 * 1024 * 1024
 const MAX_DATA_URL_LENGTH = 8 * 1024 * 1024
@@ -335,21 +390,58 @@ export const createVehicleLayer = (project, areaId = project.area, artwork = pro
   }
 }
 
+// A saved viewpoint is optional so older mockups retain their original behaviour.
+export const vehicleCamera = (value) => {
+  const projection = choice(value, 'projection', ['perspective', 'orthographic'])
+  const view = choice(value, 'view', ['angle', 'side', 'opposite', 'front', 'rear', 'hood'])
+  const pose = { projection, view }
+  if (projection === 'orthographic' && value.frame) {
+    const { x, y, width, height } = value.frame
+    if (![x,y,width,height].every(n=>Number.isFinite(n) && Math.abs(n)<=50) || width<.1 || height<.1)
+      throw new Error('Invalid detail frame.')
+    pose.frame = {x,y,width,height}
+  }
+  if (projection === 'perspective') {
+    if (value.fov != null) {
+      if (!Number.isFinite(value.fov) || value.fov < 10 || value.fov > 80) throw new Error('Invalid camera field of view.')
+      pose.fov = value.fov
+    }
+    if (value.hitch != null) {
+      if (!Number.isFinite(value.hitch) || Math.abs(value.hitch) > 65) throw new Error('Invalid trailer angle.')
+      pose.hitch = value.hitch
+    }
+    if (value.aspect != null) {
+      if (!Number.isFinite(value.aspect) || value.aspect <= 0 || value.aspect > 100) throw new Error('Invalid camera aspect ratio.')
+      pose.aspect = value.aspect
+    }
+    for (const key of ['azimuth', 'elevation', 'distance', 'x', 'y', 'z']) {
+      const number = value[key]
+      if (!Number.isFinite(number) || Math.abs(number) > 1000) throw new Error('Invalid camera settings.')
+      pose[key] = number
+    }
+    if (pose.distance <= 0 || pose.elevation < 0 || pose.elevation > 90) throw new Error('Invalid camera position.')
+  }
+  return pose
+}
+
 /** File validation and deterministic migration of schema 1/2 into independent layers. */
 export const validateProject = (input, { logos, patterns, files, assets } = {}) => {
   record(input, 'mockup')
   if (!own(input, 'schema') || ![SCHEMA, ...LEGACY_SCHEMAS].includes(input.schema)) throw new Error('Choose a mockup saved by brandkit’s vehicle mockups.')
   const model = choice(input, 'model', MODEL_IDS)
-  if (input.modelSha256 && assets?.[model] && input.modelSha256 !== assets[model].sha256) throw new Error('This mockup was made with a different version of the vehicle.')
+  if (input.modelSha256 && assets?.[model] && input.modelSha256 !== assets[model].sha256 && !PREVIOUS_MESHES[model]?.includes(input.modelSha256)) throw new Error('This mockup was made with a different version of the vehicle.')
   const configuration = normalizeConfiguration(model, input.configuration ?? defaultConfiguration(model))
   const known = areasFor(model, configuration)
   const paint = hexColour(input.paint, 'body paint')
   const wrap = input.schema === OLD_SCHEMA || !own(input, 'wrap') ? defaultWrap() : wrapData(input.wrap, { patterns, files })
-  const backdrop = own(input, 'backdrop') ? choice(input, 'backdrop', BACKDROPS) : 'studio'
+  const backdrop = own(input, 'backdrop') ? input.backdrop : 'studio'
+  if (!validBackdrop(backdrop)) throw new Error('Invalid backdrop.')
   const livery = own(input, 'livery') && typeof input.livery === 'string' && input.livery.length <= 100 ? input.livery : null
   if (input.assetVersion && input.assetVersion !== ASSET_VERSION) throw new Error('This mockup needs a different vehicle asset version.')
   if (input.surfaceVersion && input.surfaceVersion !== SURFACE_VERSION) throw new Error('This mockup needs a different surface definition version.')
   const project = { schema: SCHEMA, assetVersion: ASSET_VERSION, surfaceVersion: SURFACE_VERSION, model, configuration, paint, wrap, backdrop, livery, layers: [], selectedLayerId: null, area: Object.keys(known)[0] }
+  if (MANUAL_VIEWS[model]?.some(view => view.id === input.manualView)) project.manualView = input.manualView
+  if (input.camera != null) project.camera = vehicleCamera(input.camera)
   if (Array.isArray(input.layers)) {
     if (input.layers.length > MAX_LAYERS) throw new Error(`A mockup can contain up to ${MAX_LAYERS} artwork layers.`)
     const ids = new Set()
@@ -397,10 +489,11 @@ export const validateProject = (input, { logos, patterns, files, assets } = {}) 
     record(reference, 'asset version')
     const assetVersion = text(reference, 'assetVersion', 100)
     const surfaceVersion = text(reference, 'surfaceVersion', 100)
-    const sha256 = reference.sha256 ?? null
+    const current = assets?.[id]
+    const sha256 = current && PREVIOUS_MESHES[id]?.includes(reference.sha256)
+      ? current.sha256 : reference.sha256 ?? null
     if (sha256 !== null && (typeof sha256 !== 'string' || !/^[0-9a-f]{64}$/i.test(sha256))) throw new Error('Invalid model checksum.')
     project.assetReferences[id] = { assetVersion, surfaceVersion, sha256 }
-    const current = assets?.[id]
     if (current && (current.assetVersion !== assetVersion || current.surfaceVersion !== surfaceVersion || (current.sha256 ?? null) !== sha256)) {
       throw new Error('This mockup needs a different version of its vehicle or surfaces.')
     }

@@ -6,6 +6,7 @@
 
 import { interpolate } from './format.js'
 import { withRevision } from './revisions.js'
+import { sectionProblems } from './workspace-sections.js'
 import { liveryProblems } from '../mockups/vehicle-livery.js'
 import { deviceProblems } from '../mockups/device-project.js'
 import { apparelDesignProblems } from '../mockups/apparel-design.js'
@@ -350,6 +351,7 @@ export const validateBrand = (brand) => {
     }
   }
   // Vehicle liveries: the brand's own designs for the Vehicles tab.
+  problems.push(...sectionProblems(brand))
   problems.push(...liveryProblems(brand))
   // Device mockups and frames: what the brand says for the Devices tab.
   problems.push(...deviceProblems(brand))

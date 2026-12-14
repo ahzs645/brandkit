@@ -14,3 +14,5 @@ brands/lovefutbol/fonts/*-OFL.txt -whitespace -text
 assets/apparel/elvaerwyn-zip-hoodie/*.mhclo -whitespace -text
 assets/apparel/elvaerwyn-zip-hoodie/*.obj -text
 assets/apparel/elvaerwyn-zip-hoodie/*.mhmat -text
+# Standalone offline download with embedded model buffers and JavaScript.
+public/examples/bc-province-1977/BC-C10-panels.html binary

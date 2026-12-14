@@ -874,7 +874,7 @@
           },
           "reconstruction": {
             "path": "manuals/bc/pages/general/G16.svg",
-            "sha256": "97e0e3929717865b9dbd90675e7a1c46b3036d7938663ed709c04cbb57490272",
+            "sha256": "fb21943684f57d4890840b6e2add1a525e573b01a6caa87e227b4d3bf1ed4b12",
             "kind": "authored-native-svg-reconstruction",
             "embeddedImageCount": 0,
             "omittedSourceMedia": []
@@ -908,7 +908,7 @@
             "package": "BC_1977_Exact_Guide_Templates.zip",
             "template": "complete-general-manual/template.json",
             "sourceSha256": "97e0e3929717865b9dbd90675e7a1c46b3036d7938663ed709c04cbb57490272",
-            "matchesCurrentReconstructionBytes": true,
+            "matchesCurrentReconstructionBytes": false,
             "textSlotCount": 27,
             "fontFaceCount": 2
           }
@@ -925,7 +925,7 @@
           },
           "reconstruction": {
             "path": "manuals/bc/pages/general/G17.svg",
-            "sha256": "ff27e9762dead89e5439b205908288acf8e3f9d7c853bc15b514c1d41dd43487",
+            "sha256": "88d4b6ea1deda4afef60bfedc43e0ffea5f47d5265f721e12ed7b53e946bd449",
             "kind": "authored-native-svg-reconstruction",
             "embeddedImageCount": 0,
             "omittedSourceMedia": []
@@ -968,7 +968,7 @@
             "package": "BC_1977_Exact_Guide_Templates.zip",
             "template": "complete-general-manual/template.json",
             "sourceSha256": "ff27e9762dead89e5439b205908288acf8e3f9d7c853bc15b514c1d41dd43487",
-            "matchesCurrentReconstructionBytes": true,
+            "matchesCurrentReconstructionBytes": false,
             "textSlotCount": 2,
             "fontFaceCount": 2
           }

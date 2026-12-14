@@ -124,7 +124,7 @@ const Book = ({ book, family, thumbOf, open, focusPage, showBack, backLabel, act
   )
 }
 
-const Page = ({ book, page, srcOf, open, aside, showBack, backLabel }) => {
+const Page = ({ book, page, srcOf, open, aside, overlay, showBack, backLabel }) => {
   const index = book.pages.findIndex((entry) => entry.id === page.id)
   const previous = book.pages[index - 1]
   const next = book.pages[index + 1]
@@ -170,6 +170,7 @@ const Page = ({ book, page, srcOf, open, aside, showBack, backLabel }) => {
         </div>
       </div>
       <div className="guides__viewer" data-zoom={zoom}>
+        <div className="guides__paper" style={{ width: `${scale * 100}%`, '--ratio': page.width / page.height, '--native': page.width+'px' }}>
         <img
           key={page.id}
           className="guides__page"
@@ -177,9 +178,11 @@ const Page = ({ book, page, srcOf, open, aside, showBack, backLabel }) => {
           alt={`${book.title}: ${page.title}`}
           width={page.width}
           height={page.height}
-          style={{ width: `${scale * 100}%`, aspectRatio: `${page.width} / ${page.height}`, opacity: loaded ? 1 : 0.35 }}
+          style={{ aspectRatio: `${page.width} / ${page.height}`, opacity: loaded ? 1 : 0.35 }}
           onLoad={() => setLoaded(true)}
         />
+        {overlay}
+        </div>
       </div>
       {aside}
       {page.notes?.length > 0 && (
@@ -227,7 +230,7 @@ export const pageUrlFrom = (base) => (book, page, ext = 'svg') => `${base}${book
  */
 export const ManualLibrary = ({
   books, families, pageUrl, urlState = DEFAULT_URL_STATE, renderLink, heading = 'Manuals', intro, footnote,
-  initialBook = null, bookActions, pageAside, label = 'Manuals'
+  initialBook = null, bookActions, pageAside, pageOverlay, label = 'Manuals'
 }) => {
   const findBook = useCallback((id) => books.find((book) => book.id === id) ?? null, [books])
   const groups = useMemo(() => families ?? books.map((book) => ({ id: book.id, title: book.title, books: [book.id] })), [families, books])
@@ -254,7 +257,7 @@ export const ManualLibrary = ({
 
   return (
     <section className="guides" aria-label={label}>
-      {page ? <Page book={book} page={page} srcOf={srcOf} open={open} aside={pageAside?.(book, page)} showBack={!single} backLabel={heading} />
+      {page ? <Page book={book} page={page} srcOf={srcOf} open={open} aside={pageAside?.(book, page)} overlay={pageOverlay?.(book,page)} showBack={!single} backLabel={heading} />
         : book ? <Book book={book} family={familyOf(book.id)} thumbOf={thumbOf} open={open} focusPage={focusPage} showBack={!single} backLabel={heading} actions={bookActions?.(book)} />
           : <Families families={groups} findBook={findBook} thumbOf={thumbOf} open={open} heading={heading} intro={intro} footnote={footnote} Link={Link} />}
     </section>

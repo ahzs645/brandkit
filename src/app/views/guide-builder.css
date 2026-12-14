@@ -9,3 +9,6 @@
 
 /* Primary controls remain readable alongside dense source-page previews. */
 .guide-builder{font-size:16px}.gb-field,.guide-builder legend,.gb-checklist>label,.gb-check,.gb-button,.gb-small-actions button,.gb-issues button{font-size:14px}.guide-builder input:not([type=checkbox]):not([type=radio]),.guide-builder select,.guide-builder textarea{font-size:14px}.gb-mode-picker strong{font-size:16px}.gb-mode-picker span,.gb-presets small,.gb-preview-tools>label,.guide-builder .gb-muted{font-size:12px}.gb-presets strong,.gb-preview-heading p{font-size:14px}.gb-modes button{font-size:12px}.guide-builder .gb-error,.guide-builder .gb-notice{font-size:14px}
+
+.gb-field, .gb-preview-tools label { min-width: 0; }
+.gb-field .select, .gb-preview-tools .select { display: flex; width: 100%; }

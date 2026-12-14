@@ -17,7 +17,7 @@
 // `file`, `logo` (a logo id the Vehicles tab lists) or `fleet` ({ logo?, tagline, website }).
 // Colours are the brand's colour keys or #rrggbb.
 
-import { BACKDROPS, MODEL_IDS, SCHEMA, WRAP_COVERAGE, WRAP_GRAPHICS, areasFor, clampPlacement, defaultWrap, vehicleFile } from './vehicle-layout.js'
+import { validateProject, validBackdrop, BACKDROPS, MODEL_IDS, SCHEMA, WRAP_COVERAGE, WRAP_GRAPHICS, areasFor, clampPlacement, defaultWrap, vehicleFile } from './vehicle-layout.js'
 
 export { VEHICLE_FILE_TYPES, vehicleFile } from './vehicle-layout.js'
 
@@ -46,8 +46,16 @@ export const liveryProblems = (brand) => {
     need(!ids.has(livery.id), 'has the same `id` as another livery.')
     ids.add(livery.id)
     need(MODEL_IDS.includes(livery.model), `names a \`model\` brandkit does not have (${MODEL_IDS.join(', ')}).`)
+    if (livery.project != null) {
+      try {
+        const project = validateProject(livery.project, { patterns: [...patterns], files: liveryFiles(brand) })
+        need(project.model === livery.model, 'must use its saved vehicle model.')
+        need(Array.isArray(livery.project.layers), 'needs a layered project.')
+      } catch (error) { problems.push(name + ' ' + error.message) }
+      continue
+    }
     need(livery.paint == null || resolve(brand, livery.paint), 'has a `paint` that is not a colour of the brand or #rrggbb.')
-    need(livery.backdrop == null || BACKDROPS.includes(livery.backdrop), `has a \`backdrop\` that is not one of ${BACKDROPS.join(', ')}.`)
+    need(livery.backdrop == null || validBackdrop(livery.backdrop), `has a \`backdrop\` outside ${BACKDROPS.join(', ')} or #rrggbb.`)
     const wrap = livery.wrap
     if (wrap != null) {
       need(WRAP_COVERAGE.includes(wrap.coverage), `has a wrap \`coverage\` that is not one of ${WRAP_COVERAGE.join(', ')}.`)
@@ -81,7 +89,8 @@ export const liveryProblems = (brand) => {
 }
 
 /** Every image file the brand's liveries use. */
-export const liveryFiles = (brand) => [...new Set((brand.vehicles?.liveries ?? []).flatMap((livery) => [livery.wrap?.file, livery.lettering?.file]).filter(vehicleFile))]
+export const liveryFiles = (brand) => [...new Set((brand.vehicles?.liveries ?? []).flatMap((livery) => [livery?.wrap?.file, livery?.lettering?.file, livery?.project?.wrap?.file,
+  ...(Array.isArray(livery?.project?.layers) ? livery.project.layers.map(layer => layer?.artwork?.file) : [])]).filter(vehicleFile))]
 
 /**
  * A livery as a mockup the editor opens: brand colours resolved to hex, the rest of the settings
@@ -90,6 +99,9 @@ export const liveryFiles = (brand) => [...new Set((brand.vehicles?.liveries ?? [
  * fleet words where the livery names none.
  */
 export const liveryProject = (brand, livery, { logos = [], fleet = { tagline: '', website: '' }, wrapColours } = {}) => {
+  if (livery.project) return validateProject({ ...livery.project, livery: livery.id }, {
+    logos, patterns: (brand.patterns ?? []).map(item => item.id), files: liveryFiles(brand)
+  })
   const areas = areasFor(livery.model)
   const lettering = livery.lettering
   const fleetSpec = lettering?.fleet ?? {}
@@ -124,4 +136,26 @@ export const liveryProject = (brand, livery, { logos = [], fleet = { tagline: ''
     schema: SCHEMA, model: livery.model, paint: resolve(brand, livery.paint ?? '#ffffff') ?? '#ffffff', area,
     placements, artwork, wrap, backdrop: livery.backdrop ?? 'studio', livery: livery.id
   }
+}
+
+// A studio-authored example keeps the complete layered project alongside the
+// compact lettering/placement format used by hand-authored brand packs.
+export const withVehicleGuide = (brand, { id, name, description, project, preview }) => {
+  const label = name.trim()
+  if (!label) throw new Error('Name this guide first.')
+  const liveries = [...(brand.vehicles?.liveries ?? [])]
+  const index = id ? liveries.findIndex(item => item.id === id && item.project) : -1
+  if (id && index < 0) throw new Error('Choose an existing vehicle guide to update.')
+  const slug = label.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 80) || 'vehicle'
+  if (!id) {
+    id = slug
+    for (let n=2; liveries.some(item => item.id === id); n++) id = slug+'-'+n
+  }
+  const checked = validateProject(project, { files: liveryFiles(brand), patterns: (brand.patterns ?? []).map(item => item.id) })
+  // Legacy placement and artwork aliases are derived from the selected layer.
+  const { placements, artwork, ...data } = checked
+  const item = { id, label, model: checked.model, description: description.trim(), preview, project: { ...data, livery: id } }
+  if (index === -1) liveries.push(item)
+  else liveries[index] = item
+  return { ...brand, vehicles: { ...brand.vehicles, liveries } }
 }

@@ -1,11 +1,14 @@
+import { Select } from '../../ui/Select.jsx'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { download } from '../../export/render.js'
-import { BACKDROP_LABELS, backdrop, vehicleLogos, svgAspect, brandColours } from '../../mockups/vehicle-artwork.js'
+import { BackgroundPicker, backgroundLabel } from '../../mockups/BackgroundPicker.jsx'
+import { backdrop, vehicleLogos, svgAspect, brandColours } from '../../mockups/vehicle-artwork.js'
 import { stageStyle } from '../../mockups/stage-backdrop.js'
-import { APPAREL_ASSET, APPAREL_PRODUCTS, APPAREL_SIZES, APPAREL_METHODS, APPAREL_VIEWS, apparelAreas, apparelLayerStatus, copyApparelLayer, createApparelLayer, createApparelProject, fitApparelLayer, validateApparelProject } from '../../mockups/apparel-layout.js'
+import { apparelViewFor, apparelAreaLabel, changeGarment, APPAREL_PRODUCTS, APPAREL_SIZES, APPAREL_METHODS, APPAREL_VIEWS, apparelAreas, apparelLayerStatus, copyApparelLayer, createApparelLayer, createApparelProject, fitApparelLayer, validateApparelProject } from '../../mockups/apparel-layout.js'
 import { MockupProjects } from '../../mockups/MockupProjects.jsx'
 import { ModelCatalog } from '../../mockups/ModelCatalog.jsx'
-import { StudioTabs, Swatches } from '../../mockups/StudioChrome.jsx'
+import { apparelExamples } from '../../mockups/examples.js'
+import { DesignLibrary, ReviewSummary, StudioTabs, Swatches } from '../../mockups/StudioChrome.jsx'
 import { apparelDesignProject, apparelDesigns } from '../../mockups/apparel-design.js'
 import { Segmented } from '../ui.jsx'
 import { readMockupDraft } from '../../mockups/mockup-draft.js'
@@ -23,19 +26,20 @@ const layerAspect = (entry) => { try { return svgAspect(entry.make()) ?? 3.5 } c
 
 const Numeric = ({ label, value, min, max, step = 1, disabled, onChange, suffix = 'mm' }) => <label className="field"><span className="field__label">{label}</span><span className="apparel__number"><input aria-label={label} type="number" min={min} max={max} step={step} value={rounded(value)} disabled={disabled} onChange={(event) => { const next = Number(event.target.value); if (event.target.value !== '' && Number.isFinite(next)) onChange(next) }} /><span>{suffix}</span></span></label>
 
-export const Clothing = ({ brand, fonts }) => {
+export const Clothing = ({ openManual, brand, fonts, example }) => {
   const logos = useMemo(() => { try { return vehicleLogos(brand, fonts) } catch { return [] } }, [brand, fonts])
-  const [restored] = useState(() => readMockupDraft({ key: draftKey(brand), validate: validateApparelProject }))
+  const [restored] = useState(() => example ? {} : readMockupDraft({ key: draftKey(brand), validate: validateApparelProject }))
   const designs = useMemo(() => apparelDesigns(brand), [brand])
   const fromDesign = (design) => ({ ...apparelDesignProject(brand, design, { logos, aspectOf: layerAspect, fallback: preferredLogo(logos) }), design: design.id })
   const [project, setProject] = useState(() => {
+    if (example?.design) return fromDesign(example.design)
     if (restored.project) return restored.project
     if (designs[0]) { try { return fromDesign(designs[0]) } catch { /* fall through to the default */ } }
     const logo = preferredLogo(logos)
     return createApparelProject({ logo: logo?.id ?? '', aspect: logo ? layerAspect(logo) : 3.5 })
   })
   const garments = useMemo(() => Object.entries(APPAREL_PRODUCTS).map(([id, spec]) => ({ id, label: spec.label, category: spec.category, detail: spec.detail, creator: spec.creator, thumbnail: spec.thumbnail })), [])
-  const [section, setSection] = useState('product')
+  const [section, setSection] = useState(example?.task ?? 'product')
   const [message, setMessage] = useState({ text: 'Preparing the garment preview…', error: false })
   const [previewReady, setPreviewReady] = useState(false)
   const [modelReady, setModelReady] = useState(false)
@@ -43,7 +47,7 @@ export const Clothing = ({ brand, fonts }) => {
   const [exporting, setExporting] = useState(false)
   const [historyVersion, setHistoryVersion] = useState(0)
   const [projectBinding, setProjectBinding] = useState(0)
-    const stage = useRef(null), editor = useRef(null), fileInput = useRef(null), projectRef = useRef(project), history = useRef({ undo: [], redo: [] })
+  const stage = useRef(null), editor = useRef(null), fileInput = useRef(null), projectRef = useRef(project), history = useRef({ undo: [], redo: [] })
   projectRef.current = project
   const status = (text, error = false) => setMessage({ text, error })
   const change = (update, remember = true) => {
@@ -51,6 +55,7 @@ export const Clothing = ({ brand, fonts }) => {
     const before = projectRef.current
     const next = typeof update === 'function' ? update(clone(before)) : clone(update)
     if (JSON.stringify(before) === JSON.stringify(next)) return
+    if (next.design && next.design === before.design && remember && typeof update === 'function') delete next.design
     if (remember) { history.current.undo.push(clone(before)); history.current.undo = history.current.undo.slice(-30); history.current.redo = []; setHistoryVersion((value) => value + 1) }
     projectRef.current = next; setProject(next)
   }
@@ -94,6 +99,7 @@ export const Clothing = ({ brand, fonts }) => {
 
   const selected = project.layers.find((layer) => layer.id === project.selectedLayerId)
   const areas = apparelAreas(project.product)
+  const selectLayer = (layer) => change((next) => ({ ...next, selectedLayerId: layer.id, view: apparelViewFor(layer.area) }), false)
   const placementState = selected ? apparelLayerStatus(project, selected) : null
   const unplaced = project.layers.filter((layer) => !apparelLayerStatus(project, layer).placed)
   const selectedEntry = logos.find((entry) => entry.id === selected?.logo)
@@ -109,9 +115,9 @@ export const Clothing = ({ brand, fonts }) => {
   const addLayer = () => {
     if (project.layers.length >= 24 || !logos.length) return
     const logo = selectedEntry ?? preferredLogo(logos)
-    const area = project.layers.length ? 'back' : 'left-chest'
+    const area = ['left-chest', 'back', 'left-sleeve', 'right-chest', 'right-sleeve', 'front'].find((id) => areas[id] && !project.layers.some((layer) => layer.area === id)) ?? 'back'
     const layer = createApparelLayer({ logo: logo.id, aspect: layerAspect(logo), area, product: project.product, name: area === 'back' ? 'Back lockup' : 'Brand lockup' })
-    change((next) => ({ ...next, layers: [...next.layers, layer], selectedLayerId: layer.id, view: area === 'back' ? 'back' : 'front' }))
+    change((next) => ({ ...next, layers: [...next.layers, layer], selectedLayerId: layer.id, view: apparelViewFor(area) }))
     setSection('artwork')
   }
   const removeSelected = () => {
@@ -159,15 +165,16 @@ export const Clothing = ({ brand, fonts }) => {
     } catch (error) { status(error.message, true) } finally { setExporting(false) }
   }
   const applyDesign = (design) => {
-    try { change(fromDesign(design)); setProjectBinding((value) => value + 1); status(`${design.label ?? design.id} applied: ${brand.name}’s own design.`) } catch (error) { status(error.message, true) }
+    try { change(fromDesign(design)); setProjectBinding((value) => value + 1); status(`${design.label ?? design.id} applied.`) } catch (error) { status(error.message, true) }
   }
   const setArea = (area) => {
-    const view = area === 'back' ? 'back' : area.endsWith('sleeve') ? area.split('-')[0] : 'front'
+    const view = apparelViewFor(area)
     updateLayer({ area, xMm: 0, yMm: 0 }, true)
     change((next) => ({ ...next, view }), false)
   }
 
   const product = APPAREL_PRODUCTS[project.product]
+  const { asset } = product
   const views = Object.entries(APPAREL_VIEWS).filter(([id]) => project.mode !== 'flat' || id !== 'angle')
 
   return <div className="view mockup apparel" data-history-version={historyVersion}>
@@ -187,8 +194,8 @@ export const Clothing = ({ brand, fonts }) => {
         ]} /></fieldset>
         <span className="mockup__tools-note">{project.mode === 'flat' ? 'Same model · parallel views' : 'Drag to turn the garment'}</span>
         <div className="mockup__history">
-          <button type="button" className="button button--quiet" onClick={() => travel('undo')} disabled={exporting || !history.current.undo.length}>Undo</button>
-          <button type="button" className="button button--quiet" onClick={() => travel('redo')} disabled={exporting || !history.current.redo.length}>Redo</button>
+          <button type="button" className="button button--quiet" aria-label="Undo" onClick={() => travel('undo')} disabled={exporting || !history.current.undo.length}>Undo</button>
+          <button type="button" className="button button--quiet" aria-label="Redo" onClick={() => travel('redo')} disabled={exporting || !history.current.redo.length}>Redo</button>
         </div>
       </div>
       {restored.recovery && <div className="mockup__recovery" role="status"><p>{restored.recovery.message}</p>{restored.recovery.raw !== null && <button type="button" className="button button--quiet" disabled={exporting} onClick={() => download(restored.recovery.raw, `${brand.id}-clothing-recovered-draft.json`, 'application/json')}>Download recovered draft</button>}</div>}
@@ -200,7 +207,7 @@ export const Clothing = ({ brand, fonts }) => {
       <p role={message.error ? 'alert' : 'status'} className={`mockup__status${message.error ? ' mockup__status--error' : ''}`}>{message.text}</p>
       <div className="mockup__footer">
         <span className="mockup__hint">{project.mode === 'flat' ? 'Parallel views from the same 3D model · choose a view above' : 'Drag to turn the garment · scroll or pinch to zoom'}</span>
-        <span className="mockup__credits"><span>Model: <a href={APPAREL_ASSET.source} target="_blank" rel="noopener noreferrer">{APPAREL_ASSET.title}</a>, {APPAREL_ASSET.author} · {APPAREL_ASSET.license}</span></span>
+        <span className="mockup__credits"><span>Model: <a href={asset.source} target="_blank" rel="noopener noreferrer">{asset.title}</a>, {asset.author} · {asset.license}</span></span>
       </div>
     </section>
 
@@ -208,28 +215,25 @@ export const Clothing = ({ brand, fonts }) => {
       <StudioTabs label="Clothing tasks" idPrefix="apparel" value={section} onChange={setSection} tabs={[{ id: 'product', label: 'Product' }, { id: 'configure', label: 'Configure' }, { id: 'artwork', label: 'Artwork', count: unplaced.length }, { id: 'review', label: 'Review' }]} />
       <fieldset className="apparel__fieldset" disabled={exporting}>
       <div role="tabpanel" id="apparel-panel-product" aria-labelledby="apparel-tab-product" hidden={section !== 'product'}>
-        <section><h2>Garment library</h2><p className="field__hint">Imported 3D garments, with model-rendered previews. Switch between 3D and 2D views while keeping the same artwork.</p>
-          <ModelCatalog items={garments} value={project.product} onChange={(id) => change((next) => ({ ...next, product: id }))} preferenceKey="brandkit-apparel-catalogue/1" noun={['garment', 'garments']} all="All garments" placeholder="Search hoodie, tee, cap…" label="Garment library" />
-        </section>
-        {designs.length > 0 && <section>
-          <h2>Brand designs</h2>
-          <div className="mockup__designs">{designs.map((design) => <button key={design.id} type="button" className="mockup__design" aria-pressed={project.design === design.id} onClick={() => applyDesign(design)}><strong>{design.label ?? design.id}</strong>{design.description && <span>{design.description}</span>}</button>)}</div>
-          <p className="field__hint">Designs {brand.name} defines for its clothing. Change anything below to adapt one; Undo goes back.</p>
-        </section>}
+        <DesignLibrary brand={brand} kind="clothing" designs={designs} examples={apparelExamples(brand, logos)} value={project.design} onChoose={applyDesign} />
+        <details className="mockup__more"><summary>Garment library</summary><section><p className="field__hint">Switch garments to keep your layers at their current widths. Check Artwork for placements that no longer fit.</p>
+          <ModelCatalog items={garments} value={project.product} onChange={(id) => change((next) => changeGarment(next, id))} preferenceKey="brandkit-apparel-catalogue/1" noun={['garment', 'garments']} all="All garments" placeholder="Search hoodie, polo, T-shirt…" label="Garment library" />
+        </section></details>
+        {openManual && <details className="mockup__more"><summary>Uniform reference</summary><section>
+          <p className="field__hint">Compare the position of badges on jackets, hats and sleeves in the 1977 Province manual.</p>
+          <button type="button" className="link" onClick={() => openManual('general', 'G15')}>Uniform insignia · G15</button>
+        </section></details>}
+
       </div>
 
       <div role="tabpanel" id="apparel-panel-configure" aria-labelledby="apparel-tab-configure" hidden={section !== 'configure'}>
+        <BackgroundPicker brand={brand} value={project.backdrop} onChange={(backdrop) => change((state) => ({ ...state, backdrop }))} />
         <section>
           <h2>Colour and fit</h2>
-          <label className="field"><span className="field__label">Preview size</span><select aria-label="Garment size" value={project.size} onChange={(event) => change((next) => ({ ...next, size: event.target.value }))}>{Object.keys(APPAREL_SIZES).map((size) => <option key={size}>{size}</option>)}</select><span className="field__hint">Scaled from the author’s one reference mesh: visual sizes, not supplier grading. Artwork keeps its size in millimetres.</span></label>
+          <label className="field"><span className="field__label">Preview size</span><Select aria-label="Garment size" value={project.size} onChange={(size) => change((next) => ({ ...next, size }))} options={Object.keys(APPAREL_SIZES)} /><span className="field__hint">Size changes scale the garment preview. Artwork keeps its dimensions in millimetres. Confirm sizing with the supplier.</span></label>
           <span className="field__label">Garment colour <code>{project.colour.toUpperCase()}</code></span>
           <Swatches label="Garment colour" colours={swatches} value={project.colour} onPick={(colour) => change((next) => ({ ...next, colour }))} />
-          <p className="mockup__note"><strong>Decoration areas follow the garment</strong>Chest artwork stays clear of the centre zip; back artwork starts below the hood. Each design follows the imported surface in 3D and 2D.</p>
-        </section>
-        <section>
-          <h2>Scene</h2>
-          <Segmented label="Backdrop" value={project.backdrop} onChange={(next) => change((state) => ({ ...state, backdrop: next }))} options={Object.entries(BACKDROP_LABELS).map(([value, label]) => ({ value, label }))} />
-          <p className="field__hint">Behind the garment on the stage and in every export. Vehicles has the same backdrops.</p>
+          <p className="mockup__note"><strong>Decoration areas follow the garment</strong>{Object.values(areas).map((area) => area.label).join(' · ')}</p>
         </section>
       </div>
 
@@ -238,7 +242,7 @@ export const Clothing = ({ brand, fonts }) => {
           <div className="mockup__heading"><h2>Artwork layers</h2><button type="button" className="button button--quiet" disabled={!logos.length || project.layers.length >= 24} onClick={addLayer}>+ Add layer</button></div>
           {!logos.length && <p className="mockup__note">The open brand has no supported logo artwork. Open a brand with an approved logo to add decoration.</p>}
           <div className="mockup__layers" role="list" aria-label="Garment artwork layers">{project.layers.map((layer) => <div role="listitem" key={layer.id} className={`mockup__layer apparel__layer${selected?.id === layer.id ? ' is-selected' : ''}`}>
-            <button type="button" className="apparel__layer-select" aria-pressed={selected?.id === layer.id} onClick={() => change((next) => ({ ...next, selectedLayerId: layer.id }), false)}><strong>{layer.name}</strong><small>{areas[layer.area].label} · {rounded(layer.widthMm)} mm{!apparelLayerStatus(project, layer).placed ? ' · unplaced' : ''}{layer.locked ? ' · Locked' : ''}</small></button>
+            <button type="button" className="apparel__layer-select" aria-pressed={selected?.id === layer.id} onClick={() => selectLayer(layer)}><strong>{layer.name}</strong><small>{apparelAreaLabel(project.product, layer.area)} · {rounded(layer.widthMm)} mm{!apparelLayerStatus(project, layer).placed ? ' · unplaced' : ''}{layer.locked ? ' · Locked' : ''}</small></button>
             <button type="button" className="apparel__layer-toggle" aria-label={`${layer.visible ? 'Hide' : 'Show'} ${layer.name}`} aria-pressed={layer.visible} title={layer.visible ? 'Visible' : 'Hidden'} onClick={() => toggleLayer(layer.id, 'visible')}>{layer.visible ? '◉' : '○'}</button>
             <button type="button" className="apparel__layer-toggle" aria-label={`${layer.locked ? 'Unlock' : 'Lock'} ${layer.name}`} aria-pressed={layer.locked} title={layer.locked ? 'Locked' : 'Unlocked'} onClick={() => toggleLayer(layer.id, 'locked')}>{layer.locked ? 'Locked' : 'Lock'}</button>
           </div>)}</div>
@@ -249,19 +253,22 @@ export const Clothing = ({ brand, fonts }) => {
           {selected.locked && <p className="mockup__note">This layer is locked. Unlock it to change its placement or artwork.</p>}
           {!placementState.placed && <div role="status" className="mockup__warning"><p>{placementState.reason}</p></div>}
           <label className="field"><span className="field__label">Layer name</span><input aria-label="Layer name" type="text" maxLength={80} value={selected.name} disabled={selected.locked} onChange={(event) => updateLayer({ name: event.target.value })} /></label>
-          <label className="field"><span className="field__label">Brand artwork</span><select aria-label="Garment brand artwork" value={selected.logo} disabled={selected.locked} onChange={(event) => { const logo = logos.find((entry) => entry.id === event.target.value); updateLayer({ logo: logo.id, aspect: layerAspect(logo) }, true) }}>{logos.map((logo) => <option key={logo.id} value={logo.id}>{logo.label}</option>)}</select></label>
+          <label className="field"><span className="field__label">Brand artwork</span><Select aria-label="Garment brand artwork" value={selected.logo} disabled={selected.locked} onChange={(id) => { const logo = logos.find((entry) => entry.id === id); updateLayer({ logo: id, aspect: layerAspect(logo) }, true) }} options={logos.map((logo) => ({ value: logo.id, label: logo.label }))} /></label>
           <div className="mockup__grid2">
-            <label className="field"><span className="field__label">Decoration area</span><select aria-label="Decoration area" value={selected.area} disabled={selected.locked} onChange={(event) => setArea(event.target.value)}>{Object.entries(areas).map(([id, area]) => <option key={id} value={id}>{area.label}</option>)}</select></label>
-            <label className="field"><span className="field__label">Method</span><select aria-label="Decoration method" value={selected.method} disabled={selected.locked} onChange={(event) => updateLayer({ method: event.target.value })}>{Object.entries(APPAREL_METHODS).map(([id, label]) => <option key={id} value={id}>{label}</option>)}</select></label>
-            <Numeric label="Artwork width" value={selected.widthMm} min={20} max={400} disabled={selected.locked} onChange={(widthMm) => updateLayer({ widthMm }, true)} />
+            <label className="field"><span className="field__label">Decoration area</span><Select aria-label="Decoration area" value={selected.area} disabled={selected.locked} onChange={setArea} placeholder="Choose a new area" options={Object.entries(areas).map(([value, area]) => ({ value, label: area.label }))} /></label>
+            <label className="field"><span className="field__label">Method</span><Select aria-label="Decoration method" value={selected.method} disabled={selected.locked} onChange={(method) => updateLayer({ method })} options={Object.entries(APPAREL_METHODS).map(([value, label]) => ({ value, label }))} /></label>
+            {areas[selected.area] && <>
+            <Numeric label="Artwork width" step={0.1} value={selected.widthMm} min={10} max={600} disabled={selected.locked} onChange={(widthMm) => updateLayer({ widthMm }, true)} />
             <div className="field"><span className="field__label">Artwork height</span><output className="apparel__dimension">{rounded(selected.widthMm / selected.aspect)} <span>mm</span></output></div>
             <Numeric label="Horizontal offset" value={selected.xMm} min={-160} max={160} disabled={selected.locked} onChange={(xMm) => updateLayer({ xMm }, true)} />
             <Numeric label="Vertical offset" value={selected.yMm} min={-170} max={170} disabled={selected.locked} onChange={(yMm) => updateLayer({ yMm }, true)} />
             <Numeric label="Artwork rotation" value={selected.rotation} min={-180} max={180} suffix="°" disabled={selected.locked} onChange={(rotation) => updateLayer({ rotation }, true)} />
+            </>}
           </div>
-          <p className="field__hint">{rounded(selected.widthMm)} × {rounded(selected.widthMm / selected.aspect)} mm on the {project.size} preview, proportions kept: a visual mockup, not a supplier print specification.</p>
+          {areas[selected.area] && <p className="field__hint">Available area {areas[selected.area].width} × {areas[selected.area].height} mm. Offsets start at its centre. A patch adds a 5 mm border.</p>}
+          <p className="field__hint">{rounded(selected.widthMm)} × {rounded(selected.widthMm / selected.aspect)} mm on the {project.size} preview. Confirm the print size with your supplier.</p>
           <div className="mockup__row">
-            <button type="button" className="button button--quiet" disabled={selected.locked} onClick={() => updateLayer({ xMm: 0, yMm: 0, rotation: 0 }, true)}>Centre</button>
+            {areas[selected.area] && <button type="button" className="button button--quiet" disabled={selected.locked} onClick={() => updateLayer({ xMm: 0, yMm: 0, rotation: 0 }, true)}>Centre</button>}
             <button type="button" className="button button--quiet" onClick={duplicate} disabled={project.layers.length >= 24}>Duplicate</button>
             <button type="button" className="button button--quiet" onClick={() => moveLayer(-1)} disabled={selected.locked || project.layers[0]?.id === selected.id}>Move down</button>
             <button type="button" className="button button--quiet" onClick={() => moveLayer(1)} disabled={selected.locked || project.layers.at(-1)?.id === selected.id}>Move up</button>
@@ -275,11 +282,11 @@ export const Clothing = ({ brand, fonts }) => {
         <MockupProjects brandId={brand.id} kind="apparel" project={project} resetKey={projectBinding} disabled={exporting} onOpen={openProject} onStatus={status} defaultName={`${brand.name} clothing`} />
         <section>
           <h2>Design handoff</h2>
-          <dl className="apparel__spec"><div><dt>Garment</dt><dd>{product.label}</dd></div><div><dt>Preview size / colour</dt><dd>{project.size} / {project.colour.toUpperCase()}</dd></div><div><dt>Artwork</dt><dd>{project.layers.length} {project.layers.length === 1 ? 'layer' : 'layers'} · {project.layers.filter((layer) => layer.visible).length} visible</dd></div><div><dt>Model</dt><dd>{APPAREL_ASSET.author} · {APPAREL_ASSET.license} · v{project.assetVersion}</dd></div></dl>
-          {unplaced.length > 0 && <div className="mockup__warning"><p>{unplaced.length} retained {unplaced.length === 1 ? 'layer needs' : 'layers need'} placement before exporting the design.</p></div>}
-          <p className="field__hint">Export a sheet with rendered front and back views and each artwork layer’s size and method.</p>
+          <ReviewSummary layers={project.layers} unplaced={unplaced} onArtwork={() => { selectLayer(unplaced[0]); setSection('artwork') }}
+            details={[['Garment', product.label], ['Preview size / colour', `${project.size} / ${project.colour.toUpperCase()}`], ['Background', backgroundLabel(project.backdrop)], ['Model', `${asset.author} · ${asset.license}`]]} />
+          <p className="field__hint">The SVG includes front and back views, any decorated sleeves, and a list of layers with dimensions and methods.</p>
           <button type="button" className="button" disabled={!modelReady} onClick={exportReview}>Export review sheet</button>
-          <p className="field__hint">This is a visual approval aid. The model is not a supplier SKU; confirm the actual garment, print limits and embroidery digitization before production.</p>
+          <p className="field__hint">Use this sheet for visual approval. Confirm the garment, print limits and embroidery digitization before production.</p>
         </section>
       </div>
       </fieldset>

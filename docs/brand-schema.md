@@ -4,8 +4,7 @@ One JSON document is a whole identity. brandkit draws every file of a kit from i
 symbols, patterns, icons, templates, the brand guide, logo sheets, web files. Worked examples
 are in this repository:
 
-- [`brands/northwind/brand.json`](../brands/northwind/brand.json): made by the starter
-  (`npm run make:example`), which is also what the app's **New brand** does.
+- [`brands/northwind/brand.json`](../brands/northwind/brand.json): built with the same starter as **New brand**, then extended with maps, pattern collections and [12 mockups](examples.md) by `npm run make:example`.
 - First Form (`firstform`, made in the 1stform/design-system repository and published as a pack
   with each release): its symbol is `paths` (the cube-F mark's two polygons, with `microPaths`
   that widen the channel between them), and its wordmark is two outlined lines.
@@ -27,6 +26,28 @@ Copy can refer to the definition with `{placeholders}`: `{name}`, `{upperName}`,
 `{displayVersion}`, `{copy.tagline}`, `{symbol.viewBox.2}`, `{lockup.iconHeight}`,
 `{derived.diameter}`, `{derived.gap}`, `{derived.dotCount}`, `{derived.rows}`, `{fonts.body.label}`…
 An unknown placeholder is left as written, so a typo shows on the page.
+
+## Workspace visibility
+
+**Edit brand → Sections** controls authoring tools for the current brand. Use **Save in this browser** to keep changes. **Use automatic visibility** removes all overrides. The settings also travel with `brand.json`.
+
+```json
+"workspaceSections": { "vehicles": true, "clothing": false }
+```
+
+Each optional entry is a boolean. A value of `true` lets someone start in an empty tool. A value of `false` hides it while preserving its data. Omit a key to follow the brand’s content.
+
+| Key | Shown automatically for |
+| --- | --- |
+| `guide` | Brand guide pages or reference sheets |
+| `vehicles` | Vehicle liveries or a local vehicle draft |
+| `clothing` | Apparel designs or a local clothing draft |
+| `devices` | Device mockups, custom frames or a local device draft |
+| `products` | A product family with items |
+| `documents` | Documents, a documentation profile or publications |
+| `web` | Web configuration |
+
+Client pack also needs a second available brand. Shared views ignore browser drafts, omit empty product setup and only allow their existing read-only sections. These preferences control navigation. They do not remove files or protect confidential content.
 
 ## Identity
 
@@ -920,6 +941,21 @@ sources into this schema (the test fixture `test/fixtures/ddcnorth/`).
 
 ## Guide
 
+The interactive viewer links artwork to the matching component using the page's source elements.
+Additional links set through **Setup → Guides → Link components** live in `guide.componentLinks`.
+Keys combine a book and viewer page ID. Values hold the destination section, kind and ID.
+For example, the following connects page 7 to a saved design and the tractor and trailer study.
+
+```json
+"componentLinks": {
+  "guide/guide-07": ["vehicles/item/highway-fleet", "vehicles/study/semi"]
+}
+```
+
+A sheet uses its own ID, such as `sheets/logo-sheet-01`. The viewer skips hidden sections and unavailable IDs.
+Numbered guide page IDs follow page order. Check added links after reordering pages.
+The app draws the interactive controls over the page. Its printed artwork and downloaded page files remain unchanged.
+
 ```json
 "guide": {
   "width": 1440, "height": 1020,
@@ -1146,31 +1182,38 @@ an interpolate expression), `README.md`, `preview-<theme>.svg`, `icons/<id>.svg`
 
 ## Vehicles
 
-The **Vehicles** tab puts a brand on brandkit's vehicles: a crew-cab pickup (`pickup`), a
-hatchback (`shc`) and two SUVs (`suv`, `compact`). The procedural work trucks (`truck-canopy`,
-`truck-service`) remain valid in a livery for designs made with them, but new designs use the
-imported models. The vehicles are brandkit's; a brand describes only what goes on them, as
-**liveries** in `vehicles.liveries`. The tab lists them under **Brand designs** and opens a new
-mockup on the first.
+The **Vehicles** tab puts a brand on brandkit's vehicles: a Sprinter study (`sprinter-144`), a Model 3 study (`model-3`), a crew-cab pickup (`pickup`), a
+hatchback (`shc`) and two SUVs (`suv`, `compact`). Four freight studies cover a tractor, trailer, coupled rig and box truck.
+The [1977 studies](vehicles.md#the-1977-vehicle-manuals) add `g16-van`, `g17-pickup`, `g17-sedan`,
+`g17-box`, `v15-trailer`, `v15-flatbed`, `v16-backhoe`, `v17-compressor`, `v17-grader` and `v17-crawler`.
+The period presets also use `semi` and `tractor`. A saved project can include a `manualView`
+from that model’s drawing list. The camera accepts a perspective `fov` of 10–80 degrees,
+a signed `hitch` of up to 65 degrees for the coupled rig, or an orthographic detail `frame`
+with `x`, `y`, `width` and `height` in metres. Older projects keep their previous defaults.
+**Product → Configurable work trucks** adds generic canopy and service trucks. The brand stores its
+designs as **liveries** in `vehicles.liveries`. Look for them under **Brand designs**.
+
+**Review → Save to guides** records a complete `project` on the livery with the matching model ID,
+layered artwork, configuration, finish, wrap, backdrop, camera and an optional `preview` image on the livery.
+The compact format below remains available for directly authored designs. A saved project takes precedence
+over compact lettering and placement fields.
 [vehicles.md](vehicles.md) is the full guide: making a brand's vehicle artwork, placing lettering,
 and adding vehicles to brandkit.
 
 ```json
 "vehicles": {
   "liveries": [{
-    "id": "service-truck",
-    "label": "Service truck",
-    "description": "Canopy truck as lettered in the fleet.",
-    "model": "truck-canopy",
-    "paint": "white",
-    "backdrop": "outdoor",
-    "wrap": { "coverage": "rear", "file": "artwork/vehicle/canopy-wrap.svg", "mirror": true },
-    "lettering": { "file": "artwork/vehicle/door-lettering.svg" },
+    "id": "field-service",
+    "label": "Field service",
+    "description": "Pickup with fleet lettering on both doors",
+    "model": "pickup",
+    "paint": "#ffffff",
+    "wrap": { "coverage": "rear", "graphic": "sweep", "colours": ["#1f4e46", "#cfe4dc"] },
+    "lettering": { "fleet": { "logo": "northwind/horizontal/ink" } },
     "placements": {
-      "left": { "u": 0, "v": 0, "width": 1.9, "rotation": 0 },
-      "right": { "u": 0, "v": 0, "width": 1.9, "rotation": 0 }
-    },
-    "area": "left"
+      "left": { "u": 0, "v": 0, "width": 0.98, "rotation": 0 },
+      "right": { "u": 0, "v": 0, "width": 0.98, "rotation": 0 }
+    }
   }]
 }
 ```
@@ -1178,9 +1221,9 @@ and adding vehicles to brandkit.
 | Key | What it is |
 | --- | --- |
 | `id`, `label`, `description` | The livery's id (lower-case, digits, hyphens) and how the tab names and describes it. |
-| `model` | `pickup`, `shc`, `suv` or `compact`; legacy `truck-canopy` or `truck-service`. |
+| `model` | `pickup`, `sprinter-144`, `model-3`, `shc`, `suv`, `compact`, `semi`, `tractor`, `trailer` or `box-truck`. Generic work trucks use `truck-canopy` or `truck-service`. |
 | `paint` | The body colour: a colour key or role of the brand, or `#rrggbb`. Default white. |
-| `backdrop` | `studio` (default), `dark`, `brand` or `outdoor`. |
+| `backdrop` | `studio` (default), `dark`, `brand`, `outdoor`, `transparent` or a six-digit hex colour such as `#e4ebf2`. |
 | `wrap` | `coverage` (`none`, `sides`, `rear` for the rear half: the canopy or service body on a truck, `full`) and one source: `file` (the brand's own artwork), `graphic` (`sweep`, `chevrons`, `stripes`, `two-tone`) with two `colours`, or `pattern` (an id in `patterns`). Optional `scale` (1–4), `offsetU` and `offsetV` (−1 to 1), `mirror` (default true: the right side mirrors the design so it leads from the front; set it false for artwork built from a logo, which is never flipped). |
 | `lettering` | What sits on top of the wrap: `file`, `logo` (a logo id as the tab lists it, such as `apex-horizontal/full-colour`) or `fleet` (`{ "logo", "tagline", "website" }`). |
 | `placements` | Where the lettering goes, by area: `u` across and `v` up from the area's centre, `width`, all in metres on the vehicle as shown, and `rotation` in degrees. The pickup has `left`, `right` (the cab), `left-bed`, `right-bed`, `hood` and `rear`; the cars have `left`, `right`, `hood` and `rear`; the legacy trucks have `left` and `right` (the doors), `left-body` and `right-body` (canopy or service body), `hood` and `rear`. A placement too large for its area is made to fit. |
@@ -1195,8 +1238,8 @@ no external references. A livery is checked with the rest of the brand (`brandki
 
 ## Clothing
 
-The **Clothing** tab puts a brand on brandkit's garments (for now one: a fitted zip hoodie,
-`zip-hoodie`). The garments are brandkit's; a brand describes only what goes on them, as
+The **Clothing** tab offers a fitted zip hoodie, a polo shirt and a crew-neck T-shirt.
+Brandkit supplies the garments. A brand describes what goes on them as
 **designs** in `apparel.designs`, the way `vehicles.liveries` does for vehicles and
 `devices.mockups` for devices. The tab lists them under **Brand designs** and opens a new
 mockup on the first. [apparel.md](apparel.md) is the full guide.
@@ -1221,11 +1264,11 @@ mockup on the first. [apparel.md](apparel.md) is the full guide.
 | Key | What it is |
 | --- | --- |
 | `id`, `label`, `description` | The design's id (lower-case, digits, hyphens) and how the tab names and describes it. |
-| `product` | The garment: `zip-hoodie` (the default). |
+| `product` | Choose `zip-hoodie` (default), `polo` or `t-shirt`. |
 | `colour` | The garment colour: a colour key or role of the brand, or `#rrggbb`. Default navy. |
 | `size` | The preview size: `S`, `M` (default), `L`, `XL` or `XXL`. A visual scale, not supplier grading. |
-| `backdrop` | `studio` (default), `dark`, `brand` or `outdoor`, as for a livery. |
-| `layers` | Up to 24, each with an `area` (`left-chest`, `right-chest`, `back`, `left-sleeve`, `right-sleeve`), a `width` in millimetres (10 to 600), optional `x` and `y` (mm from the area's centre, within 300) and `rotation` (degrees), a `logo` (a logo id as the tab lists it; the brand's first logo where it is left out or not found), a `method` (`print`, `dtf`, `embroidery`, `patch`; default `print`) and a `name`. A layer too large for its area is made to fit. |
+| `backdrop` | `studio` (default), `dark`, `brand`, `outdoor`, `transparent` or a six-digit hex colour such as `#e4ebf2`, as for a livery. |
+| `layers` | Up to 24, each with an `area` (`left-chest`, `right-chest`, `back`, `left-sleeve`, `right-sleeve`, plus `front` on the T-shirt only), a `width` in millimetres (10 to 600), optional `x` and `y` (mm from the area's centre, within 300) and `rotation` (degrees), a `logo` (a logo id as the tab lists it; the brand's first logo where it is left out or not found), a `method` (`print`, `dtf`, `embroidery`, `patch`; default `print`) and a `name`. A layer too large for its area is made to fit. |
 
 Designs are checked with the rest of the brand (`brandkit check`).
 
@@ -1291,9 +1334,9 @@ on the Logos tab and in the kit come from defaults for every brand.
 `src/engine/guidelines.js` reads them; views, the guide and the kit go through its readers
 (`aboutOf`, `socialOf`, `storyOf`, `colourNote`, `imageryOf`, `misuseOf`, `typeScale`) rather
 than the raw keys. Text fields take the same `{placeholders}` as other copy (`{name}`,
-`{derived.dotCount}`…). The starter (and so northwind) writes placeholder content for each, with
-`[placeholder]` wherever a fact would otherwise be invented and every address on example.com;
-`createStarterBrand({ …, guidelines: false })` leaves it out.
+`{derived.dotCount}`…). The starter leaves unknown facts in square brackets and uses example.com addresses.
+Northwind adds a fictional mission, logo story and press answers to show how finished copy reads.
+Use `createStarterBrand({ …, guidelines: false })` to omit the starter guidelines.
 
 Where it shows: the Overview (about, story, social profiles, press and contact, type weights and
 scale), Colour (each colour's note and its shades), Logos (how to use on photographs, how not to

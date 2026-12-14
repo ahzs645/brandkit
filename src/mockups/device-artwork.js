@@ -25,9 +25,17 @@ export const logoFor = (logos, ground, wide) => {
   return close.find((logo) => (wide ? /horizontal/.test(logo.id) : /stacked/.test(logo.id))) ?? close[0]
 }
 
+// If the brand has only dark or only light logos, choose a contrasting
+// neutral for generated examples. Leave authored paint and artwork alone.
+export const legibleGround = (logos, ground) => {
+  const ink = logoFor(logos, ground, true)?.ink
+  if (!isHex(ink) || contrast(ink, ground) >= 3) return ground
+  return contrast(ink, '#ffffff') > contrast(ink, '#16181c') ? '#ffffff' : '#16181c'
+}
+
 /** A brand screen for a `width` × `height` screen, as an image address; null without a logo. */
 export const brandScreen = ({ logos, ground = '#16181c', width, height }) => {
-  const fill = isHex(ground) ? ground : '#16181c'
+  const fill = legibleGround(logos ?? [], isHex(ground) ? ground : '#16181c')
   const logo = logoFor(logos ?? [], fill, width > height * 1.1)
   let art = ''
   if (logo) {

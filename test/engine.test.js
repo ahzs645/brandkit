@@ -184,3 +184,12 @@ test('a favicon and app icon can use a small further symbol instead of the brand
   assert.match(appIconSvg({ brand }), /scale\(8\) translate\(-10 -20\)/)
   assert.ok(validateBrand({ ...brand, web: { ...brand.web, favicon: { symbol: 'missing' } } }).some((problem) => problem.includes('web.favicon.symbol')))
 })
+
+test('a restricted family kit omits the standalone symbol and locks the approved ground', async () => {
+  const { indexHtml } = await import('../src/engine/web.js')
+  const restricted = { ...brand, logoPolicy: { standaloneSymbol: false, allowInheritedColour: false } }
+  const html = indexHtml({ brand: restricted }, [])
+  assert.doesNotMatch(html, /<option value="symbol">/i)
+  assert.match(html, /<select id="background" disabled>/)
+  assert.match(indexHtml({ brand }, []), /<option value="symbol">/i)
+})

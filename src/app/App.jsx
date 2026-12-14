@@ -1,6 +1,8 @@
 // brandkit's app: pick or open a brand, look through it, fill in its templates, read its guide,
 // and download the whole kit. Everything is made in the browser from the brand's definition.
 
+import { studyForTemplate, pickupExample } from '../mockups/province-fleet.js'
+import { hasProvinceFleet } from '../engine/workspace-sections.js'
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { loadBrandFonts } from '../fonts/provider.js'
 import { STARTER_FONTS } from '../engine/starter.js'
@@ -27,17 +29,20 @@ import { motionUrl, viewOrOverview } from './motion.js'
 import { hasMaps } from '../engine/maps.js'
 import { hasDepartments } from './affiliation.js'
 import { patternLibrary } from '../engine/pattern-catalog.js'
-import { hasProducts } from '../engine/products.js'
+import { workspaceEnabled } from './sections.js'
 import { imageryOf } from '../engine/guidelines.js'
 import { loadExtension } from '../extensions/index.js'
 import { BrandEditor } from './views/BrandEditor.jsx'
 import { NewBrand } from './views/NewBrand.jsx'
 import { ManualSources } from './views/Sources.jsx'
 import { BrandLogo, MenuLogo, Segmented } from './ui.jsx'
+import './views/setup.css'
+import { SectionDirectory } from './SectionDirectory.jsx'
 import { BrandMenu, MoreMenu } from './BrandMenu.jsx'
 import { isSharedView, Shared, SHARED_VIEWS, ShareDialog, SharedMark } from './share.jsx'
 
 // The guide pulls in the manual viewer; the manual library pulls in 156 pages' worth of data.
+const Setup = lazy(() => import('./views/Setup.jsx').then(module => ({ default: module.Setup })))
 const Guide = lazy(() => import('./views/Guide.jsx').then((module) => ({ default: module.Guide })))
 const Manuals = lazy(() => import('./views/Manuals.jsx').then((module) => ({ default: module.Manuals })))
 const TemplatePrinter = lazy(() => import('./views/TemplatePrinter.jsx').then((module) => ({ default: module.TemplatePrinter })))
@@ -90,7 +95,7 @@ const VIEWS = [
   { id: 'kit', label: 'Download kit' }
 ]
 // The workshop's views, in the masthead's ⋯ menu rather than the tabs.
-const OTHER_VIEWS = [{ id: 'brands', label: 'Brands' }, { id: 'brand', label: 'Edit brand' }, { id: 'new', label: 'New brand' }, { id: 'manuals', label: 'Manual library' }]
+const OTHER_VIEWS = [{ id: 'brands', label: 'Brands' }, { id: 'brand', label: 'Edit brand' }, { id: 'setup', label: 'Setup' }, { id: 'new', label: 'New brand' }, { id: 'manuals', label: 'Manual library' }]
 const ALL_VIEWS = [...VIEWS, ...OTHER_VIEWS].map((view) => view.id)
 
 // A shared link (see ./share.jsx) is read once, on arrival, and kept in the address from then on.
@@ -106,23 +111,27 @@ const OPEN_VIEWS = SHARED ? SHARED_VIEWS : ALL_VIEWS
 const hasPatterns = (brand) => { try { return patternLibrary(brand).patterns.length > 0 } catch { return false } }
 // Until the brand arrives only the tabs every brand has are shown, so the row does not fill with
 // tabs the brand turns out not to have and then lose them.
-const ALWAYS = ['overview', 'logos', 'colour', 'templates', 'documents', 'web', 'kit']
-const offers = (view, { brand, motionLink, extensionView }) => {
+const ALWAYS = ['overview', 'logos', 'colour', 'kit']
+const PRIMARY = [...ALWAYS, 'typography', 'templates', 'guide', 'vehicles', 'clothing', 'devices']
+const offers = (view, { brand, motionLink, extensionView, hasProvider, shared = SHARED }) => {
   if (!brand) return ALWAYS.includes(view)
   switch (view) {
     case 'motion': return Boolean(motionLink)
     case 'organization': return hasDepartments(brand)
     case 'patterns': return hasPatterns(brand)
     case 'revisions': return Boolean(brand.revisions?.length)
-    // A family can be started on any brand that can be edited here; a shared view shows one that exists.
-    case 'products': return hasProducts(brand) || (!SHARED && Boolean(brand))
-    case 'guide': return Boolean(brand.guide?.pages?.length)
+    case 'templates': return Boolean(brand.templates?.length)
+    case 'pack': return !shared && hasProvider && workspaceEnabled(brand, 'documents')
+    case 'products':
+    case 'web':
+    case 'documents':
+    case 'devices':
+    case 'vehicles':
+    case 'clothing': return workspaceEnabled(brand, view, shared)
+    case 'guide': return workspaceEnabled(brand, 'guide', shared)
     // The printer is for card designs: a brand with a printer package (a card set up) has it.
     case 'printer': return Boolean(brand.printer?.packages?.length)
     case 'extension': return extensionView !== null
-    // A logo to put on the car: a family, or a signature not set for one department.
-    case 'vehicles':
-    case 'clothing': return Boolean(brand.families?.length || brand.signatures?.some((signature) => !signature.departmental))
     // Like the brand site's Imagery section: shown when the brand says how it uses pictures.
     case 'imagery': return imageryOf(brand).given
     case 'typography': return Object.keys(brand.fonts ?? {}).length > 0
@@ -175,6 +184,8 @@ const useWebFonts = (brand, source) => {
 }
 
 export const App = () => {
+  const [inspection, setInspection] = useState(null)
+  const [requestedStudy, setRequestedStudy] = useState(null)
   const [view, setView] = useState(() => (OPEN_VIEWS.includes(params().get('view')) ? params().get('view') : 'overview'))
   // A proposed revision, shown everywhere in place of the approved identity while it is chosen.
   const [revisionId, setRevisionId] = useState(() => (SHARED ? null : params().get('revision')))
@@ -297,6 +308,7 @@ export const App = () => {
 
   const select = useCallback(async (id, { keepView = false } = {}) => {
     setError(null)
+    setInspection(null)
     if (!keepView) setRevisionId(null)
     try {
       const notices = []
@@ -310,7 +322,7 @@ export const App = () => {
       if (notices.length) setError(notices.join(' '))
       // On arrival the address may point into a guide or manual; a later switch of brand starts fresh.
       // A shared link drops anything it does not offer (a revision, a view of the workshop).
-      writeUrl({ brand: next.brand.id, ...(SHARED && { revision: null, view: view === 'overview' ? null : view }) }, { keep: keepView ? ['book', 'page', 'guide', 'template', 'signature', 'study', 'pattern', 'connected', 'builder'] : [] })
+      writeUrl({ brand: next.brand.id, ...(SHARED && { revision: null, view: view === 'overview' ? null : view }) }, { keep: keepView ? ['book', 'page', 'guide', 'template', 'signature', 'study', 'pattern', 'connected', 'builder', 'section', 'find', 'product'] : [] })
       if (!SHARED) try { localStorage.setItem('brandkit:last', next.brand.id) } catch { /* fine */ }
     } catch (problem) {
       setError(problem.message)
@@ -379,6 +391,7 @@ export const App = () => {
   const activeRevision = revisions.some((entry) => entry.id === revisionId) ? revisionId : null
   const brand = useMemo(() => (base && activeRevision ? withRevision(base, activeRevision) : base), [base, activeRevision])
   const chooseRevision = (id) => {
+    setInspection(null)
     setRevisionId(id || null)
     writeUrl({ revision: id || null }, { keep: ['view'] })
   }
@@ -408,23 +421,66 @@ export const App = () => {
   const extensionView = extension.id === (brand?.extension ?? null) ? extension.value?.view ?? null : undefined
   const ExtensionView = useMemo(() => (extensionView ? lazy(extensionView.load) : null), [extensionView])
 
-  const go = (next) => {
+  const go = (next, options = {}) => {
+    setInspection(null)
     setView(next)
-    writeUrl({ view: next === 'overview' ? null : next })
+    writeUrl({ view: next === 'overview' ? null : next, ...options })
     globalThis.scrollTo?.({ top: 0 })
   }
   // Motion only exists for a brand (or a chosen revision) with a motion library: arriving on it, or
   // switching brand or revision while on it, without one goes to the overview.
   const motionLink = brand ? motionUrl(brand, source) : undefined
-  // On a phone the tab row scrolls: the current tab is brought into it.
-  useEffect(() => { tabs.current?.querySelector('[aria-current="page"]')?.scrollIntoView?.({ inline: 'center', block: 'nearest' }) }, [view, brand?.id])
-  const available = useMemo(() => new Set(TABS.map((entry) => entry.id).filter((id) => offers(id, { brand, motionLink, extensionView }))), [brand, motionLink, extensionView])
+  // Keep the selected tab in view on rotation or resize without scrolling the page.
+  useEffect(() => {
+    const row = tabs.current?.querySelector('.tabs')
+    const current = row?.querySelector('[aria-current="page"]')
+    if (!current) return
+    const centre = () => {
+      const tab = current.getBoundingClientRect()
+      const bounds = row.getBoundingClientRect()
+      row.scrollLeft += tab.left - bounds.left + (tab.width - bounds.width) / 2
+    }
+    centre()
+    if (typeof ResizeObserver === 'undefined') return
+    const observer = new ResizeObserver(centre)
+    observer.observe(row)
+    return () => observer.disconnect()
+  }, [view, brand?.id])
+  const providers = brandIds.filter((id) => devSession() || !offered.some((entry) => entry.id === id))
+  const hasProvider = providers.some((id) => id !== brand?.id)
+  const available = useMemo(() => new Set(TABS.map((entry) => entry.id).filter((id) => offers(id, { brand, motionLink, extensionView, hasProvider }))), [brand, motionLink, extensionView, hasProvider])
+  const entries = TABS.filter(({ id }) => available.has(id) && (id !== 'extension' || extensionView)).map((entry) => ({
+    ...entry,
+    label: entry.id === 'extension' ? extensionView.label : entry.id === 'organization' ? unitsLabel(brand) : entry.id === 'products' ? brand.products?.label ?? entry.label : entry.label
+  }))
   useEffect(() => {
     if (brand && (viewOrOverview(view, motionLink) !== view || TABS.some((entry) => entry.id === view) && !available.has(view))) go('overview')
   }, [brand, motionLink, view, available])
 
+  // Only a deliberate click starts an editable copy. Return to the exact page or filtered list.
+  const inspecting = inspection?.brand === brand?.id && inspection?.target.view === view ? inspection : null
+  const example = inspecting?.target.design || inspecting?.target.study ? inspecting.target : null
+  const inspect = (target) => {
+    if (!available.has(target.view)) return
+    const origin = { view, ...Object.fromEntries(params()) }
+    const label = view === 'setup' ? 'Guides' : view === 'manuals' ? 'Manual' : view === 'templates' ? 'Templates' : view === 'overview' ? 'Overview' : 'Brand guide'
+    const key = { templates: 'template', patterns: 'pattern', products: 'product', logos: 'logo' }[target.view]
+    go(target.view, key && target.id ? { [key]: target.id } : {})
+    setInspection({ brand: brand.id, target, origin, label })
+  }
+  const openSetup = (section) => go('setup', { section })
+
   // Between a brand and its manuals: a template's source page, and back from a page to a template.
+  // A manual action is consumed once. Revisiting a URL must never replace a draft.
+  const openStudy = (model) => {
+    setRequestedStudy({ model, brand: brand.id })
+    go('vehicles')
+  }
+  useEffect(() => {
+    if (view !== 'vehicles' || requestedStudy?.brand !== brand?.id) setRequestedStudy(null)
+  }, [view, brand?.id, requestedStudy])
   const openManual = (book, page) => {
+    setInspection(null)
     writeUrl({ view: 'manuals', guide: book, page })
     setView('manuals')
     globalThis.scrollTo?.({ top: 0 })
@@ -518,11 +574,12 @@ export const App = () => {
     setCurrent((state) => ({ ...state, original: structuredClone(state.brand) }))
   }
   /** Saves a changed definition (the Products editor's) as Save does an edit. */
-  const saveWith = (next) => {
-    saveBrand(next)
+  const saveWith = (next, options) => {
+    saveBrand(next, options)
     setSaved(savedBrands())
     setCurrent((state) => ({ ...state, brand: next, original: structuredClone(next) }))
   }
+  const saveSetup = SHARED || activeRevision ? null : (next) => saveWith(next, { strict: true })
   const create = (made) => {
     saveBrand(made)
     setSaved(savedBrands())
@@ -530,6 +587,9 @@ export const App = () => {
     writeUrl({ brand: made.id })
     go('overview')
   }
+  const directory = SHARED ? entries : [...entries, ...OTHER_VIEWS]
+  const activeSection = entries.find((entry) => entry.id === view)?.within ?? view
+  const primary = directory.filter((entry) => !entry.within && (PRIMARY.includes(entry.id) || entry.id === activeSection))
   const changed = useMemo(() => base && current?.original && JSON.stringify(base) !== JSON.stringify(current.original), [base, current?.original])
 
   return (
@@ -580,11 +640,16 @@ export const App = () => {
           </div>
         </div>
         )}
-        {(!SHARED || brand) && <nav ref={tabs} className="tabs" aria-label="Sections">
-          {TABS.filter((entry) => !entry.within && available.has(entry.id) && (entry.id !== 'extension' || extensionView)).map((entry) => <button key={entry.id} type="button" aria-current={view === entry.id || TABS.find((other) => other.id === view)?.within === entry.id ? 'page' : undefined} onClick={() => go(entry.id)}>{entry.id === 'extension' ? extensionView.label : entry.id === 'organization' ? unitsLabel(brand) : entry.id === 'products' ? brand.products?.label ?? entry.label : entry.label}</button>)}
-        </nav>}
+        {(!SHARED || brand) && <div ref={tabs} className="sections-row">
+          <nav className="tabs" aria-label="Sections">
+            {primary.map((entry) => <button key={entry.id} type="button"
+              aria-current={activeSection === entry.id ? 'page' : undefined}
+              onClick={() => go(entry.id)}>{entry.label}</button>)}
+          </nav>
+          {brand && <SectionDirectory entries={directory} view={view} go={go} />}
+        </div>}
       </header>
-      {sharing && base && <ShareDialog brand={base} {...shareTarget(base.id)} edited={changed} revision={brand?.revision} view={view} onClose={() => setSharing(false)} />}
+      {sharing && base && <ShareDialog starts={SHARED_VIEWS.filter((id) => offers(id, { brand: base, motionLink: motionUrl(base, source), shared: true }))} brand={base} {...shareTarget(base.id)} edited={changed} revision={brand?.revision} view={view} onClose={() => setSharing(false)} />}
 
       {dragging && <div className="drop-overlay" aria-hidden="true">
         <div className="drop-overlay__panel">
@@ -599,15 +664,21 @@ export const App = () => {
       {error && <p className="notice notice--error" role="alert">{error}</p>}
 
       <main className="main">
+        {inspecting && <div className="setup-return">
+          <button type="button" className="button button--quiet" onClick={() => go(inspecting.origin.view, inspecting.origin)}>← Back to {inspecting.label}</button>
+          <strong>{inspecting.target.label}</strong>
+          {example && <span className="muted">Editing a copy. Save the mockup to keep your changes.</span>}
+        </div>}
         {!brand ? !error && !progress && <p className="muted">Loading…</p> : (
           <Suspense fallback={<p className="muted">Loading…</p>}>
-            {view === 'overview' && <Overview key={brand.id} brand={brand} base={base} fonts={fonts} source={source} revision={activeRevision} onRevision={chooseRevision} openManual={openManual} />}
+            {view === 'overview' && <Overview key={brand.id} brand={brand} base={base} fonts={fonts} source={source} revision={activeRevision} onRevision={chooseRevision} openManual={openManual}
+              openFleet={!SHARED && available.has('vehicles') && (hasProvinceFleet(brand) || brand.id==='northwind') ? () => inspect(pickupExample) : null} />}
             {view === 'revisions' && <Revisions key={brand.id} base={base} fonts={fonts} active={activeRevision} onRevision={chooseRevision} />}
             {view === 'colour' && <Colour brand={brand} />}
             {view === 'typography' && <TypographyView key={brand.id} brand={brand} source={source} />}
-            {view === 'organization' && hasDepartments(brand) && <Organization key={brand.id} brand={brand} fonts={fonts} onDocuments={() => go('documents')} onTemplates={() => go('templates')} />}
-            {view === 'logos' && <Logos brand={brand} fonts={fonts} source={source} openManual={openManual} />}
-            {view === 'products' && <Products key={`${brand.id}-${brand.revision?.id ?? ''}`} brand={brand} base={base} revision={activeRevision} fonts={fonts} editable={!SHARED} onSave={saveWith} />}
+            {view === 'organization' && hasDepartments(brand) && <Organization key={brand.id} brand={brand} fonts={fonts} onDocuments={available.has('documents') && (() => go('documents'))} onTemplates={available.has('templates') && (() => go('templates'))} />}
+            {view === 'logos' && <Logos initialLogo={params().get('logo')} brand={brand} fonts={fonts} source={source} openManual={openManual} />}
+            {view === 'products' && available.has('products') && <Products initialProduct={params().get('product')} key={`${brand.id}-${brand.revision?.id ?? ''}`} brand={brand} base={base} revision={activeRevision} fonts={fonts} editable={!SHARED} onSave={saveWith} />}
             {view === 'patterns' && <Patterns key={brand.id} brand={brand} fonts={fonts} source={source} initialPattern={params().get('pattern')} onSelect={(id) => writeUrl({ pattern: id })} onTemplate={(id) => openBuilt(brand.id, 'template', id)} />}
             {(view === 'documents' || view === 'pack') && available.has('pack') && <div className="section-switch">
               <Segmented label="Documents or client pack" value={view} onChange={go} options={[
@@ -615,35 +686,40 @@ export const App = () => {
                 { value: 'pack', label: 'Client pack', title: 'A welcome guide, quick-start sheet and brand reference for a client, built as you choose' }
               ]} />
             </div>}
-            {view === 'templates' && <div className="view">
+            {view === 'templates' && available.has('templates') && <div className="view">
               <TemplateStudio key={brand.id} brand={brand} fonts={fonts} resolveAsset={source.url} initialTemplate={params().get('template')} onSelect={(id) => writeUrl({ template: id })}
                 onPrint={SHARED || !available.has('printer') ? undefined : printTemplate} onPrinterPackage={downloadPrinterPackage} printerWebsite={{ website: brand.printer?.website }}
-              aside={(template) => (
-                <div className="template-about">
-                  {template.description && <p>{template.description}</p>}
-                  <ManualSources brand={brand} sources={template.sources} openManual={openManual} />
-                  <TemplateElements brand={brand} template={template} />
-                </div>
-              )} /></div>}
+              aside={(template) => {
+                const study = available.has('vehicles') && hasProvinceFleet(brand) && studyForTemplate(template)
+                return (
+                  <div className="template-about">
+                    {template.description && <p>{template.description}</p>}
+                    <ManualSources brand={brand} sources={template.sources} openManual={openManual} />
+                    {study && <button type="button" className="button button--quiet" onClick={() => inspect(study)}>Open {study.sourcePage} in Vehicles</button>}
+                    <TemplateElements brand={brand} template={template} />
+                  </div>
+                )
+              }} /></div>}
             {view === 'printer' && <TemplatePrinter brand={brand} source={source} request={printerSession} ready={Boolean(fonts)} onPrint={printTemplate} onImport={importPrinterDesign} />}
             {view === 'extension' && ExtensionView && <div className="view">
               <ExtensionView key={brand.id} brand={brand} fonts={fonts} />
             </div>}
-            {view === 'web' && <Web key={brand.id} brand={brand} fonts={fonts} source={source} />}
+            {view === 'web' && available.has('web') && <Web key={brand.id} brand={brand} fonts={fonts} source={source} />}
             {view === 'maps' && hasMaps(brand) && <Maps key={brand.id} brand={brand} />}
-            {view === 'vehicles' && <Vehicles key={brand.id} brand={brand} fonts={fonts} source={source} />}
-            {view === 'clothing' && <Clothing key={brand.id} brand={brand} fonts={fonts} source={source} />}
-            {view === 'devices' && <Devices key={brand.id} brand={brand} fonts={fonts} source={source} />}
+            {view === 'vehicles' && available.has('vehicles') && <Vehicles example={example} saveBrand={saveSetup} openGuides={() => openSetup('vehicles')} requestedStudy={requestedStudy?.brand === brand.id ? requestedStudy.model : null} onStudyHandled={setRequestedStudy} openManual={openManual} key={brand.id + (example ? ':guide' : '')} brand={brand} fonts={fonts} source={source} />}
+            {view === 'clothing' && available.has('clothing') && <Clothing example={example} openManual={openManual} key={brand.id + (example ? ':guide' : '')} brand={brand} fonts={fonts} source={source} />}
+            {view === 'devices' && available.has('devices') && <Devices example={example} key={brand.id + (example ? ':guide' : '')} brand={brand} fonts={fonts} source={source} />}
             {view === 'imagery' && <Imagery key={brand.id} brand={brand} fonts={fonts} />}
-            {view === 'documents' && <Documents key={brand.id} brand={brand} fonts={fonts} source={source} />}
-            {view === 'pack' && <ClientPack key={brand.id} brand={brand} fonts={fonts} brands={brandIds.map((id) => ({ id, name: brandName(id) }))} loadBrand={loadBrand} />}
-            {view === 'guide' && <Guide key={brand.id} brand={brand} fonts={fonts} openManual={openManual} />}
+            {view === 'documents' && available.has('documents') && <Documents key={brand.id} brand={brand} fonts={fonts} source={source} />}
+            {view === 'pack' && available.has('pack') && <ClientPack onBrands={() => go('brands')} key={brand.id} brand={brand} fonts={fonts} brands={providers.map((id) => ({ id, name: brandName(id) }))} loadBrand={loadBrand} />}
+            {view === 'guide' && <Guide entries={entries} openComponent={inspect} setup={SHARED ? null : () => openSetup()} key={brand.id} brand={brand} fonts={fonts} openManual={openManual} />}
             {view === 'motion' && <Motion key={brand.id} brand={brand} source={source} initialStudy={params().get('study')} onSelect={(id) => writeUrl({ study: id })} />}
             {view === 'kit' && <Kit brand={brand} fonts={fonts} source={source} />}
-            {view === 'brand' && <BrandEditor brand={base} onChange={update} onSave={save} saved={Boolean(saved[brand.id]) && !changed}
+            {view === 'setup' && !SHARED && <Setup brand={brand} fonts={fonts} entries={entries} go={go} open={inspect} read={(book, page) => go('guide', { book, page })} saveBrand={saveSetup} />}
+            {view === 'brand' && <BrandEditor setup={() => openSetup()} brand={base} onChange={update} onSave={save} saved={Boolean(saved[brand.id]) && !changed}
               canReset={changed} onReset={() => setCurrent((state) => ({ ...state, brand: structuredClone(state.original) }))} />}
             {view === 'new' && <NewBrand fonts={libraryFonts} existing={brandIds} onCreate={create} />}
-            {view === 'manuals' && <Manuals brand={brand} openBuilt={openBuilt} brandIndex={brandIndex} />}
+            {view === 'manuals' && <Manuals fonts={fonts} inspect={inspect} openStudy={available.has('vehicles') ? openStudy : null} brand={brand} openBuilt={openBuilt} brandIndex={brandIndex} />}
             {view === 'brands' && <BrandLibrary current={brand.id} installed={installed} saved={saved} catalog={catalog} builtIn={BUILT_IN.map((id) => ({ id, name: builtInName(id) }))}
               updateFor={updateFor} onOpen={(id) => { select(id); go('overview') }} onRemove={forget} onAddUrl={addFromUrl} onOpenFile={() => fileInput.current?.click()}
               onUpdate={async (entry) => { await downloadPack({ url: entry.url, name: entry.name, catalog: entry.catalog }); if (brand.id === entry.id) select(entry.id) }}

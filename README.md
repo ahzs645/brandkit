@@ -2,6 +2,16 @@
 
 Brand kits from one `brand.json`, made in the browser.
 
+**All sections** lists what the selected brand uses. To start an optional tool or hide it,
+open **Edit brand → Sections** and save in this browser. See [workspace visibility](docs/brand-schema.md#workspace-visibility).
+Vehicles and Clothing share **Configure → Background** with colour and transparency controls.
+In Vehicles, rotate and zoom the model, then select [Convert to SVG](docs/vehicles.md#convert-the-current-camera-view-to-svg) for an editable drawing from that viewpoint.
+Use [Flat SVG](docs/vehicles.md#from-the-3d-design-to-a-manual-illustration) for fixed elevations and historical manual layouts.
+
+[Explore the BC government fleet](https://projects.ahmadjalil.com/brandkit/?brand=bc-province-1977&view=vehicles) or
+choose **Open the G17 pickup** on the example brand’s Overview. The [1977 fleet guide](docs/vehicles.md#province-of-british-columbia-fleet-example)
+covers 12 vehicles and pieces of equipment, 33 views, model comparisons and editable exports.
+
 A brand is one JSON document: its colours and their roles, the symbol's geometry, the wordmark's
 outlines, lockup proportions, typefaces, and every template and guide page as a list of elements.
 brandkit draws the whole kit from it:
@@ -102,8 +112,8 @@ brandkit draws the whole kit from it:
   breadcrumbs, introduction, button, aside, cards, table, note, footer, legal bar) previewed on
   its own with its HTML and CSS to copy or download, and the page they compose, set for a
   department. UNBC's follow www.unbc.ca, with the department's sub-logo in the header.
-- **Vehicles**: four imported 3D assets for new designs—a crew-cab pickup, hatchback and two
-  SUVs—with catalogue thumbnails rendered from their source models. The pickup's **Open bed**
+- **Vehicles** offers 20 models, including 12 [1977 manual studies](docs/vehicles.md#the-1977-vehicle-manuals).
+  Open a drawing in **Setup → Vehicles** or the manual library for period markings. Use **Product → Fleet references** for the selected brand. Original Brandkit studies also export decorated GLBs. The pickup's **Open bed**
   and **Tonneau cover** choices hide or show its original cover components. **3D** and **2D
   views** share the same meshes and artwork; the latter uses an orthographic camera. When
   WebGL is unavailable, a software 3D renderer draws that same scene with simpler lighting.
@@ -119,13 +129,13 @@ brandkit draws the whole kit from it:
   These are generic visualization assets, with no qualified F-150, Tacoma or canopy SKU and no
   production cutting template. A brand can carry `vehicles.liveries`; see
   [docs/vehicles.md](docs/vehicles.md) for the workflow, compatibility and asset intake.
-- **Clothing**: an imported 3D garment (a fitted zip hoodie from MakeHuman's CC-BY asset packs)
-  with the brand's own logos projected onto its surface as independent layers: chest, back and
-  sleeve areas sized in millimetres, print, DTF, embroidery and patch previews, colour and preview
-  size, 3D and 2D views of the same mesh, named browser projects, JSON, PNG and a front/back
-  review sheet. A brand can carry its own designs in `apparel.designs`; see
-  [docs/apparel.md](docs/apparel.md). Devices, Vehicles and Clothing share one layout: the stage
-  with Open…, Save mockup and Export PNG above it, and the settings beside it.
+- **Clothing**: three imported MakeHuman garments (zip hoodie, polo and T-shirt)
+  with the brand’s logos projected as independent layers. Try chest, back, sleeve and
+  T-shirt centre placements sized in millimetres, print, DTF, embroidery and patch previews, colour and preview
+  size, 3D and 2D views of the same mesh, named browser projects, JSON, PNG and a review sheet
+  with front, back and decorated sleeve views. A brand can carry its own designs in `apparel.designs`; see
+  [docs/apparel.md](docs/apparel.md). [Compare 12 Northwind mockups](docs/examples.md)
+  across Vehicles, Clothing and Devices. Choose **All sections** to find a tool by task.
 - **Devices**: the brand's screens in device frames: 102 to choose from. 21 are brandkit's own
   (phones, tablets, laptops, monitors, windows, watches and a television, drawn in code so a
   scene can mix them freely, in five finishes and two orientations); the rest are named devices
@@ -286,6 +296,16 @@ to arrange the iconography and adjust scale, density and colour. A brand can car
 collection (supporting studies, editable applications, reference sheets and PowerPoint layouts);
 northwind's is rebuilt with `npm run make:patterns`.
 
+## Guides in Setup
+
+Open **All sections → Setup** or **Edit brand → Open Guides in Setup**. Search by a page title, example or linked component.
+Choose an illustration on a page to open the matching template, pattern or logo. **Link components** adds a destination
+to the page, including a particular product, garment, device layout or vehicle. An example opens as a working copy,
+and **Back to Guides** restores the filtered list. Sections hidden for this brand stay hidden in Setup.
+
+For a reusable vehicle example, choose **Vehicles → Review → Save to guides**. The [vehicle guide](docs/vehicles.md#saving-a-vehicle-guide)
+covers the model, parts, camera, artwork and export controls. Run `npm run build` and `npm run test:setup:browser` to check this workflow.
+
 ## Manual library
 
 Identity manuals rebuilt page by page as drawings, from the ManualKit reconstruction project:
@@ -395,7 +415,7 @@ GitHub Pages builds from `main` (`.github/workflows/pages.yml`). Set the reposit
 
 ## Write, review and share documents
 
-Every configured brand has a **Documents** view, US Letter and A4 profiles, and four editable
+Brands with **Documents** enabled have US Letter and A4 profiles, and four editable
 starters: product overview, project report, decision brief and brand portfolio. Six page layouts cover a title
 page, explanatory content, product/workstream detail, screenshot with caption, comparison table
 and closing page. Add your copy and an actual PNG/JPEG capture, then download Word, PDF, printable

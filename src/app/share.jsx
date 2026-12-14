@@ -8,8 +8,6 @@
 
 import { createContext, useContext, useEffect, useRef, useState } from 'react'
 import { BrandLogo, Field, Segmented } from './ui.jsx'
-import { hasDepartments } from './affiliation.js'
-import { hasProducts } from '../engine/products.js'
 
 export const isSharedView = () => new URLSearchParams(globalThis.location?.search ?? '').has('share')
 
@@ -42,9 +40,9 @@ export const SharedMark = ({ brand, fonts }) => (
 )
 
 /** The dialog behind the masthead's Share button: what a viewer will see, and the link to copy. */
-export const ShareDialog = ({ brand, shareable, packUrl, edited, revision, view, onClose }) => {
+export const ShareDialog = ({ starts, brand, shareable, packUrl, edited, revision, view, onClose }) => {
   const dialog = useRef(null)
-  const [start, setStart] = useState(SHARED_VIEWS.includes(view) ? view : 'overview')
+  const [start, setStart] = useState(starts.includes(view) ? view : 'overview')
   const [copied, setCopied] = useState(false)
   const link = shareUrl(brand.id, start, packUrl)
   useEffect(() => {
@@ -72,9 +70,9 @@ export const ShareDialog = ({ brand, shareable, packUrl, edited, revision, view,
             <ul className="share-list share-list--yes">
               <li>The approved logo, v{brand.displayVersion ?? brand.version}</li>
               <li>Logos and symbols to download</li>
-              <li>Patterns, supporting shapes and applications</li>
+              {starts.includes('patterns') && <li>Patterns, supporting shapes and applications</li>}
               <li>Templates to fill in, and the Office files</li>
-              <li>The brand guide</li>
+              {starts.includes('guide') && <li>The brand guide</li>}
               <li>The whole kit, as one download</li>
             </ul>
           </div>
@@ -83,6 +81,7 @@ export const ShareDialog = ({ brand, shareable, packUrl, edited, revision, view,
             <ul className="share-list share-list--no">
               <li>Revisions and proposals</li>
               <li>Edit brand, New brand, Open…</li>
+              <li>Vehicle, clothing and device mockups</li>
               <li>Other brands</li>
               <li>The manual library and its references</li>
             </ul>
@@ -92,7 +91,7 @@ export const ShareDialog = ({ brand, shareable, packUrl, edited, revision, view,
         {shareable ? (
           <>
             <Field label="Opens on">
-              <Segmented label="Opens on" value={start} options={SHARED_VIEWS.filter((value) => (value !== 'motion' || brand.motion?.page) && (value !== 'organization' || hasDepartments(brand)) && (value !== 'products' || hasProducts(brand))).map((value) => ({ value, label: value === 'products' ? brand.products?.label ?? START_LABELS[value] : START_LABELS[value] }))} onChange={setStart} />
+              <Segmented label="Opens on" value={start} options={starts.map((value) => ({ value, label: value === 'products' ? brand.products?.label ?? START_LABELS[value] : START_LABELS[value] }))} onChange={setStart} />
             </Field>
             <div className="share-link">
               <input type="text" readOnly value={link} aria-label="Share link" onFocus={(event) => event.target.select()} />

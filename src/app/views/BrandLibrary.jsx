@@ -98,7 +98,7 @@ export const BrandLibrary = ({ current, builtIn, installed, saved, catalog, upda
               </li>
             ))}
           </ul>
-        ) : <p className="muted">Nothing yet.</p>}
+        ) : <p className="muted">No installed packs or saved brands yet. The built-in example is listed below.</p>}
       </section>
 
       <section className="panel">

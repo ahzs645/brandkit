@@ -28,3 +28,5 @@
 .select__check { font-size: 12px; color: var(--ink, #16181b); }
 /* Drawn by CSS so an option's text is its label alone. */
 .select__option[aria-selected='true'] .select__check::before { content: '✓'; }
+.select__list { box-sizing: border-box; grid-template-columns: minmax(0, 1fr); overflow-wrap: anywhere; }
+.select__option { line-height: 1.4; text-align: left; color: var(--ink, #16181b); }

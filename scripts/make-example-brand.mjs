@@ -1,8 +1,10 @@
-// Regenerates brands/northwind/brand.json: an example brand made entirely by the starter, to show
-// that nothing in the engine is particular to any one brand.
+// Regenerates brands/northwind/brand.json: a starter brand with example copy,
+// pattern collections, map themes and mockup designs.
 //
 //   node scripts/make-example-brand.mjs
 
+import { vehicleLogos } from '../src/mockups/vehicle-artwork.js'
+import { apparelExamples, vehicleExamples, deviceExamples } from '../src/mockups/examples.js'
 import { extendBrandPatterns } from './brands/pattern-collections.mjs'
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { createStarterBrand, STARTER_FONTS } from '../src/engine/starter.js'
@@ -53,5 +55,27 @@ brand.maps = {
     { title: 'Attribution', text: 'Keep the basemap\'s attribution on every map.' }
   ]
 }
+// Keep placeholders for editable template fields, but give readers a finished
+// example without inventing a founder, designer, founding date or press office.
+brand.about.mission = 'Northwind is a fictional field service team. Its crews help people plan site visits, follow the work and see what changed.'
+brand.about.audience = 'For crews, event organisers and partners preparing material for a visit.'
+brand.about.purpose = [
+  'Use the full name on first contact. Reserve the symbol for small, familiar spaces such as a sleeve patch.',
+  'Choose a dark mark on light surfaces and a white mark on deep green. Check the contrast at the size people will see.',
+  'Check every side of a vehicle or garment before sharing a proof. Confirm final measurements with the supplier.'
+]
+brand.about.press = [
+  { question: 'How do I write the name?', answer: 'Use {name} in lowercase in the logo. In running text, capitalise Northwind as a proper name.' },
+  { question: 'Which logo goes in a partner listing?', answer: 'Use the horizontal name and symbol when space allows. For a square listing, use the stacked logo and keep the clear space around it.' },
+  { question: 'Where can I find a publication file?', answer: 'Choose SVG for a website or PDF for a print layout. Use PNG when the publishing tool requires a raster image.' }
+]
+brand.logoStory = {
+  text: 'The symbol is {derived.dotCount} equal shapes on a square grid. The two open corners give the dots a diagonal rhythm. On a sleeve, the symbol can stand alone. On a vehicle, the full name helps people recognise the team from a distance.',
+  keyColour: 'primary'
+}
+const logos = vehicleLogos(brand, fonts)
+brand.vehicles = { liveries: vehicleExamples(brand, logos) }
+brand.apparel = { designs: apparelExamples(brand, logos) }
+brand.devices = { mockups: deviceExamples() }
 writeFileSync(`${folder}brand.json`, `${JSON.stringify(brand, null, 2)}\n`)
 console.log(`brands/northwind/brand.json: ${brand.families.length} families, ${brand.templates.length} templates, ${brand.guide.pages.length} guide pages`)

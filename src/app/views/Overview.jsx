@@ -6,6 +6,7 @@ import { changesArtwork, mergePatch } from '../../engine/revisions.js'
 import { colourEntries } from '../colours.js'
 import { Downloads, Field, Segmented, Select, SvgImage } from '../ui.jsx'
 import '../guidelines.css'
+import { pickupExample } from '../../mockups/province-fleet.js'
 import { SignatureStage } from './Signatures.jsx'
 import { Typography } from './Typography.jsx'
 import { OrganizationSources } from './Organization.jsx'
@@ -198,7 +199,7 @@ const Press = ({ brand }) => {
 
 const BACKGROUNDS = ['reverse', 'paper', 'light', 'primary', 'ink']
 
-export const Overview = ({ brand, base = brand, fonts, source, revision, onRevision, openManual }) => {
+export const Overview = ({ brand, base = brand, fonts, source, revision, onRevision, openManual, openFleet }) => {
   const [familyId, setFamily] = useState(brand.families?.[0]?.id)
   const [layout, setLayout] = useState('horizontal')
   const optional = brand.wordmark?.optionalSubtext
@@ -271,6 +272,16 @@ export const Overview = ({ brand, base = brand, fonts, source, revision, onRevis
         </div>
       </section>
       )}
+
+      {openFleet && !revision && <section className="panel overview-fleet">
+        <img src={pickupExample.preview} loading="lazy" alt="Charcoal pickup with the provincial signature and fleet number on the tailgate" />
+        <div>
+          <p className="muted">British Columbia · 1977 Visual Identity Program</p>
+          <h2>Fleet markings</h2>
+          <p>Explore the G17 pickup, compare two Chevrolet C10 models and turn your camera view into an editable SVG.</p>
+          <button type="button" className="button" onClick={openFleet}>Open the G17 pickup</button>
+        </div>
+      </section>}
 
       {!revision && <History brand={brand} fonts={fonts} logo={brand.families?.length ? { family: brand.families[0].id, layout: 'horizontal', colourKey: brand.rasterColours?.[0] ?? 'black' } : { signature: brand.signatures?.[0]?.id, colourway: brand.defaultColourway }} />}
 

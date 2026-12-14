@@ -1,3 +1,5 @@
+import { workspaceSections } from '../../engine/workspace-sections.js'
+import { workspaceEnabled } from '../sections.js'
 import { useEffect, useState } from 'react'
 import { colour, colourName, validateBrand } from '../../engine/brand.js'
 import { download } from '../../export/render.js'
@@ -9,7 +11,7 @@ const OWN = '#own'
 const COPY_FIELDS = [['tagline', 'Tagline'], ['svgDescription', 'Artwork description'], ['templateDescription', 'Template description']]
 
 /** Edit the definition: the common things by form, everything else as JSON. */
-export const BrandEditor = ({ brand, onChange, onSave, saved, onReset, canReset }) => {
+export const BrandEditor = ({ setup, brand, onChange, onSave, saved, onReset, canReset }) => {
   const [text, setText] = useState(() => JSON.stringify(brand, null, 2))
   const [problems, setProblems] = useState([])
   const [parseError, setParseError] = useState(null)
@@ -33,6 +35,27 @@ export const BrandEditor = ({ brand, onChange, onSave, saved, onReset, canReset 
 
   return (
     <div className="view editor">
+      <section className="panel setup-quick">
+        <div><h2>Guides</h2><p className="muted">Connect guide pages to templates, mockups and their settings.</p></div>
+        <button className="button button--quiet" type="button" onClick={setup}>Open Guides in Setup</button>
+      </section>
+      <section className="panel">
+        <div className="panel__head">
+          <h2>Sections for {brand.name}</h2>
+          <p className="muted">Sections appear when this brand has content or a saved draft. Enable a tool to start from scratch. Hiding it keeps your work.</p>
+        </div>
+        <div className="editor-sections">
+          {Object.entries(workspaceSections).map(([id, label]) => <label key={id}>
+            <input type="checkbox" checked={workspaceEnabled(brand, id)} onChange={(event) => update((next) => {
+              next.workspaceSections = { ...next.workspaceSections, [id]: event.target.checked }
+            })} />{label}
+          </label>)}
+        </div>
+        <div className="row">
+          <button type="button" className="button" onClick={onSave}>{saved ? 'Saved in this browser' : 'Save in this browser'}</button>
+          {brand.workspaceSections && <button type="button" className="button button--quiet" onClick={() => update((next) => { delete next.workspaceSections })}>Use automatic visibility</button>}
+        </div>
+      </section>
       <section className="panel">
         <div className="panel__head">
           <h2>Colours</h2>

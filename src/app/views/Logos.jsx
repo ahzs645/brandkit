@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { icon, logoDocument, symbolDocument } from '../../engine/artwork.js'
 import { colour, colourName, isDark } from '../../engine/brand.js'
 import { hasMisuse, misuseExamples, placementExamples } from '../../engine/misuse.js'
@@ -12,8 +12,8 @@ const LAYOUTS = ['horizontal', 'stacked', 'wordmark']
 /** A ground that shows a logo of this colour: the paper tone, or the primary colour for a light logo. */
 const groundFor = (brand, key) => (isDark(colour(brand, key)) ? '#ffffff' : colour(brand, 'primary'))
 
-const Card = ({ title, detail, make, name, ground, width = 2048, wide }) => (
-  <figure className={`asset-card${wide ? ' asset-card--wide' : ''}`}>
+const Card = ({ anchor, title, detail, make, name, ground, width = 2048, wide }) => (
+  <figure id={anchor} className={`asset-card${wide ? ' asset-card--wide' : ''}`}>
     <div className="asset-card__art" style={{ background: ground }}>
       <SvgImage svg={make()} alt={title} />
     </div>
@@ -31,7 +31,7 @@ const SupportingAssets = ({ brand }) => {
       <section className="panel">
         <h2>Supporting icons</h2>
         <div className="asset-grid asset-grid--small logo-grid">
-          {brand.icons.items.map((item) => <Card key={item.id} title={item.id} name={item.id} ground="#fff" width={256} make={() => icon(ctx, item)} />)}
+          {brand.icons.items.map((item) => <Card key={item.id} anchor={'logo-icon/'+item.id} title={item.id} name={item.id} ground="#fff" width={256} make={() => icon(ctx, item)} />)}
         </div>
       </section>
     )}
@@ -115,7 +115,10 @@ const HowNotToUse = ({ brand }) => {
   )
 }
 
-export const Logos = ({ brand, fonts, source, openManual }) => {
+export const Logos = ({ brand, fonts, source, openManual, initialLogo }) => {
+  useEffect(() => {
+    if (initialLogo) document.getElementById('logo-' + initialLogo)?.scrollIntoView({ block: 'center' })
+  }, [initialLogo])
   if (!brand.families?.length) return <SignatureLogos brand={brand} fonts={fonts} openManual={openManual} after={<><SupportingAssets brand={brand} /><HowToUse brand={brand} /><HowNotToUse brand={brand} /></>} />
   const ctx = { brand }
   const colours = brand.logoColours.filter((key) => key !== 'currentColor')
@@ -125,7 +128,7 @@ export const Logos = ({ brand, fonts, source, openManual }) => {
         <section key={entry.id} className="panel">
           <h2>{entry.label ?? entry.id}</h2>
           {[...LAYOUTS, ...(entry.stackedWordmark ? ['wordmark-stacked'] : [])].map((layout) => (
-            <div key={layout} className="asset-row">
+            <div key={layout} id={'logo-'+entry.id+'/'+layout} className="asset-row">
               <h3>{layout.replaceAll('-', ' ')}</h3>
               <div className="asset-grid logo-grid">
                 {colours.map((key) => (
@@ -138,7 +141,7 @@ export const Logos = ({ brand, fonts, source, openManual }) => {
         </section>
       ))}
       <section className="panel">
-        <h2>Symbol</h2>
+        <h2 id="logo-symbol">Symbol</h2>
         <div className="asset-grid logo-grid">
           {colours.map((key) => (
             <Card key={key} title={colourName(brand, key)} detail={colour(brand, key).toUpperCase()} name={`${brand.id}-symbol-${key}`} ground={groundFor(brand, key)} width={1024} make={() => symbolDocument(ctx, { colourKey: key })} />

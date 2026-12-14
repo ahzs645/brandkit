@@ -1,7 +1,7 @@
 # Vehicles
 
-The **Vehicles** tab offers four imported 3D assets for new designs: a crew-cab pickup, a
-hatchback and two SUVs. Their catalogue thumbnails are rendered from the source GLBs. **3D**
+The **Vehicle library** offers 20 models. Twelve represent the vehicles and equipment in BC’s 1977 manuals. A long trailer and a rigid box truck remain available for earlier projects. Two Brandkit studies depict a high-roof Sprinter and a Model 3.
+The other four are a crew-cab pickup, a hatchback and two SUVs. Their catalogue thumbnails are rendered from the source GLBs. **3D**
 and **2D views** use the same loaded meshes, configuration, original artwork and decal
 geometry; changing to elevations selects an orthographic camera. When WebGL is unavailable,
 a software 3D renderer draws the same scene with simpler lighting.
@@ -11,16 +11,18 @@ logos, contact details and other artwork can sit on its cab, bed sides, hood and
 an optional body wrap. Export the current view as a PNG or create a four-view review sheet with
 configuration and layer sizes.
 
-These are downloaded **generic visualization models**, not manufacturer-qualified vehicles.
-No Ford F-150, Toyota Tacoma or compatible canopy SKU has been qualified. The older procedural
-canopy and service trucks remain addressable for saved-project recovery but are excluded from
-new selection. The [asset intake guide](vehicle-asset-intake.md) describes the additional
+The studies follow [published dimensions and reference drawings](../src/mockups/models/NOTICES.md#brandkit-vehicle-studies).
+Treat all models as placement previews.
+No Ford F-150, Toyota Tacoma or compatible canopy SKU has been qualified. **Product → Configurable work trucks** offers two additional generic vehicles
+for trying canopy sides, racks and service bodies. The [asset intake guide](vehicle-asset-intake.md) describes the additional
 evidence needed for a named vehicle and fitted accessory.
 
 - [What it can do](#what-it-can-do)
 - [How it fits together](#how-it-fits-together)
 - [Using the tab](#using-the-tab)
-- [Giving a brand its own vehicle designs](#giving-a-brand-its-own-vehicle-designs)
+- [Saving a vehicle guide](#saving-a-vehicle-guide)
+- [Reconstructing the trucks and trailer](#reconstructing-the-trucks-and-trailer)
+- [From the 3D design to a manual illustration](#from-the-3d-design-to-a-manual-illustration)\n- [Giving a brand its own vehicle designs](#giving-a-brand-its-own-vehicle-designs)
 - [Adding a vehicle to brandkit](#adding-a-vehicle-to-brandkit)
 - [How it works inside](#how-it-works-inside)
 - [Limits, and what could come next](#limits-and-what-could-come-next)
@@ -30,17 +32,17 @@ evidence needed for a named vehicle and fitted accessory.
 
 | Feature | Behavior |
 | --- | --- |
-| **Vehicle library** | Search, category filters, favourites and recently used entries for four imported models: crew-cab pickup, four-door hatchback, lightweight SUV and compact SUV. Each card uses a render of its source model. |
+| **Vehicle library** | Search, category filters, favourites and recently used entries for 20 models. Expand **Product → Vehicle library** to change the vehicle while keeping your layers. Each card uses a render of its source model. |
 | **Pickup configuration** | Open bed or the original retractable tonneau. The adapter hides or shows exactly 19 existing source nodes; it does not generate a bed, canopy, rack or alternative body. |
-| **Paint** | Body colour with neutral and brand swatches. The imported tonneau retains its original dark cover and metal slats. Separate canopy/service-body finishes remain available only when reopening legacy projects. |
+| **Paint** | Body colour with neutral and brand swatches. The imported tonneau retains its original dark cover and metal slats. Generic canopy and service trucks support separate component finishes. |
 | **Artwork layers** | Up to 32 independently named layers, each with its own artwork, surface, dimensions, rotation, visibility and lock. Add, duplicate, reorder, remove, centre, fit, and copy to the other side without reversing lettering. |
 | **Artwork recovery** | Layers retain their original model, component configuration and placement. Changing vehicle or removing a legacy surface moves affected layers into **Unplaced artwork**. Restoring the same surface restores them; explicit remapping places them on a different surface. Open/tonneau uses the same six painted pickup areas. |
 | **Wrap** | **Sides**, **Rear half** or **Full body** coverage, using brand graphics, patterns, brand files or uploads. Scale, offsets and mirroring remain separate from the independent lettering layers. |
 | **Brand designs** | Current imported-model liveries can start a new design. Existing `brand.vehicles.liveries` definitions remain compatible, and shared lettering migrates into independently editable layers, one per saved placement. Legacy procedural liveries are excluded from the new-design picker. |
-| **Scene and interaction** | Studio, dark, brand and outdoor backdrops. Choose **3D** for perspective/orbit or **2D views** for parallel left, right, front, rear and above views of the same model. Drag artwork, use resize/rotation handles, nudge with arrow keys or enter numbers. |
+| **Scene and interaction** | Choose **Configure → Background** for Studio, Dark, Brand, Outdoor, Transparent or a custom hex colour. The checkerboard indicates transparency in PNGs. Choose **3D** for perspective/orbit or **2D views** for parallel left, right, front, rear and above views of the same model. Drag artwork, use resize/rotation handles, nudge with arrow keys or enter numbers. |
 | **Renderer fallback** | WebGL and the software 3D renderer share the loaded scene, camera, mesh transforms, depth, texture coordinates and decals. The software renderer uses simpler lighting without environment reflections or shadow maps. |
 | **Saved projects** | Named projects in the browser, explicit **Save as new** and **Update saved**, revision checks against stale updates, undo/redo, per-brand draft recovery, and portable JSON import/export. |
-| **Review exports** | A 2400 × 1500 PNG without editor guides, or an SVG sheet containing four rendered PNGs and layer dimensions. Perspective review includes perspective, left, right and rear; elevation review includes left, right, front and rear. Required model credit remains in exported renders. |
+| **[Flat SVG](#from-the-3d-design-to-a-manual-illustration)** | Download a five-view vector sheet or a single transparent illustration. The drawing includes only visible, placed artwork. |\n| **Review exports** | A 2400 × 1500 PNG without editor guides, or an SVG sheet containing four rendered PNGs and layer dimensions. Left, right and rear are always included. For hood or roof artwork the fourth view is from above. Otherwise it shows perspective in 3D or the front in 2D. Required model credit remains in exported renders. |
 | **Artwork handling** | SVG, PNG, JPEG and WebP uploads. SVGs are checked for scripts, event handlers and external references before image loading. Brand files must be declared by the open brand. |
 
 Dimensions describe the source model at its declared display length. They help judge proportion
@@ -66,14 +68,13 @@ the product adapter.
 
 ## Using the tab
 
-1. **Product:** search the four-model library, choose a vehicle, or start from one of the brand's
+1. **Product:** expand the vehicle library, choose a vehicle, or start from one of the brand's
    imported-model liveries. New drafts use the first eligible livery, otherwise the imported
    pickup with an open bed and fleet lettering. Favourites and recently used vehicles help find
    it again. Use **3D** or **2D views** above the stage to choose the projection.
 2. **Configure:** choose **Open bed** or **Tonneau cover** for the pickup, then set body paint,
    any wrap and the backdrop (the same backdrops as Clothing). Both cover choices use the same
-   source asset; its existing bed floor, walls and tailgate stay in place. Canopy sides, racks and separate canopy paint are legacy controls, shown only
-   for a previously saved procedural truck.
+   source asset; its existing bed floor, walls and tailgate stay in place. Choose **Product → Configurable work trucks** to try canopy sides, racks and separate component paint.
 3. **Artwork:** choose a layer or select **Add layer**. Set its source, name, visibility and lock;
    choose its surface and adjust the placement. A layer can use a brand logo, the fleet layout,
    a declared brand file, an upload or no lettering. **Duplicate** creates another independent
@@ -94,16 +95,102 @@ The saved-project list is local to the browser. Download JSON to move work to an
 device. A named project is opened only by an explicit action; it is not automatically reopened
 on the next page load in place of the current draft.
 
+## Saving a vehicle guide
+
+1. Open **All sections → Setup → Vehicles**. Choose a card to inspect a copy. The **Artwork** and **Exports** shortcuts go straight to those tasks. You can also start from your current Vehicles draft.
+2. Use **Product** to pick the model and **Configure** to set compatible components, colours, wrap and background. In **3D**, expand **Camera angle and zoom** to enter a turn, elevation, distance and target. In **2D views**, select an elevation.
+3. Use **Artwork** for independent logos, unit numbers, text and uploads. **Body area** selects a panel or copies artwork to an empty one. **Move this layer to** relocates the selected layer. Enter width in millimetres, rotation in degrees and offsets in metres. Press Enter or leave the field to apply.
+4. Under **Review → Vehicle guides**, enter a name and optional description and press **Save to guides**. The new example appears in **Setup → Vehicles** and **Product → Brand designs**. Choose **Update vehicle guide** to keep existing links when revising it.
+5. In Setup, expand **Link components** on a guide page. Pick your design and press **Add link**. It will appear beneath the page. The illustrated manual pages, including G16 and G17, also let you open independent vehicle studies directly from their drawings.
+
+These actions save the brand definition in this browser, including any pending brand edits. Download the brand definition to take the links and examples with you. **Save mockup** downloads just the editable vehicle project with its camera. Review sheets and SVGs are separate exports. Camera angles, positions and distance are retained on smaller screens, with wider framing when needed.
+
+## The 1977 vehicle manuals
+
+In **Setup → Vehicles**, select a period illustration. In **Manuals**, click an individual drawing to open that exact reference, including the side and rear on the same page. Both routes open an independent study so your draft stays available. The manual library also offers brand-colour examples. Try **Vehicles → Product → Fleet references** to use the current brand’s artwork.
+
+| Manual page | Vehicle | Views |
+| --- | --- | --- |
+| [G16](https://projects.ahmadjalil.com/PofBC/?view=guides&guide=general&page=G16), V10, V11 | Panel van | Right side, rear doors, rear three-quarter |
+| G16, V03, V14 | Tractor and trailer | Right-facing and left-facing articulated views |
+| [G17](https://projects.ahmadjalil.com/PofBC/?view=guides&guide=general&page=G17), V08, V09 | Single-cab pickup | Rear three-quarter, side detail and tailgate |
+| G17, V06, V07 | Sedan with vinyl roof | Rear three-quarter, side detail and rear |
+| G17, V12, V13 | Forward-control box truck | Right side, rear, rear three-quarter and opposite cab detail |
+| V14 | Tractor | Cab and chassis isolated from the coupled drawing |
+| V15 | Enclosed trailer and flatbed | Sides and rears, plus enclosed front |
+| V16, V17 | Backhoe, compressor, grader and crawler | Illustrated views including the crawler’s front and the cropped grader |
+
+**Manual artwork** opens the reconstructed page paths with the vehicle and identity in separate groups. Choose a drawing and **Download manual SVG** to keep the hand-drawn proportions. **Use manual angle** changes the camera on your design. **Apply period markings** loads the corresponding paint, signatures and numbers. Undo restores the previous design. **Use brand markings** replaces them with a design using the active brand.
+
+For the panel van, tractor, tractor and trailer, box truck and pickup, open **Configure → 1977 manual → Photo references**. Choose **Use photo angle** to rotate your existing design. The Kenworth angle focuses on the cab. The International angle frames the combination. Select the page angle on the stage to restore the illustration’s camera. The photos show comparable vehicles. The [credits and licence links](../src/mockups/models/NOTICES.md#photo-references) identify the sources.
+
+G16 and G17 use neutral charcoal for the body paint. Scans retain the colour of the original paper. The C-Series study models the split screen, visor, mirror brackets, lights, wheel lips and ribbed cargo body. The G17 pickup uses the manual’s divided window, step bumper, broad corner lamps and rolled upper bed rail. The 1970 rear photographs show narrower lights. The later C10 photos provide a closer reference for the lamp posts. [1518vladimir’s 1970 C10](https://sketchfab.com/3d-models/1970-chevrolet-c10-pickup-60298384cf42465fa0878a30d4b2916a) is a customized comparison for the side profile. V08 and V09 include an editable lower tailgate layer with the eight reflective strips from V09. G17 keeps the lower panel plain. Only the right side of the panel van has a sliding door. The **Convert to SVG** export includes a separate `vehicle-outline` path that follows the silhouette.
+
+The pickup uses one perspective camera for the complete body. Its axle spacing is about 60% of bumper-to-bumper length, using a 1967 C10 long bed as the proportion reference. The 1970 short bed serves as a comparison for the turned bed corners and cab seams. The supplied models are reference material only. The generated model and its panel dimensions share [one set of measurements](../src/mockups/c10.js).
+
+The preset rear signature and fleet number share the upper panel’s vertical centre, with 5% of its usable width left clear at either end. The door signature centres between the jambs and the side unit number sits above the front axle. Changing the camera projects these placements with the rest of the body. The licence recess, blank plate and step have separate SVG paths, even when all three print in the same ink. Parts hidden behind the closer bumper wing stay hidden.
+
+After a production build, run `ONLY=g17-pickup node test/browser/manual-fleet.check.mjs` to verify [panel margins and visible paths](../test/browser/pickup-panels.mjs) in G17, V08 and both V09 views. The manual drawing remains available separately for its original perspective and linework.
+
+The van, pickup and box truck omit the mirrors in the manual rear elevations. The 3D models retain the hardware for other angles and export. The coupled G16 trailer follows the proportions in that drawing. Its estimated height differs from the standalone 40-foot model.
+
+The period signatures and numbers are outlined artwork. Move, hide, resize or replace any layer in **Artwork**. To type a new number, choose **Unit number** as its artwork type. **Save mockup** keeps the editable project, source reference and current camera. **Review → Download GLB** exports the painted geometry with embedded textures. Confirm the scale and panel dimensions before installation.
+
+## Reconstructing the trucks and trailer
+
+G16 combines a cab in profile with a trailer in perspective. Its tractor carries 2265-2008 and the trailer carries 7502-2005. The Vehicle Manual uses 2280-2008 on the trailer. In **Configure → Camera angle and zoom**, adjust **Trailer angle** to rotate about the fifth wheel, and **Field of view** to adjust the lens. The trailer straightens during panel editing and for the five elevation drawings.
+
+The manuals show only selected faces. The 3D studies estimate depth, the hidden faces, wheelbase and trim. The models are illustrative reconstructions. The exact make, year and dimensions cannot be established from these pages. For the original illustrated angle and linework, use **Manual artwork**. For a new camera position or changed markings, use **Convert to SVG**.
+
+Run `npm run models:1977` to rebuild the period body and equipment assets. The [drawing list](../src/mockups/manual-fleet.js) pairs each illustration with its camera. Run `node --test test/manual-fleet.test.js` to check paint surfaces and project validation. After `npm run build`, run `npm run test:manual-fleet:browser` to follow all 33 links and verify both SVG exports, the marked GLBs and the elevation sheets.
+
+The [shared profiles](../src/mockups/freight.js) use millimetres measured from the nose and the road. The [mesh builder](../scripts/build-freight.mjs) extrudes the cab outline and adds the frame, glass, axles, fuel tank and cargo body. The [vector drawing](../src/mockups/freight-drawing.js) uses the same profiles, dimensions and axle centres. It retains curves and circles and groups the artwork separately. The perspective illustration uses the page’s visual landmarks. Use the straight views for comparing positions.
+
+Run `npm run models:freight` with ImageMagick to rebuild the GLBs and thumbnails. After a deliberate model change review the dimensions, surface tests, asset versions and hashes. Test with `node --test test/freight.test.js` and, after a build, `npm run test:freight:browser`.
+
+## Convert the current camera view to SVG
+
+1. Start in **Vehicles → 3D**. Try **Product → Fleet references → Tractor & trailer**. In **Artwork**, choose **Rotate** to move the camera while keeping a mark selected.
+2. Drag to orbit and scroll or pinch to zoom. Leave room around anything you want in the drawing. A close-up crops at the edges of the stage.
+3. Select **Convert to SVG** on the 3D stage. The preview keeps the angle, camera position, zoom and framing. Choose **Download SVG** or **Back to 3D**. Each conversion takes a new snapshot.
+
+Open the file in a vector editor. The `vehicle` group contains editable paths for the visible paint, glass, tyres, trim and other materials. The `markings` group contains the wrap and individual artwork layers, clipped to the visible surfaces. Hidden, unplaced and fully occluded marks are omitted. The background is transparent. The SHC hatchback keeps its required model credit.
+
+The exporter reads the live model and camera. It samples material boundaries at up to 3,200 pixels on the long edge, uses depth to resolve overlaps and fits simplified closed paths. Small details can merge at a distance. Zoom in for a closer illustration. The paths show how the design looks from that viewpoint. For physical installation, use measured panel templates.
+
+For editable lettering, use filled SVG outlines. The exporter projects those paths through the same texture coordinates used by the 3D model, including on curved panels. Raster images and complex SVGs such as live text, strokes, gradients or masks stay as embedded images. The preview flags these. Save the mockup to keep the original source files, text and placements editable in the studio.
+
+Choose **Flat SVG** for five straight elevations. A camera export uses one physical viewpoint, even for the articulated truck.
+
+To verify camera alignment, run `node --test test/camera-drawing.test.js` and, after `npm run build`, `npm run test:camera:browser`. The browser check compares the rendered silhouettes after orbiting and zooming, checks a projected asymmetric logo and verifies the downloaded file against the preview.
+
+## From the 3D design to a manual illustration
+
+1. Set up the vehicle, paint, wrap and lettering. In **Artwork**, check layer visibility and resolve any unplaced marks you want included.
+2. Select **Flat SVG** beside **2D views**, or **Review → Preview flat drawing**. Compare the result with **Product → Fleet references** in the historical manual.
+3. Choose **All five views** for a white sheet with dimensions, or a single elevation for a transparent illustration. Select **Download SVG**. The drawing leaves the camera, current project and undo history unchanged.
+
+For vehicles without authored profiles, the exporter projects the configured mesh along each axis, resolves which materials are visible and simplifies their boundaries into closed SVG paths. Each view groups its body, glazing, tyres and trim separately. A second group clips the wrap and visible lettering to painted panels. Marks stay readable on opposite doors. The wrap follows the same scale, offset and mirroring as the 3D design. Each face shows the artwork assigned to it, so check **Above** for hood and roof markings.
+
+Ordinary SVG logos retain their vector shapes. Raster uploads and SVGs that need unsupported features such as stylesheets remain embedded images. The preview flags embedded artwork. A render with required attribution retains the credit. The **Export review sheet** action still produces a separate document with four PNG views.
+
+The flat drawing is an elevation for brand manuals and sign-off. A curved panel needs a measured template, material allowances and installer review before fabrication.
+
 ## Giving a brand its own vehicle designs
 
 A livery is a few lines of `brand.json` plus, usually, one or two artwork files. The full format
 is in [brand-schema.md → Vehicles](brand-schema.md#vehicles); this section is the how-to.
 
+### Northwind field service
+
+[Compare all four Northwind vehicles](examples.md). Open **Product → Field service** for a pickup with a rear sweep and independent lettering on both doors. **Configure** changes the paint, cover and wrap. **Artwork** changes one logo or contact line at a time. **Review** shows the dimensions in millimetres. The source livery stores placement widths in metres, so `0.98` is 980 mm before fitting.
+
+The [schema example](brand-schema.md#vehicles) uses the same pickup. Change its logo ID and colours for your brand. The fleet lettering comes from the brand, so this example needs no separate image files.
+
 ### The Apex example: legacy livery compatibility
 
 This existing `truck-canopy` example documents the supported livery format and migration path.
-Its procedural vehicle is retained for previously saved work; new catalogue designs use the
-imported models. Keep the original model ID when recovering an existing design. A new pickup
+Open the same generic vehicle under **Product → Configurable work trucks**. Keep the original model ID when recovering an existing design. A new pickup
 livery should use `model: "pickup"` and the measured pickup areas below.
 
 Apex Site Services' service trucks are lettered with the logo and contact details on the doors and
@@ -187,6 +274,8 @@ numbers mirrored (`u` negated) put lettering in the same place on the other side
 | Vehicle | Areas (width × height, metres) |
 | --- | --- |
 | Imported crew-cab pickup, open or tonneau (shown 5.69 m long) | `left`, `right` cab 1.70 × 0.30 · `left-bed`, `right-bed` 1.25 × 0.30 · `hood` 1.30 × 0.60 · `rear` 1.40 × 0.20 |
+| Sprinter study (5.944 m) | `left`, `right` doors 0.99 × 0.34 · `left-body`, `right-body` cargo panels 2.94 × 0.62 · `hood` 1.06 × 0.43 · `rear` 1.40 × 0.78 |
+| Model 3 study (4.72 m) | `left`, `right` 1.67 × 0.355 · `hood` 1.055 × 0.58 · `rear` 0.497 × 0.13 |
 | Hatchback, SUVs (shown 4.7 m long) | `left`, `right` 2.8 × 0.70 (the doors' lower half) · `hood` 1.38 × 0.72 · `rear` 1.4 × 0.60 |
 | Raised solid canopy, legacy configuration (6.77 m) | `left`, `right` doors 2.0 × 0.72 · `left-body`, `right-body` canopy 2.4 × 1.0 · `hood` 1.6 × 1.0 · `rear` 1.7 × 1.45 |
 | Service-body truck, legacy configuration (6.83 m) | doors as above · `left-body`, `right-body` service body 2.4 × 1.15 · `hood` 1.6 × 1.0 · `rear` 1.7 × 1.15 |
@@ -211,7 +300,7 @@ mesh alone does not establish an exact manufacturer, body variant or accessory f
 The current pickup is Innerscene's **Crew-cab pickup with tonneau cover**, stored unchanged as
 `crew-cab-pickup.glb`. Its source and download address are in
 [`models/NOTICES.md`](../src/mockups/models/NOTICES.md). The other selectable source assets are
-SHCreations' hatchback and Innerscene's two SUVs. New vehicle views must come from those actual
+SHCreations' hatchback, Innerscene's two SUVs and the six Brandkit studies. New vehicle views must come from those actual
 meshes; the legacy procedural builders are compatibility implementations.
 
 ### Licences for downloaded models
@@ -400,7 +489,7 @@ resolution pass. This cache is bounded by entry count, not a measured memory bud
 
 ## Limits, and what could come next
 
-- **Generic imported vehicles.** Four source models are selectable for new designs. The pickup
+- **Model fidelity.** Four vehicles are generic, two use published overall dimensions and four use estimated historical proportions. The pickup
   is a downloaded Innerscene asset with its original tonneau, not a qualified F-150, Tacoma or
   another manufacturer SKU. A fitted canopy, racks, make/model/year filters and manufacturer
   dimension evidence require further intake. Legacy procedural trucks remain for recovery.
@@ -434,6 +523,8 @@ resolution pass. This cache is bounded by entry count, not a measured memory bud
 | [`src/app/views/Vehicles.jsx`](../src/app/views/Vehicles.jsx) | The tab: controls, brand designs, reading brand files |
 | [`src/mockups/vehicle-studio.js`](../src/mockups/vehicle-studio.js) | Shared scene, perspective/orthographic cameras, decals, wraps, gestures, undo and export |
 | [`src/mockups/model-preview.js`](../src/mockups/model-preview.js) | Software 3D rasterizer for the same scene when WebGL is unavailable |
+| [`src/mockups/camera-drawing.js`](../src/mockups/camera-drawing.js), [`camera-artwork.js`](../src/mockups/camera-artwork.js) | Camera projection, visible material contours and perspective artwork |
+| [`src/mockups/vehicle-drawing.js`](../src/mockups/vehicle-drawing.js) | Flat SVG elevations, artwork transforms and the five-view sheet |
 | [`src/mockups/vehicle-layout.js`](../src/mockups/vehicle-layout.js) | Vehicles' areas and lengths, placement math, wrap window, mockup validation |
 | [`src/mockups/vehicle-models.js`](../src/mockups/vehicle-models.js) | Imported assets, source renders, material names, credits and version/checksum pins; legacy records for recovery |
 | [`src/mockups/imported-pickup.js`](../src/mockups/imported-pickup.js) | Visibility-only adapter for the 19 original tonneau nodes |
@@ -459,3 +550,15 @@ resolution pass. This cache is bounded by entry count, not a measured memory bud
 | [`docs/vehicle-asset-intake.md`](vehicle-asset-intake.md) | Preparation and acceptance requirements for an actual vehicle asset |
 | [`test/browser/vehicles.check.mjs`](../test/browser/vehicles.check.mjs) | Browser check of the imported catalogue's areas and wraps, with source and renderer evidence |
 | [`test/browser/vehicle-layers.check.mjs`](../test/browser/vehicle-layers.check.mjs) | Source cover/elevation workflow, layer preservation, real project conflicts, exports and explicit legacy JSON recovery |
+
+## Province of British Columbia fleet example
+
+Open the [1977 Province fleet](https://projects.ahmadjalil.com/brandkit/?brand=bc-province-1977&view=vehicles) or choose **Open the G17 pickup** on the Northwind or Province overview. Overview, Setup and guide links open independent copies. **Vehicles** resumes your last draft. A new Province workspace starts with the charcoal pickup and six editable markings. Explicitly hiding Vehicles in Brand settings also hides these links.
+
+**Product** lists 12 designs. Choose **Manual artwork** for the other views, including V08 and V09. The 32 illustrated vehicle templates cover 33 studies because V14 includes both the tractor and the coupled rig. In the Province guide, select a vehicle drawing for the matching camera. The template links below the page still open the 2D artwork.
+
+On the pickup, **Compare models** shows a reference beside the editable vehicle. Choose the 1967 long bed or 1970 pickup and select a three-quarter, rear, side or door view. The reference stays fixed as you rotate the study. **Match angle** restores the camera. Closing the comparison leaves that viewpoint available for **Convert to SVG**.
+
+**Review → BC fleet examples** contains the [portable brand pack](../public/examples/bc-province-1977/bc-province-1977-fleet.zip), offline studio, fleet archive and [pickup comparison](../public/examples/bc-province-1977/C10-comparison.pdf). These are snapshots of the original examples. Use **Save mockup**, **Convert to SVG** or **Download GLB** to export your own changes. The published catalog pack works directly with Brandkit’s built-in studies. The portable pack also contains all twelve starting projects as saved vehicle guides.
+
+Run `npm run build` and `npm run test:province-fleet:browser` to check the portable pack. Set `BC_FLEET_PACK` to the path of an earlier catalog ZIP to check both versions in isolated browser sessions.

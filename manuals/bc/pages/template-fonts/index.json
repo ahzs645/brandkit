@@ -3418,8 +3418,8 @@
       ]
     },
     "general/G16": {
-      "sourceSha256": "97e0e3929717865b9dbd90675e7a1c46b3036d7938663ed709c04cbb57490272",
-      "sourceFingerprint": "fnv1a32-9365d757-280094",
+      "sourceSha256": "fb21943684f57d4890840b6e2add1a525e573b01a6caa87e227b4d3bf1ed4b12",
+      "sourceFingerprint": "fnv1a32-ad6ce33b-285638",
       "fonts": [
         {
           "id": "font-df2a8ec7d509f87961a4",
@@ -3436,7 +3436,7 @@
       ]
     },
     "general/G17": {
-      "sourceSha256": "ff27e9762dead89e5439b205908288acf8e3f9d7c853bc15b514c1d41dd43487",
+      "sourceSha256": "88d4b6ea1deda4afef60bfedc43e0ffea5f47d5265f721e12ed7b53e946bd449",
       "sourceFingerprint": "fnv1a32-ee4e3842-307178",
       "fonts": [
         {

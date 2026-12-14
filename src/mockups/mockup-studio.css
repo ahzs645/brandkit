@@ -57,7 +57,7 @@
 .mockup__check input { margin-top: 2px; }
 .mockup__wide { width: 100%; }
 .mockup__row { display: flex; flex-wrap: wrap; gap: 6px; }
-.mockup__grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.mockup__grid2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
 .mockup__heading { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
 .mockup__preview { display: grid; place-items: center; height: 96px; padding: 10px; border-radius: var(--radius-sm); background: repeating-conic-gradient(var(--track) 0% 25%, var(--surface) 0% 50%) 50% / 16px 16px; }
 .mockup__preview img { max-width: 100%; max-height: 100%; }
@@ -67,10 +67,15 @@
 .mockup__warning p { margin: 0; line-height: 1.5; }
 
 /* A brand's own designs (device mockups, vehicle liveries, clothing designs). */
-.mockup__designs { display: grid; gap: 6px; }
-.mockup__design { display: grid; gap: 2px; text-align: left; padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--page); color: var(--ink); cursor: pointer; }
-.mockup__design span { font-size: 12px; color: var(--ink-muted); }
-.mockup__design[aria-pressed='true'] { border-color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); }
+.mockup__library .field__hint { margin: 0; }
+.mockup__designs { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(130px, 100%), 1fr)); gap: 9px; }
+.mockup__design { display: grid; gap: 2px; text-align: left; border: 1px solid var(--line); border-radius: var(--radius-sm); color: var(--ink); cursor: pointer; padding: 0 0 11px; overflow: hidden; align-content: start; background: var(--surface); }
+.mockup__design img { width: 100%; aspect-ratio: 1.6; object-fit: contain; background: #edf0f3; }
+.mockup__design strong, .mockup__design span { padding: 0 10px; overflow-wrap: anywhere; }
+.mockup__design strong { padding-top: 7px; font-size: 13px; }
+.mockup__design span { color: var(--ink-muted); font-size: 11.5px; line-height: 1.4; }
+.mockup__design:hover, .model-catalog__card:hover { border-color: var(--ink-muted); }
+.mockup__design[aria-pressed='true'] { border-color: var(--ink); background: var(--hover); outline: 1px solid var(--ink); }
 .mockup__design:disabled { opacity: 0.6; cursor: default; }
 
 /* Layers: one row each, selected with a bar at its left. */
@@ -89,10 +94,10 @@
 .model-catalog__card { position: relative; border: 1px solid var(--line); border-radius: var(--radius-sm); overflow: hidden; background: var(--page); }
 .model-catalog__card[data-selected='true'] { border-color: var(--ink); box-shadow: 0 0 0 1px var(--ink); }
 .model-catalog__choose { padding: 13px 10px 12px; width: 100%; height: 100%; text-align: left; border: 0; background: transparent; color: var(--ink); cursor: pointer; display: grid; align-content: start; gap: 5px; }
-.model-catalog__choose img { width: calc(100% + 20px); max-width: none; margin: -13px -10px 5px; aspect-ratio: 1.6; object-fit: cover; background: #e1e4e7; }
+.model-catalog__choose img { width: calc(100% + 20px); max-width: none; margin: -13px -10px 5px; aspect-ratio: 1.6; object-fit: contain; background: #edf0f3; }
 .model-catalog__choose strong { font-size: 12px; line-height: 1.4; }
 .model-catalog__choose span { font-size: 10px; color: var(--ink-muted); line-height: 1.5; }
-.model-catalog__choose small { font-size: 9px; text-transform: uppercase; letter-spacing: .035em; color: var(--ink-faint); }
+.model-catalog__choose small { color: var(--ink-muted); font-size: 10px; overflow-wrap: anywhere; }
 .model-catalog__favourite { position: absolute; right: 4px; top: 2px; border: 0; border-radius: 50%; background: transparent; color: var(--ink-muted); cursor: pointer; width: var(--control-h-sm); height: var(--control-h-sm); padding: 0; font-size: 20px; }
 .model-catalog__favourite[aria-pressed='true'] { color: #977324; }
 
@@ -100,13 +105,65 @@
 @media (max-width: 1000px) {
   .mockup { grid-template-columns: minmax(0, 1fr); }
   .mockup__stage3d { height: 56vh; }
-  .mockup__stage-panel { position: static; }
+  .mockup__stage-panel { position: static; scroll-margin-top: calc(var(--masthead-h) + 8px); }
   .model-catalog__cards { grid-template-columns: repeat(auto-fit, minmax(145px, 1fr)); }
 }
 @media (max-width: 600px) {
   .mockup__actions, .mockup__history { margin-left: 0; }
-  .mockup__stage3d { height: 44vh; min-height: 280px; }
+  .mockup__stage3d { height: 38svh; min-height: 280px; display: flex; flex-direction: column; }
   .mockup__toolbar { gap: 7px; padding: 9px; }
   .mockup__footer { font-size: 10px; padding: 8px 10px; }
   .mockup__footer .mockup__hint { display: none; }
+}
+.mockup__spec { margin: 0; }
+.mockup__spec > div { display: flex; justify-content: space-between; gap: 10px; font-size: 12px; padding: 9px 0; border-bottom: 1px solid var(--line); }
+.mockup__spec dt { color: var(--ink-muted); }
+.mockup__spec dd { margin: 0; text-align: right; }
+
+.mockup__spec, .mockup__warning { overflow-wrap: anywhere; }
+.mockup__controls, .mockup__controls [role='tabpanel'], .mockup__controls section, .mockup__controls .field { min-width: 0; }
+.mockup__tabs button { overflow-wrap: anywhere; }
+@media (min-width: 1001px) {
+  .mockup { grid-template-columns: minmax(0, 1fr) clamp(350px, 28vw, 422px); }
+  .mockup__stage3d { height: clamp(320px, calc(100dvh - var(--masthead-h) - 244px), 680px); }
+  .mockup__controls--tabs { grid-template-rows: auto 1fr; scrollbar-gutter: stable; }
+}
+@media (max-width: 600px) {
+  .mockup__tools-note { display: none; }
+  .mockup__views { position: static; padding: 6px; gap: 3px; }
+  .mockup__views button { padding: 4px 8px; font-size: 11px; }
+  .mockup__stage3d .mockup__views { order: -1; }
+  .mockup__stage3d :is(.vehicle-stage, .apparel-stage) { position: relative; flex: 1; min-height: 0; }
+  .mockup__controls--tabs [role='tabpanel'] { padding: 13px; }
+}
+
+.mockup__more { border-top: 1px solid var(--line); min-width: 0; }
+.mockup__more summary { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 12px 0; min-height: 46px; list-style: none; font-size: 14px; font-weight: 600; cursor: pointer; }
+.mockup__more summary::-webkit-details-marker { display: none; }
+.mockup__more summary::after { content: '+'; font-size: 18px; color: var(--ink-muted); }
+.mockup__more[open] summary::after { content: '−'; }
+.mockup__more + .mockup__more { margin-top: -16px; }
+.background-options { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 7px; }
+.background-options button { display: grid; gap: 6px; cursor: pointer; font-size: 12px; background: var(--surface); padding: 4px 4px 8px; border-radius: var(--radius-sm); color: var(--ink); border: 1px solid var(--line); }
+.background-options span { height: 32px; border-radius: 4px; }
+.background-options button[aria-pressed=true] { outline: 1px solid var(--ink); border-color: var(--ink); font-weight: 600; }
+.background-options button:hover { border-color: var(--ink-muted); }
+.background-options + .mockup__row input[type=text] { flex: 1; min-width: 100px; }
+.background-options + .mockup__row input[type=color] { width: 48px; height: var(--control-h, 40px); border: 0; padding: 0; background: transparent; cursor: pointer; }
+@media (max-width: 360px) { .background-options { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+/* Keep the undo pair beside projection even when the vector action is shown. */
+@media (max-width: 600px) {
+  .mockup__tools { gap: 6px; padding: 6px 8px; }
+  .mockup__tools .button { padding-inline: 11px; }
+  .mockup__tools .segmented button { padding-inline: 9px; }
+  .mockup__history { margin-left: auto; gap: 4px; }
+  .mockup__history .button { width: 40px; font-size: 0; padding: 0; }
+  .mockup__history .button::before { font-size: 21px; font-weight: 400; line-height: 1; content: '↶'; }
+  .mockup__history .button + button::before { content: '↷'; }
+  .mockup__views button { min-height: 34px; padding-inline: 7px; }
+  .mockup__footer { font-size: 11px; color: var(--ink-muted); }
+  .mockup__tabs { position: sticky; top: var(--masthead-h); z-index: 3; }
+  .mockup__controls--tabs { overflow: visible; }
+  .mockup__controls--tabs .mockup__tabs { border-radius: var(--radius) var(--radius) 0 0; overflow: hidden; }
 }

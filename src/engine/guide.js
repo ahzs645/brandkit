@@ -267,6 +267,7 @@ export const guidePages = (ctx) => {
     title: page.title,
     name: page.name ?? page.title,
     sources: page.sources,
+    elements: page.elements,
     width,
     height,
     render: () => {
@@ -281,6 +282,7 @@ export const guidePages = (ctx) => {
 export const guideSheets = (ctx) => (ctx.brand.guide?.sheets ?? []).map((sheet) => ({
   id: sheet.id,
   group: sheet.group,
+  elements: sheet.elements,
   path: sheet.path,
   title: fill(ctx.brand, sheet.title ?? sheet.id),
   width: sheet.width,

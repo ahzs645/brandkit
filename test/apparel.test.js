@@ -4,7 +4,7 @@ import { readFile } from 'node:fs/promises'
 import { createHash } from 'node:crypto'
 import * as THREE from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
-import { APPAREL_ASSET, APPAREL_ASSET_ID, APPAREL_PRODUCTS, APPAREL_SIZES, apparelAreas, apparelExtent, apparelLayerStatus, apparelPlacement, copyApparelLayer, createApparelLayer, createApparelProject, fitApparelLayer, validateApparelProject } from '../src/mockups/apparel-layout.js'
+import { APPAREL_ASSET, APPAREL_ASSET_ID, APPAREL_PRODUCTS, changeGarment, APPAREL_SIZES, apparelAreas, apparelExtent, apparelLayerStatus, apparelPlacement, copyApparelLayer, createApparelLayer, createApparelProject, fitApparelLayer, validateApparelProject } from '../src/mockups/apparel-layout.js'
 import { apparelReviewSvg } from '../src/mockups/apparel-review-sheet.js'
 import { configureApparelGarment, apparelProjection, projectApparelDecal, disposeApparelGarment } from '../src/mockups/apparel-garment.js'
 import { rasterizeModelScene } from '../src/mockups/model-preview.js'
@@ -21,7 +21,7 @@ test('apparel schema binds the real asset and preserves physical artwork and ind
   const opened = validateApparelProject(JSON.parse(JSON.stringify(project)), { logos: ['original/white', 'other/blue'] })
   assert.deepEqual(opened, project)
   assert.equal(opened.assetId, APPAREL_ASSET_ID)
-  assert.deepEqual(Object.keys(APPAREL_PRODUCTS), ['zip-hoodie'])
+  assert.deepEqual(Object.keys(APPAREL_PRODUCTS), ['zip-hoodie', 'polo', 't-shirt'])
   opened.layers[0].widthMm = 40
   assert.equal(project.layers[0].widthMm, 80)
   assert.equal(opened.layers[1].locked, true)
@@ -92,21 +92,29 @@ test('the shipped GLB preserves the original authored OBJ coordinates and source
 })
 
 test('every available area projects onto the imported surface at every preview size', async () => {
-  const mesh = await loadMesh()
-  for (const size of Object.keys(APPAREL_SIZES)) for (const area of Object.keys(apparelAreas())) {
-    const project = { ...fresh(), size }, layer = createApparelLayer({ area, aspect: 4 })
-    configureApparelGarment(mesh, project)
-    const material = new THREE.MeshBasicMaterial(), decal = projectApparelDecal(mesh, project, layer, material)
-    assert.ok(decal?.geometry.attributes.position.count > 6, `${size} ${area} intersects source triangles`)
-    const p = decal.geometry.attributes.position, projection = apparelProjection(project, layer)
-    const horizontal = []
-    for (let i = 0; i < p.count; i++) horizontal.push(new THREE.Vector3().fromBufferAttribute(p, i).dot(projection.horizontal))
-    const width = Math.max(...horizontal) - Math.min(...horizontal)
-    assert.ok(width <= layer.widthMm / 1000 + 1e-6, `${size} ${area} stays within physical width`)
-    assert.ok(width >= layer.widthMm / 1000 * 0.9, `${size} ${area} covers its width on the garment`)
-    disposeApparelGarment(decal)
+  for (const [product, spec] of Object.entries(APPAREL_PRODUCTS)) {
+    const bytes = await readFile(new URL('../public' + spec.asset.url, import.meta.url))
+    const mesh = (await loader.parseAsync(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength), '')).scene
+    const dimensions = new THREE.Box3().setFromObject(mesh).getSize(new THREE.Vector3())
+    assert.ok(Math.abs(dimensions.y * 1000 - spec.asset.height) < 0.01)
+    const base = changeGarment(fresh(), product)
+    assert.deepEqual(validateApparelProject(base), base)
+    assert.throws(() => validateApparelProject({ ...base, assetId: 'wrong' }), /not supported/)
+    for (const size of Object.keys(APPAREL_SIZES)) for (const area of Object.keys(apparelAreas(product))) {
+      const project = { ...base, size }, layer = createApparelLayer({ product, area, aspect: 4 })
+      configureApparelGarment(mesh, project)
+      const material = new THREE.MeshBasicMaterial(), decal = projectApparelDecal(mesh, project, layer, material)
+      assert.ok(decal?.geometry.attributes.position.count > 6, `${product} ${size} ${area} intersects source triangles`)
+      const p = decal.geometry.attributes.position, projection = apparelProjection(project, layer)
+      const horizontal = []
+      for (let i = 0; i < p.count; i++) horizontal.push(new THREE.Vector3().fromBufferAttribute(p, i).dot(projection.horizontal))
+      const width = Math.max(...horizontal) - Math.min(...horizontal)
+      assert.ok(width <= layer.widthMm / 1000 + 1e-6, `${product} ${size} ${area} stays within physical width`)
+      assert.ok(width >= layer.widthMm / 1000 * 0.9, `${product} ${size} ${area} covers its width on the garment`)
+      disposeApparelGarment(decal)
+    }
+    disposeApparelGarment(mesh)
   }
-  disposeApparelGarment(mesh)
 })
 
 test('front/back and 2D/perspective render the same source mesh, with readable decal orientation', async () => {
