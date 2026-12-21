@@ -54,6 +54,8 @@
     },
     "./pack/catalog-cli": "./src/pack/catalog-cli.js",
     "./recipes": "./src/recipes/index.js",
+    "./reports": "./src/recipes/report.js",
+    "./reports/node": "./src/recipes/report-node.js",
     "./recipes/node": "./src/recipes/node.js",
     "./guide-builder": "./src/app/views/GuideBuilder.jsx",
     "./connected-manual": "./src/app/views/ConnectedManual.jsx",
@@ -64,6 +66,7 @@
   },
   "files": [
     "bin",
+    "scripts/setup-kits.mjs",
     "src",
     "brands",
     "library",
@@ -77,6 +80,8 @@
   "scripts": {
     "setup:printer": "cd vendor/template-printer/frontend && corepack pnpm install --frozen-lockfile",
     "setup:geo": "npm ci --prefix vendor/geo-toolkit --no-audit --no-fund && npm run build --prefix vendor/geo-toolkit",
+    "setup:kits": "node scripts/setup-kits.mjs",
+    "postinstall": "node scripts/setup-kits.mjs",
     "vendor:build": "node scripts/build-vendor-document-kit.mjs",
     "dev": "vite",
     "build": "vite build",
@@ -88,6 +93,7 @@
     "make:documentation": "node scripts/brands/documentation.mjs",
     "build:documentation": "node scripts/build-documentation.mjs",
     "pack": "node scripts/pack.mjs",
+    "test:charts:browser": "node test/browser/graph-kit.check.mjs",
     "test:packs:browser": "node test/browser/packs.check.mjs",
     "test:astryx:browser": "node test/browser/astryx-export.check.mjs",
     "test:drawings:browser": "node test/browser/drawings.check.mjs",
@@ -124,10 +130,11 @@
     }
   },
   "dependencies": {
+    "@ahzs645/graph-kit": "file:vendor/graph-kit",
     "@resvg/resvg-js": "2.6.2",
     "@xmldom/xmldom": "^0.9.12",
     "bwip-js": "^4.11.4",
-    "document-kit": "https://github.com/ahzs645/document-kit/releases/download/build-08ab1ff/document-kit-0.1.0-08ab1ff.tgz",
+    "document-kit": "file:vendor/document-kit",
     "docx": "^9.12.0",
     "fflate": "^0.8.3",
     "gifenc": "^1.0.3",
