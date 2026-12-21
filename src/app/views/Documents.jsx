@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { DOCUMENT_PURPOSES, documentationGuide, publicationModel, validatePublication } from '../../engine/documentation.js'
 import { checkPublication, publicationDocx, publicationPrintHtml } from '../../export/publication.js'
 import { hasPublications, publicationDocuments, publicationHasSources, publicationKinds, publicationSourcesShown, publicationStyle, publicationStyles, publicationWithoutSources, publicationsOf, resolvePublication, starterPublication } from '../../engine/publications.js'
@@ -12,6 +12,7 @@ import { useEditPreviewDock } from '../../ui/EditPreviewDock.jsx'
 import { PdfPages } from '../../ui/PdfPages.jsx'
 import { PdfThumb } from '../../ui/PdfThumb.jsx'
 
+const DocumentChart = lazy(() => import('./DocumentChart.jsx'))
 const asJson = (value) => `${JSON.stringify(value, null, 2)}\n`
 
 // The gallery's first-page pictures, per brand object (an edited brand is a new object, so it draws
@@ -71,6 +72,7 @@ export const Documents = ({ brand, fonts, source }) => {
   const catalog = brand.documentation?.recipes
   const recipes = Array.isArray(catalog) ? catalog.filter((entry) => typeof entry?.label === 'string' && typeof entry.file === 'string' && source?.has(entry.file)) : []
   const recipeInput = useRef(null)
+  const [editingFigure, setEditingFigure] = useState(false)
   const [paper, setPaper] = useState('letter')
   const [purpose, setPurpose] = useState(() => DOCUMENT_PURPOSES.some((item) => item.id === brand.documentation?.defaultPurpose) ? brand.documentation.defaultPurpose : 'product')
   const [values, setValues] = useState(() => ({ affiliation: readAffiliation(brand.id) }))
@@ -203,7 +205,7 @@ export const Documents = ({ brand, fonts, source }) => {
     const src = await new Promise((resolve, reject) => {
       const reader = new FileReader(); reader.onload = () => resolve(reader.result); reader.onerror = () => reject(new Error('The screenshot could not be read.')); reader.readAsDataURL(file)
     })
-    updateFigure('src', src)
+    setValues(current => ({ ...current, figure: current.figure?.chart ? { src } : { ...current.figure, src } }))
   })
   // The PDF itself prints (or is saved as PDF): the same file as the preview and the download.
   const print = () => run(async () => {
@@ -317,9 +319,21 @@ export const Documents = ({ brand, fonts, source }) => {
         <section className="documents-details">
           <h4 className="documents-details__head"><span>Screenshot or evidence</span><span className="documents-details__meta">{values.figure?.src ? 'Image added' : 'Placeholder'}</span></h4>
           <div className="documents-details__body">
+            <button type="button" className="button button--quiet" disabled={Boolean(imported) || busy || !fonts}
+              onClick={() => setEditingFigure(true)}>{values.figure?.chart ? 'Edit chart' : 'Add chart'}</button>
+            {editingFigure && <Suspense fallback={<p role="status">Loading chart editor…</p>}>
+              <DocumentChart ctx={ctx} chart={values.figure?.chart} onClose={() => setEditingFigure(false)}
+                onInsert={(figure) => {
+                  setValues((current) => ({ ...current, figure }))
+                  setEditingFigure(false)
+                  setRecipeView(null)
+                  setDesignView(null)
+                  setStatus('Chart inserted. Check the caption and source before exporting.')
+                }} />
+            </Suspense>}
             <label className="field"><span className="field__label">PNG or JPEG image</span><input type="file" disabled={Boolean(imported) || busy} accept="image/png,image/jpeg" onChange={(event) => { const file = event.target.files?.[0]; event.target.value = ''; if (file) uploadFigure(file) }} /></label>
             {['caption', 'alt', 'provenance'].map((key) => <label className="field" key={key}><span className="field__label">{{ caption: 'Figure caption', alt: 'Image description', provenance: 'Source and capture date' }[key]}</span><textarea disabled={Boolean(imported)} rows={2} value={values.figure?.[key] ?? ''} onChange={(event) => updateFigure(key, event.target.value)} /></label>)}
-            {values.figure?.src && !imported && <button className="link" type="button" onClick={() => setValues((current) => ({ ...current, figure: undefined }))}>Remove screenshot</button>}
+            {values.figure?.src && !imported && <button className="link" type="button" onClick={() => setValues((current) => ({ ...current, figure: undefined }))}>Remove figure</button>}
             <p className="muted">The image keeps its original colours. Example text and the labelled placeholder should be replaced before sharing a finished document.</p>
           </div>
         </section>

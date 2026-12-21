@@ -101,3 +101,13 @@ PNG fallback. For example, use this entry in the job's images map.
 Set `reportTables: true` on a job to opt its body tables into measured column
 fitting and row grouping. Use `npm run test:charts:browser` with Chromium installed
 to check the Word fallback in a browser.
+
+### Editing a chart in Documents
+
+Use **Add chart** in Screenshot or evidence. Paste a tab-separated table with
+column headings, or open a GraphKit XY file from PGMaps, NALS or the gallery.
+The editor uses this brand's font outlines and palette for the preview and the
+PNG placed in the document. Explicit series colours take priority. **Edit chart**
+reopens the specification during the session. **Chart JSON** saves a reusable
+recipe asset with `renderer` and `source`. Keep that file with the publication:
+the Word file and publication model carry the rendered picture and its caption.
