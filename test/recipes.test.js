@@ -221,3 +221,22 @@ test('advanced GraphKit recipes preserve outlined matrix labels and missing cell
   assert.doesNotMatch(svg,/<text\b/)
   assert.equal(spec.cells[0][1],null)
 })
+
+test('chart copies retain panel display choices in both branded preview and print', async () => {
+  const { brandChartRenderer } = await import('../src/recipes/graph.js')
+  const { render, pages } = brandChartRenderer(ctx)
+  const spec = {
+    version: 1, kind: 'panels', options: { title: 'Water' }, xLabel: 'Month',
+    verticalGrid: true, zeroBaseline: true, panels: [
+      { label: 'Temperature', unit: '°C', series: [{ name: 'Site', points: [{x:1,y:4},{x:2,y:6}] }] },
+    ],
+  }
+  const saved = structuredClone(spec)
+  for (const draw of [render, source => pages(source)[0].svg]) {
+    const svg = draw(spec)
+    assert.match(svg, /aria-label="0"/)
+    assert.notEqual(svg, draw({ ...spec, verticalGrid: false }))
+    assert.doesNotMatch(svg, /<text\b/)
+  }
+  assert.deepEqual(spec, saved)
+})
