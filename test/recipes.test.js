@@ -207,3 +207,17 @@ test('GraphKit named assets and inline recipe charts retain labelled SVG plus PN
   assert.equal(spec.series[0].color,undefined)
   assert.equal((strFromU8(parts['word/document.xml']).match(/<w:drawing>/g) ?? []).length,2)
 })
+
+test('advanced GraphKit recipes preserve outlined matrix labels and missing cells', async () => {
+  const job = structuredClone(sample)
+  const spec = {kind:'matrix', version:1, options:{title:'Sites'}, rows:['Upstream','Downstream'],
+    columns:['June','July'], cells:[[0,null],[5,8]], unit:'°C'}
+  job.images = { sites:{renderer:'graph-kit',source:spec} }
+  job.data = { sites:{$image:'sites'} }
+  job.recipe.sections[0].parts = [{ id:'sites',use:'figure',with:{image:'{{ sites }}',width:330,height:180} }]
+  const parts = unzipSync(await recipeDocx(ctx,job,renderer))
+  const svg = strFromU8(parts[Object.keys(parts).find(k => k.startsWith('word/media/') && k.endsWith('.svg'))])
+  assert.match(svg,/aria-label="Downstream"/)
+  assert.doesNotMatch(svg,/<text\b/)
+  assert.equal(spec.cells[0][1],null)
+})
