@@ -13,3 +13,6 @@
 [submodule "vendor/geo-toolkit"]
 	path = vendor/geo-toolkit
 	url = https://github.com/ahzs645/geo-toolkit.git
+[submodule "vendor/graph-kit"]
+	path = vendor/graph-kit
+	url = https://github.com/ahzs645/graph-kit.git

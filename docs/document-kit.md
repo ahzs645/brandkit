@@ -2,10 +2,8 @@
 
 [document-kit](../vendor/document-kit/README.md) is the document library brandkit shares with
 nalsreport and PGMaps. It runs in the browser and in Node and never reaches the network: fonts,
-pictures and Word files arrive as bytes. brandkit installs it as a prebuilt package: a
-release asset of its repository (`"document-kit": "https://github.com/ahzs645/document-kit/releases/download/<tag>/<file>.tgz"`),
-so anything that installs brandkit (from npm or from GitHub) gets a working kit with no build step.
-Its source is also a git submodule at `vendor/document-kit`, for working on the kit beside brandkit.
+pictures and Word files arrive as bytes. BrandKit uses the two Git pins in
+`vendor/document-kit` and `vendor/graph-kit`. The GraphKit report entry is browser safe.
 
 Every brandkit document (a publication from **Documents**, a brand's designed publication or slide
 deck, a recipe job, each document of a client pack with its designed welcome cover, the documents of
@@ -120,25 +118,26 @@ designed cover, is written by document-kit.
 - The print view paginates by the browser, approximately; the PDF is the layout's
   (`vendor/document-kit/docs/html.md`).
 
-## How the kit is installed
+## Installing the kits
 
-The kit's `package.json` points every entry at `dist/`, which its repository does not commit, so
-brandkit depends on a packed build instead: each release of the kit that brandkit uses carries
-`document-kit-<version>-<commit>.tgz` (made with `npm pack` from a built checkout). `npm ci` installs
-it like any package, with nothing to build, and the lockfile pins its integrity.
+Use a recursive checkout of BrandKit. In an existing checkout, run
+`git submodule update --init vendor/document-kit vendor/graph-kit` before `npm ci`.
+The two local package links resolve to those directories. The install step builds
+each using its own lockfile. If install scripts are disabled, run
+`npm run setup:kits` explicitly. Re-run it after advancing either Git pin.
+An application that uses the adjacent checkout by path should set it up first.
 
-The submodule is only for changing the kit: `npm run setup:document-kit` installs its build tools
-and builds it (`scripts/build-vendor-document-kit.mjs`, which skips the build when `dist/` is current).
-To try an unreleased kit in brandkit, `npm install ./vendor/document-kit` temporarily, and put the
-release URL back before committing.
+## Composing reports
 
-## Moving to a new kit
+`brandkit/reports` exports `reportDocument(ctx, source)` for the block model and
+`reportDocx(ctx, source)` for its Word bytes. The source has a map of named
+`masters`, a list of `parts`, and optional `metadata`, `theme` and `tableOptions`.
+A part chooses a master and supplies an array of body blocks. Use separate
+masters for pages with different paper or running matter. Figures accept
+caller-supplied image bytes and alternative text.
 
-1. Change the kit in its own repository and push it.
-2. Build it there (`npm ci && npm run build`), `npm pack`, and publish the file on a release of the
-   kit's repository tagged `build-<commit>`: `gh release create build-<commit> document-kit-<version>-<commit>.tgz --target <full commit>`.
-3. Here: point `dependencies.document-kit` at the new asset's URL, `npm install`, and move the
-   submodule to the same commit (`git -C vendor/document-kit fetch && git -C vendor/document-kit checkout <commit>`).
-4. Run `npm test` and `npm run build`, and try **Documents** (preview, Word, PDF, print view) and
-   **Client pack** (preview and *Download pack*) on a long document.
-5. Commit `package.json`, `package-lock.json` and the submodule pointer together.
+`renderReport(ctx, source, { lang })` from `brandkit/reports/node` returns
+`docx`, `pdf`, `html`, `pageCount`, `pages` and layout `notices`. For measured
+contents, supply a source function receiving the last page index and an
+`indexPages(pageText)` option that returns a bookmark-to-page map. The exporter
+checks references before writing and iterates until the printed index is stable.

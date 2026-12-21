@@ -1,9 +1,7 @@
 // Build the vendored document-kit submodule.
 //
-// brandkit installs document-kit as a prebuilt release package (docs/document-kit.md); the submodule
-// is for working on the kit itself. This builds the submodule's dist/ (gitignored there) for that, and
-// for packing a new release. It is a no-op when dist/ is newer than everything it is built from. The kit's own guide
-// is vendor/document-kit/README.md; brandkit's is docs/document-kit.md.
+// The install step builds both source pins. This command rebuilds only document-kit
+// when its inputs change. See docs/document-kit.md.
 import { existsSync, readdirSync, statSync } from 'node:fs'
 import { execFileSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'

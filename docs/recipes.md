@@ -7,6 +7,7 @@ A recipe job carries its Document Kit recipe, components, data and figure source
 From the Brand Kit checkout, run these commands with Node 22 or newer. The submodule pins the document engine version used to compile the recipe and write the Word file.
 
 ```sh
+git submodule update --init vendor/document-kit vendor/graph-kit
 npm ci
 ```
 
@@ -73,3 +74,30 @@ The `devices` renderer puts screenshots on brandkit's drawn hardware, as in the 
 ```
 
 For a new engine, pass a `diagrams` array of `{id, render(source)}` adapters to `exportRecipe`, `browserRecipeDocx` or `recipeDocx`. The callback returns `{svg}` or `{bytes}`. Use outlined SVG text or return PNG bytes carrying the engine’s typography. JSON recipes can use any renderer registered by their host. Word contains the rendered figure. Edit the diagram source and regenerate to change its structure.
+
+## GraphKit figures
+
+The command line and browser register GraphKit alongside D3, Mermaid and device
+mockups. A chart can be a named image, which also exports its editable JSON
+source, or an inline recipe image such as `{"chart":"{{ plot }}","pixelWidth":1800}`.
+Both use the brand's font outlines and default colour roles. Explicit series
+colours override those defaults. The Word document carries both the SVG and a
+PNG fallback. For example, use this entry in the job's images map.
+
+```json
+{
+  "hours": {
+    "renderer": "graph-kit",
+    "source": {
+      "kind": "xy", "version": 1,
+      "options": { "view": "bar", "categories": ["Plan", "Build"], "legend": "none",
+        "width": 800, "height": 320, "yLabel": "Hours", "dataLabels": true },
+      "series": [{ "name": "Team", "points": [[0, 20], [1, 75]] }]
+    }
+  }
+}
+```
+
+Set `reportTables: true` on a job to opt its body tables into measured column
+fitting and row grouping. Use `npm run test:charts:browser` with Chromium installed
+to check the Word fallback in a browser.

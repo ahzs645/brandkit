@@ -1,16 +1,19 @@
 // Browser-safe bridge. The host supplies rasterizers, so a text-only job needs no browser in Node.
 import { createDiagramRegistry, mermaidAdapter } from 'document-kit/diagrams'
+import { fitReportTables } from 'document-kit'
+import { brandGraphAdapter } from './graph.js'
 import { d3Adapter } from 'document-kit/diagrams/d3'
 import { bindDeviceScreens, devicesAdapter } from './devices.js'
 import { documentProfile } from '../engine/documentation.js'
 import { tableLook } from '../export/table-styles.js'
 import { applyTableLook } from '../export/table-look.js'
 import { brandFaces } from '../export/brand-faces.js'
-import { compileRecipe, renderRecipe, sharedLibrary } from 'document-kit/recipe'
+import { compileRecipe, renderRecipeWithCharts, sharedLibrary } from 'document-kit/recipe'
 import { writeDocx } from 'document-kit/docx'
 import { consumerProfile } from '../engine/consumer.js'
 import { officeFont } from '../engine/office.js'
 
+export { brandGraphAdapter }
 export const RECIPE_SCHEMA = 'brandkit/recipe/1'
 
 export function diagramConfig(profile) {
@@ -27,7 +30,7 @@ export function diagramConfig(profile) {
   }
 }
 
-function brandTheme(ctx, profile) {
+export function brandTheme(ctx, profile) {
   const { colours, typography } = profile
   const display = officeFont(ctx.brand, 'display')
   const heading = { font: display.name, bold: display.bold, color: colours.ink }
@@ -111,6 +114,7 @@ export async function recipeDocx(ctx, job, { png, mermaid, logo, diagrams = [] }
   const compiled = compileRecipe(recipe.id, library)
   const images = new Map()
   const adapters = [brandD3Adapter(ctx), devicesAdapter({ brandColour: profile.colours.primary }), ...diagrams]
+  if (!diagrams.some(d => d.id === 'graph-kit')) adapters.push(brandGraphAdapter(ctx))
   if (mermaid) adapters.push(mermaidAdapter(async source => ({ bytes: await mermaid(source, profile) })))
   const registry = createDiagramRegistry(adapters, png)
   for (const [id, asset] of Object.entries(job.images ?? {})) {
@@ -128,7 +132,7 @@ export async function recipeDocx(ctx, job, { png, mermaid, logo, diagrams = [] }
   data.logoWidth = 72
   data.logoHeight = data.logoWidth * (logo ? logo.height / logo.width : mark.viewBox[3] / mark.viewBox[2])
   data.brandName = profile.name
-  const rendered = renderRecipe(compiled, data)
+  const rendered = await renderRecipeWithCharts(compiled, data, registry)
   if (rendered.toComplete.length) throw new Error('Unresolved recipe fields: ' + JSON.stringify(rendered.toComplete))
   if (!job.recipe.document?.theme?.table) {
     const print = documentProfile(ctx.brand)
@@ -139,7 +143,10 @@ export async function recipeDocx(ctx, job, { png, mermaid, logo, diagrams = [] }
       }
     }
   }
-  return writeDocx(rendered.document, { embedFonts: usedFaces(ctx, rendered.document) })
+  const document = job.reportTables ? fitReportTables(rendered.document, {
+    measure: (value, size, header) => ctx.fonts.width(header ? value.toUpperCase() : value, 'body', size)
+  }) : rendered.document
+  return writeDocx(document, { embedFonts: usedFaces(ctx, document) })
 }
 
 /** The brand's faces a document names anywhere (its theme, styles and runs): the faces its Word file embeds. */

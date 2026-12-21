@@ -176,3 +176,34 @@ test('exportRecipe reads a workbook path relative to the job file', async () => 
     await rm(folder, { recursive: true, force: true })
   }
 })
+
+test('GraphKit named assets and inline recipe charts retain labelled SVG plus PNG with no system fonts', async () => {
+  const job = structuredClone(sample)
+  const spec = { kind:'xy', version:1, series:[{ name:'Hours', points:[[0,30],[1,70]] }],
+    options:{ view:'bar', categories:['Build','Review & test'], dataLabels:true, legend:'none',
+      width:660, height:260, yFormat:'percent', yMin:0, yMax:100, yStep:25 } }
+  job.images = { hours:{renderer:'graph-kit',source:spec} }
+  job.data = { hours:{$image:'hours'}, spec }
+  job.recipe.sections[0].parts = ['asset','inline'].map((id,i) => ({
+    id, use:'figure', with:{image:i ? { chart:'{{ spec }}', pixelWidth:990 } : '{{ hours }}', width:330,height:130}
+  }))
+  const calls = []
+  const parts = unzipSync(await recipeDocx(ctx,job,{png:async (svg,width) => {
+    const png = await renderer.png(svg,width)
+    if (svg.includes('aria-label="Build"')) {
+      calls.push(width)
+      assert.doesNotMatch(svg, /<text\b/)
+      const bare = svg.replace(/<path [^>]*aria-label="[^"]*"[^>]*\/>/g, '')
+      assert.notDeepEqual(png,await renderer.png(bare,width))
+    }
+    return png
+  }}))
+  assert.deepEqual(calls,[2400,990])
+  const files = Object.keys(parts).filter(k => k.startsWith('word/media/'))
+  assert.ok(files.some(k => k.endsWith('.png')))
+  const svg = strFromU8(parts[files.find(k => k.endsWith('.svg'))])
+  assert.match(svg, /aria-label="Review &amp; test"/)
+  assert.match(svg, /aria-label="70%"/)
+  assert.equal(spec.series[0].color,undefined)
+  assert.equal((strFromU8(parts['word/document.xml']).match(/<w:drawing>/g) ?? []).length,2)
+})
