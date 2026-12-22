@@ -1,0 +1,14 @@
+/* The palette in process inks: each colour as it is on a screen beside how it prints. */
+.share-dialog.print-colours { width: min(720px, calc(100vw - 32px)); }
+.print-colours__list { display: grid; gap: 0; margin: 0; padding: 0; list-style: none; border-top: 1px solid var(--line); }
+.print-colours__list li { display: grid; grid-template-columns: 72px minmax(0, 1fr) auto; gap: 14px; align-items: center; padding: 10px 0; border-bottom: 1px solid var(--line); }
+.print-colours__pair { display: grid; grid-template-columns: 1fr 1fr; height: 40px; overflow: hidden; border: 1px solid rgb(0 0 0 / 12%); border-radius: 8px; }
+.print-colours__name { display: grid; justify-items: start; gap: 2px; min-width: 0; font-size: 14px; }
+.print-colours small { font-size: 12.5px; color: var(--ink-faint); }
+.print-colours__match { display: grid; gap: 2px; justify-items: end; text-align: right; font-size: 13px; }
+.print-colours__match[data-match=far] strong { color: #b42318; }
+.print-colours__foot { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.panel__buttons { display: flex; flex-wrap: wrap; gap: 8px; }
+@media (max-width: 760px) {
+  .print-colours__list li { grid-template-columns: 48px minmax(0, 1fr) auto; gap: 10px; }
+}

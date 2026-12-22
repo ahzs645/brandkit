@@ -194,5 +194,8 @@
 .print-panels__settings { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; }
 .print-panels__settings .field__label { white-space: nowrap; }
 .print-panels > img { margin: 0; }
+.print-panels > .segmented { justify-self: start; }
+.print-panels__film { overflow-x: auto; border: 1px solid var(--line); border-radius: var(--radius-sm); background: #fff; }
+.print-panels__film img { width: 100%; max-width: none; height: auto; max-height: none; margin: 0; border: 0; object-fit: fill; }
 .print-panels .vehicle-drawing__actions { margin: 0; justify-content: flex-start; }
 .print-panels .vehicle-drawing__actions > * { flex: none; max-width: none; }

@@ -3,7 +3,7 @@
 // pair graded against WCAG 2, tints in steps of 20%, and ten shades (50 to 900) of each colour, with
 // a plain sentence on what each colour is for.
 
-import { useState } from 'react'
+import { lazy, Suspense, useState } from 'react'
 import { isDark, rgb } from '../../engine/brand.js'
 import { download } from '../../export/render.js'
 import { colourEntries, contrast, evenColumns, grade, paletteShades, printValues, ratioLabel, rolePairs, tintsOf } from '../colours.js'
@@ -11,6 +11,8 @@ import { COLOUR_VISION, closePairs, mergedPairs, seenAs } from '../../engine/col
 import { SHADE_STOPS } from '../../engine/guidelines.js'
 import { ColourChips, copyText as copy, PageNav, Segmented, usePhone, useShort } from '../ui.jsx'
 import '../guidelines.css'
+
+const PrintColours = lazy(() => import('./PrintColours.jsx').then((module) => ({ default: module.PrintColours })))
 
 const slug = (value) => value.toLowerCase().replace(/\s+/g, '-')
 const Grade = ({ value }) => <span className={`grade grade--${slug(value)}`}>{value}</span>
@@ -30,7 +32,7 @@ const ColourCard = ({ brand, entry }) => {
   const phone = usePhone()
   const [open, setOpen] = useState(false)
   const print = printValues(brand, entry.key, entry.hex)
-  const values = [['Hex', entry.hex], ['RGB', (rgb(entry.hex) ?? []).join(', ')], ['CMYK', print.cmyk, print.converted && 'Converted from RGB: ask the printer for a proof'], print.pantone && ['Spot', print.pantone], print.ral && ['Paint', `RAL ${print.ral}`]].filter(Boolean)
+  const values = [['Hex', entry.hex], ['RGB', (rgb(entry.hex) ?? []).join(', ')], ['CMYK', print.cmyk, print.converted && 'A rough conversion. In print… works it out for the paper'], print.pantone && ['Spot', print.pantone], print.ral && ['Paint', `RAL ${print.ral}`]].filter(Boolean)
   const short = phone && !open
   return (
     <article className="colour-card">
@@ -52,7 +54,8 @@ const ColourCard = ({ brand, entry }) => {
   )
 }
 
-const Palette = ({ brand, entries }) => {
+const Palette = ({ brand, entries, onSave }) => {
+  const [printing, setPrinting] = useState(false)
   const [shown, more] = useShort(entries, 12, 'colours')
   return (
     <section id="colour-palette" className="panel panel--anchor">
@@ -61,8 +64,12 @@ const Palette = ({ brand, entries }) => {
           <h2>Palette</h2>
           <p className="muted">Select a value to copy it.</p>
         </div>
-        <button type="button" className="button button--quiet" onClick={() => download(paletteCsv(brand, entries), `${brand.id}-colours.csv`)}>↓ CSV</button>
+        <div className="panel__buttons">
+          <button type="button" className="button button--quiet" onClick={() => setPrinting(true)}>In print…</button>
+          <button type="button" className="button button--quiet" onClick={() => download(paletteCsv(brand, entries), `${brand.id}-colours.csv`)}>↓ CSV</button>
+        </div>
       </div>
+      {printing && <Suspense fallback={null}><PrintColours brand={brand} entries={entries} onSave={onSave} onClose={() => setPrinting(false)} /></Suspense>}
       <div className="colour-cards" style={{ '--columns': evenColumns(shown.length, 7) }}>
         {shown.map((entry) => <ColourCard key={`${entry.own ? 'role' : 'colour'}-${entry.key}`} brand={brand} entry={entry} />)}
       </div>
@@ -249,7 +256,7 @@ const Vision = ({ entries }) => (
   </section>
 )
 
-export const Colour = ({ brand }) => {
+export const Colour = ({ brand, onSave }) => {
   const entries = paletteShades(brand, colourEntries(brand))
   const parts = [
     { id: 'colour-palette', label: 'Palette' },
@@ -262,7 +269,7 @@ export const Colour = ({ brand }) => {
   return (
     <div className="view">
       <PageNav items={parts} />
-      <Palette brand={brand} entries={entries} />
+      <Palette brand={brand} entries={entries} onSave={onSave} />
       <div className="split">
         <Roles brand={brand} />
         <Tints brand={brand} entries={entries} />

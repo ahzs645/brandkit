@@ -1971,6 +1971,8 @@ export const createVehicleStudio = ({ container, project: initial, fallback, art
       return vehicleDrawing({ root, brand, project: state, info: vehicleModel(state.model), faces: FACES, faceBounds,
         areas: areas(), layers, wrap, split: vehicleLayout(state.model).rearHalf })
     },
+    /** The artwork of each layer as it is printed, `{ [id]: data URL }`, for those that are ready. */
+    printArtwork: () => Object.fromEntries(state.layers.flatMap((layer) => { const url = layerTextures.get(layer.id)?.preview; return url ? [[layer.id, url]] : [] })),
     saveProject: () => JSON.stringify({ ...projectWithView(), ...(vehicleModel(state.model).sha256 ? { modelSha256: vehicleModel(state.model).sha256 } : {}) }, null, 2),
     async openProject (textContent) {
       if (busy || disposed) { status('Wait for the current vehicle operation to finish before opening a project.', true); return false }

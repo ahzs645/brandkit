@@ -116,6 +116,7 @@
     "test:viewpoint:browser": "node test/browser/viewpoint.check.mjs",
     "test:vector:browser": "node test/browser/vector.check.mjs",
     "test:combine-picture:browser": "node test/browser/combine-picture.check.mjs",
+    "test:print-colours:browser": "node test/browser/print-colours.check.mjs",
     "test:drawing-tools:browser": "node test/browser/drawing-tools.check.mjs",
     "test:vehicle-layers:browser": "node test/browser/vehicle-layers.check.mjs",
     "test:apparel:browser": "node test/browser/apparel.check.mjs",

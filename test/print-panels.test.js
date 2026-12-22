@@ -3,7 +3,8 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { Resvg } from '@resvg/resvg-js'
-import { checkPrint, printDefaults, printPanels, printPanelSheet, rollLength, strips } from '../src/mockups/print-panels.js'
+import { nestFilm } from '../src/mockups/film-nest.js'
+import { checkPrint, filmLayout, fittedPlan, printDefaults, printPanels, printPanelSheet, rollLength, strips } from '../src/mockups/print-panels.js'
 
 const near = (a, b, tolerance = 1e-6) => assert.ok(Math.abs(a - b) <= tolerance, `${a} is not ${b}`)
 const view = (name, wrap = null) => ({ name, x: 64, y: 202, width: 1820, height: 720, density: 300, u: [1, 0, 0], v: [0, 1, 0], n: [0, 0, 1], centre: [0, 0.9], wrap })
@@ -53,7 +54,8 @@ test('small pieces share a length of film', () => {
 
 test('settings are held to what a print shop could use', () => {
   assert.deepEqual(checkPrint({}), printDefaults())
-  assert.deepEqual(checkPrint({ roll: '', overlap: 'x', bleed: -5, edge: 9999 }), { roll: 1370, overlap: 25, bleed: 0, edge: 100 })
+  assert.deepEqual(checkPrint({ roll: '', overlap: 'x', bleed: -5, edge: 9999 }), { roll: 1370, overlap: 25, bleed: 0, edge: 100, gap: 6, sets: 1 })
+  assert.equal(checkPrint({ sets: 2.6 }).sets, 3)
   const narrow = printPanels({ views: [view('left', { x: 0, y: 0, width: 900, height: 450 })], layers: [], areas: {}, settings: { roll: 300, overlap: 150 } })
   assert.ok(narrow.panels.length > 1 && narrow.panels.length < 40)
 })
@@ -74,4 +76,29 @@ test('the sheet numbers every panel, keeps names as text and draws', () => {
   const { box } = plan.panels[0]
   assert.ok(cx > box.x && cx < box.x + box.width && cy > box.y && cy < box.y + box.height, `${cx}, ${cy}`)
   assert.equal(new Resvg(svg).render().width, 1800)
+})
+
+test('the film layout is in real millimetres, with cut lines and numbers apart from the artwork', async () => {
+  const plan = printPanels({ views: [view('left', { x: 100, y: 80, width: 1.2 * 300, height: 0.6 * 300 })], layers: [layer], areas: { left: door }, settings: { sets: 2 } })
+  near(plan.artwork, 2 * (1.2 * 0.6 + 0.8 * 0.2))
+  const outlines = plan.panels.map(({ width, height }) => [[0, 0], [width * 1000, 0], [width * 1000, height * 1000], [0, height * 1000]])
+  const final = fittedPlan(plan, await nestFilm(outlines.map((outline) => ({ outline })), { width: 1370, gap: 6, sets: 2 }))
+  assert.ok(final.length < plan.length && final.length > 0)
+  near(final.film, final.length * 1.37)
+  // One corner of each piece is red, to see which way round it lies.
+  const art = plan.panels.map(() => '<rect width="100" height="100" fill="#ff0000"/>')
+  const svg = filmLayout({ brand: 'A & B', plan: final, outlines, art })
+  const long = Math.ceil(final.length * 1000)
+  assert.ok(svg.includes(`width="${long}mm" height="1370mm" viewBox="0 0 ${long} 1370"`))
+  for (const id of ['Artwork', 'CutContour', 'Labels']) assert.equal(svg.split(`<g id="${id}"`).length, 2)
+  assert.equal((svg.match(/<use /g) ?? []).length, 4)
+  assert.equal((svg.match(/<circle /g) ?? []).length, 4)
+  assert.doesNotMatch(svg, /NaN|undefined|Infinity/)
+  const drawn = new Resvg(svg.replace(/width="\d+mm" height="1370mm"/, `width="${long}" height="1370"`)).render()
+  assert.equal(drawn.width, long)
+  const at = (x, y) => [...drawn.pixels.subarray((Math.round(y) * drawn.width + Math.round(x)) * 4, (Math.round(y) * drawn.width + Math.round(x)) * 4 + 3)].join()
+  for (const { x, y, turn } of final.nested.placed) {
+    const [dx, dy] = [[50, 50], [-50, 50], [-50, -50], [50, -50]][turn / 90]
+    assert.equal(at(y + dy, 1370 - (x + dx)), '255,0,0', 'the corner is where the layout says')
+  }
 })

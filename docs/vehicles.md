@@ -250,10 +250,24 @@ like a logo. What it holds is a short description, not a picture:
 | Text | Up to 120 characters, in any of the brand's typefaces | Alignment, curve, letter spacing |
 | Shape | Rectangle, ellipse, line, slanted stripe, chevron, triangle, arrow, star | Solid or outline, thickness, corner radius, slant |
 | Pattern | Stripes, dots, halftone fade, grid, chevrons, or one of the brand's own patterns | Fineness, weight, angle |
+| Combined | Two drawings on one panel joined, cut, kept where they overlap or without the overlap | How they are combined, colour, **Separate** |
+| Picture | A PNG, JPEG or WebP of a logo turned into outlines, up to eight colours | Each colour |
 
 `drawnArtwork()` in `drawn-artwork.js` turns the description into filled outlines: no strokes, clipping or
 live text, so a cutter, a print shop and the 3D view get the same shapes and no font is needed. A new
 drawing takes the first brand colour that shows on the paint, and on the wrap where there is one.
+
+**Combining.** With a drawing chosen, **Combine with** offers the nearest other drawing on the same panel.
+The one chosen is what is cut into. The parts are kept in the description, so another way of combining
+them can be chosen later and **Separate** puts them back where they were. `path-combine.js` does the
+geometry with [PathBool](https://www.npmjs.com/package/path-bool).
+
+**Pictures.** **Picture** opens a PNG, JPEG or WebP, finds its flat colours and shows the outlines beside it.
+**Smooth**, **Normal** and **Fine** say how closely they follow it; the background can be left out, the
+colours made fewer, or each one changed to the nearest of the brand's. `trace.js` finds the areas with
+[imagetracerjs](https://github.com/jankovicsandras/imagetracerjs), reads the true edge from the soft pixels along
+it, and `fit-curves.js` draws lines and curves through that. It suits logos and flat drawings, not photographs,
+and an original vector file is always better. Nothing is uploaded. The Logos page has the same tool.
 
 ## Print panels
 
@@ -263,8 +277,16 @@ the roll either way round. The sheet numbers every panel on the flat drawing, li
 estimates the film and has a line each for who checked it, who approved it and when. Film width, overlap, bleed and the edge
 round a mark can be changed; the values it opens with are starting points for the print shop to correct.
 
+**On the film** lays the pieces on the roll itself, for one vehicle or up to twelve, with the space
+between cuts that the cutter needs. Marks are cut round their artwork, so they fit into one another; the
+strips of a wrap stay rectangles, and their bleed is the artwork mirrored at its edge. The downloaded SVG is in real millimetres, with the
+artwork, the cut lines (`CutContour`) and the panel numbers (`Labels`) in groups of their own.
+A PDF page can be 5.08 m long at most, so the PDF of a longer layout is drawn at 1:10 and says so on its button.
+
 It is an estimate. The sizes come from the preview model, and a real side curves, so measure the vehicle.
-The arithmetic is in `print-panels.js`, without three.js.
+The arithmetic is in `print-panels.js` and the fitting in `film-nest.js`, both without three.js. The
+fitting follows [SVGnest](https://github.com/Jack000/SVGnest): no-fit polygons, then many orders and turns tried
+and the shortest kept. The same pieces always give the same layout. It finds a good layout, not always the shortest there is.
 
 ## From the 3D design to a manual illustration
 
@@ -715,7 +737,10 @@ resolution pass. This cache is bounded by entry count, not a measured memory bud
 | [`src/mockups/vehicle-drawing.js`](../src/mockups/vehicle-drawing.js) | Flat SVG elevations, artwork transforms and the five-view sheet |
 | [`src/mockups/VectorStage.jsx`](../src/mockups/VectorStage.jsx), [`vector-view.js`](../src/mockups/vector-view.js) | The vector drawing as a mode of the stage, shared with Clothing: editing, zoom, and the swing to and from 3D |
 | [`src/mockups/drawn-artwork.js`](../src/mockups/drawn-artwork.js), [`DrawnControls.jsx`](../src/mockups/DrawnControls.jsx) | Text, shapes and patterns drawn on the page, as filled paths, and their settings |
-| [`src/mockups/print-panels.js`](../src/mockups/print-panels.js), [`PrintPanels.jsx`](../src/mockups/PrintPanels.jsx) | The artwork cut to the width of the film, and its sheet |
+| [`src/mockups/path-combine.js`](../src/mockups/path-combine.js) | Outlines joined, cut and overlapped |
+| [`src/mockups/trace.js`](../src/mockups/trace.js), [`fit-curves.js`](../src/mockups/fit-curves.js), [`TracePicture.jsx`](../src/mockups/TracePicture.jsx) | A picture turned into outlines, and its window |
+| [`src/mockups/print-panels.js`](../src/mockups/print-panels.js), [`PrintPanels.jsx`](../src/mockups/PrintPanels.jsx) | The artwork cut to the width of the film, its sheet, and the film layout |
+| [`src/mockups/film-nest.js`](../src/mockups/film-nest.js), [`film-worker.js`](../src/mockups/film-worker.js) | The line each mark is cut along, and the pieces fitted on the film |
 | [`src/mockups/LayerRow.jsx`](../src/mockups/LayerRow.jsx) | One line of the artwork list, shared with Clothing |
 | [`src/mockups/vehicle-layout.js`](../src/mockups/vehicle-layout.js) | Vehicles' areas and lengths, placement math, wrap window, mockup validation |
 | [`src/mockups/vehicle-models.js`](../src/mockups/vehicle-models.js) | Imported assets, source renders, material names, credits and version/checksum pins; legacy records for recovery |

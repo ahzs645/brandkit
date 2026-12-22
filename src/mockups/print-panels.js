@@ -4,18 +4,20 @@
 
 import { facesSide, markBox } from './vector-view.js'
 
-/** What a print shop sets, in millimetres: starting values, for the shop to correct. */
+/** What a print shop sets, in millimetres but for the number of vehicles: starting values, for the shop to correct. */
 export const PRINT_SETTINGS = Object.freeze({
   roll: { label: 'Film width', value: 1370, min: 300, max: 3200 },
   overlap: { label: 'Overlap of panels', value: 25, min: 0, max: 150 },
   bleed: { label: 'Bleed round a wrap', value: 75, min: 0, max: 300 },
-  edge: { label: 'Edge round a mark', value: 10, min: 0, max: 100 }
+  edge: { label: 'Edge round a mark', value: 10, min: 0, max: 100 },
+  gap: { label: 'Space between cuts', value: 6, min: 0, max: 100 },
+  sets: { label: 'Vehicles', unit: '', value: 1, min: 1, max: 12, whole: true }
 })
 export const printDefaults = () => Object.fromEntries(Object.entries(PRINT_SETTINGS).map(([key, { value }]) => [key, value]))
 /** Settings held to their limits. Anything that is not a number is the starting value. */
-export const checkPrint = (input = {}) => Object.fromEntries(Object.entries(PRINT_SETTINGS).map(([key, { value, min, max }]) => {
+export const checkPrint = (input = {}) => Object.fromEntries(Object.entries(PRINT_SETTINGS).map(([key, { value, min, max, whole }]) => {
   const given = [undefined, null, ''].includes(input[key]) ? NaN : Number(input[key])
-  return [key, Number.isFinite(given) ? Math.min(max, Math.max(min, given)) : value]
+  return [key, Number.isFinite(given) ? Math.min(max, Math.max(min, whole ? Math.round(given) : given)) : value]
 }))
 
 /** Even strips across a width, each no wider than the film and lapped over the last: `[{ from, width }]`. */
@@ -25,7 +27,7 @@ export const strips = (total, roll, overlap) => {
   return Array.from({ length: count }, (_, i) => ({ from: i * (width - overlap), width }))
 }
 
-/** Panels laid side by side along the roll, longest first: the length of film they take. */
+/** Panels laid side by side along the roll, longest first: the length of film they take, before they are fitted into one another (film-nest.js). */
 export const rollLength = (panels, roll) => {
   const rows = []
   const laid = panels.map(({ width, height }) => {
@@ -47,7 +49,8 @@ const ORDER = Object.keys(SIDES)
 /**
  * The panels of a design. `views` are the sides of the flat drawing (vehicle-drawing.js), `layers`
  * the project's artwork and `areas` the panels it can sit on. Each panel is `{ number, name, part, parts,
- * width, height, side, box }`, its size with bleed and overlap and `box` its place on the drawn side, without them.
+ * width, height, side, box }`, its size with bleed and overlap and `box` its place on the drawn side, without them;
+ * `from` and `margin` say where on the whole piece it starts, and `layer` whose artwork a mark is.
  */
 export const printPanels = ({ views, layers, areas, settings }) => {
   const mm = checkPrint(settings)
@@ -56,13 +59,13 @@ export const printPanels = ({ views, layers, areas, settings }) => {
   const panels = []
   let artwork = 0
   const add = (panel) => panels.push({ number: panels.length + 1, ...panel })
-  const piece = ({ name, kind, side, width, height, margin, boxOf }) => {
+  const piece = ({ name, kind, side, layer, width, height, margin, boxOf }) => {
     artwork += width * height
     const [w, h] = [width + margin * 2, height + margin * 2]
     // A piece that fits the roll either way round is printed whole.
     const cuts = Math.min(w, h) <= roll + 1e-9 ? [{ from: 0, width: w }] : strips(w, roll, overlap)
     cuts.forEach((cut, i) => add({
-      name, kind, side, part: i + 1, parts: cuts.length, width: cut.width, height: h,
+      name, kind, side, ...(layer && { layer }), part: i + 1, parts: cuts.length, width: cut.width, height: h, from: cut.from, margin,
       box: boxOf?.(Math.max(0, cut.from - margin), Math.min(width, cut.from + cut.width - margin))
     }))
   }
@@ -82,22 +85,49 @@ export const printPanels = ({ views, layers, areas, settings }) => {
     const box = view && markBox({ ...view, x: 0, y: 0 }, area, layer.placement, layer.aspect)
     const turn = box && box.angle * Math.PI / 180
     piece({
-      name: layer.name, kind: 'mark', side: view?.name ?? null, margin: edge, width: layer.placement.width, height: layer.placement.width / layer.aspect,
+      name: layer.name, kind: 'mark', layer: layer.id, side: view?.name ?? null, margin: edge, width: layer.placement.width, height: layer.placement.width / layer.aspect,
       boxOf: box && ((from, to) => {
         const along = (from + to) / 2 * view.density - box.width / 2
         return { x: box.x + Math.cos(turn) * along - (to - from) * view.density / 2, y: box.y + Math.sin(turn) * along - box.height / 2, width: (to - from) * view.density, height: box.height, angle: box.angle }
       })
     })
   }
-  const length = rollLength(panels, roll)
-  return { panels, settings: { ...mm, overlap: overlap * 1000 }, artwork, length, film: length * roll }
+  const length = rollLength(panels.flatMap((panel) => Array(mm.sets).fill(panel)), roll)
+  return { panels, settings: { ...mm, overlap: overlap * 1000 }, artwork: artwork * mm.sets, length, film: length * roll }
 }
+
+/** The plan with its pieces fitted on the film (`nested`, from film-nest.js): what they take now. */
+export const fittedPlan = (plan, nested) => (nested ? { ...plan, nested, length: nested.length / 1000, film: nested.length / 1000 * plan.settings.roll / 1000 } : plan)
 
 const escape = (value) => String(value ?? '').replace(/[&<>"']/g, (character) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&apos;' })[character])
 const short = (value, limit) => (value.length > limit ? value.slice(0, limit - 1) + '…' : value)
 const number = (value) => String(Math.round(value * 100) / 100)
 const size = (metres) => Math.round(metres * 1000)
 export const metres = (value, digits = 2) => value.toFixed(digits)
+
+/**
+ * The film with every piece on it, in real millimetres, its length running to the right: the artwork, the
+ * lines it is cut along (`CutContour`) and the panels' numbers (`Labels`), each in a group of its own.
+ * `outlines` are the pieces' cut lines and `art` their artwork as SVG, both from each piece's own corner.
+ */
+export const filmLayout = ({ brand, plan, outlines, art = [] }) => {
+  const { nested, panels, settings: { roll } } = plan, long = Math.ceil(nested.length)
+  const line = Math.max(1, roll / 500), dot = Math.max(12, roll / 45)
+  const path = (points) => 'M' + points.map(([x, y]) => `${number(x)} ${number(y)}`).join('L') + 'Z'
+  const each = (draw) => nested.placed.map((place) => `<g transform="translate(${number(place.x)} ${number(place.y)}) rotate(${place.turn})">${draw(place)}</g>`).join('')
+  // Numbers stay upright, in the middle of their piece.
+  const label = ({ piece, x, y, turn }) => {
+    const points = outlines[piece], [px, py] = [0, 1].map((axis) => (Math.min(...points.map((point) => point[axis])) + Math.max(...points.map((point) => point[axis]))) / 2)
+    const [cx, cy] = [[px, py], [-py, px], [-px, -py], [py, -px]][turn / 90], [ax, ay] = [y + cy, roll - x - cx]
+    return `<circle cx="${number(ax)}" cy="${number(ay)}" r="${number(dot)}" fill="#c2185b"/><text x="${number(ax)}" y="${number(ay + dot * 0.38)}" text-anchor="middle" font-size="${number(dot * 1.1)}" font-weight="700" fill="#ffffff">${panels[piece].number}</text>`
+  }
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${long}mm" height="${roll}mm" viewBox="0 0 ${long} ${roll}"><title>${escape(brand)} · film layout, ${metres(nested.length / 1000)} m of ${roll} mm</title>
+    <defs>${panels.map((panel, i) => `<clipPath id="cut-${i}"><path d="${path(outlines[i])}"/></clipPath>${art[i] ? `<g id="piece-${i}">${art[i]}</g>` : ''}`).join('')}</defs>
+    <rect id="Film" width="${long}" height="${roll}" fill="#ffffff"/>
+    <g transform="translate(0 ${roll}) rotate(-90)"><g id="Artwork">${each(({ piece }) => `<path d="${path(outlines[piece])}" fill="#eceff1"/>${art[piece] ? `<g clip-path="url(#cut-${piece})"><use href="#piece-${piece}"/></g>` : ''}`)}</g>
+    <g id="CutContour" fill="none" stroke="#e6007e" stroke-width="${number(line)}">${each(({ piece }) => `<path d="${path(outlines[piece])}"/>`)}</g></g>
+    <g id="Labels" font-family="Arial, sans-serif">${nested.placed.map(label).join('')}</g></svg>`
+}
 
 /** The sheet a print shop works from: each side with its panels numbered, their sizes, the film and room to sign. */
 export const printPanelSheet = ({ brand, model, configuration, options, plan, date = '' }) => {
@@ -138,9 +168,9 @@ export const printPanelSheet = ({ brand, model, configuration, options, plan, da
   })
   y = head + 42 + half * 34 + 30
   const facts = [
-    ['Film needed, about', `${metres(plan.length, 1)} m of ${settings.roll} mm film · ${metres(plan.film, 1)} m²`],
+    [`Film${settings.sets > 1 ? ` for ${settings.sets} vehicles` : ' needed'}, about`, `${metres(plan.length, 1)} m of ${settings.roll} mm film · ${metres(plan.film, 1)} m²`],
     ['Artwork', `${metres(plan.artwork)} m²`],
-    ['Allowed for', `${Math.round(settings.overlap)} mm overlap · ${settings.bleed} mm bleed round a wrap · ${settings.edge} mm round a mark`]
+    ['Allowed for', `${Math.round(settings.overlap)} mm overlap · ${settings.bleed} mm bleed round a wrap · ${settings.edge} mm round a mark · ${settings.gap} mm between cuts`]
   ]
   parts.push(`<text x="${M}" y="${y}" font-size="25" font-weight="700">Film</text>`)
   facts.forEach(([label, value], i) => parts.push(text(M, y + 40 + i * 32, label, ' fill="#505b66"') + text(M + 250, y + 40 + i * 32, value)))

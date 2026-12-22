@@ -711,7 +711,7 @@ export const App = () => {
             {view === 'overview' && <Overview key={brand.id} brand={brand} base={base} fonts={fonts} source={source} revision={activeRevision} onRevision={chooseRevision} openManual={openManual} go={go}
               openFleet={!SHARED && available.has('vehicles') && hasProvinceFleet(brand) ? () => inspect(pickupExample) : null} />}
             {view === 'revisions' && <Revisions key={brand.id} base={base} fonts={fonts} active={activeRevision} onRevision={chooseRevision} />}
-            {view === 'colour' && <Colour brand={brand} />}
+            {view === 'colour' && <Colour brand={brand} onSave={saveSetup} />}
             {view === 'typography' && <TypographyView key={brand.id} brand={brand} source={source} />}
             {view === 'organization' && hasDepartments(brand) && <Organization key={brand.id} brand={brand} fonts={fonts} onDocuments={available.has('documents') && (() => go('documents'))} onTemplates={available.has('templates') && (() => go('templates'))} />}
             {view === 'logos' && <Logos trace={!SHARED} initialLogo={params().get('logo')} brand={brand} fonts={fonts} source={source} openManual={openManual} />}

@@ -6,8 +6,8 @@ Brand kits from one `brand.json`, made in the browser.
 open **Edit brand → Sections** and save in this browser. See [workspace visibility](docs/brand-schema.md#workspace-visibility).
 Vehicles and Clothing share **Configure → Background** with colour and transparency controls.
 In Vehicles, rotate and zoom the model, then select [Convert to SVG](docs/vehicles.md#convert-the-current-camera-view-to-svg) for an editable drawing from that viewpoint.
-In Vehicles and Clothing, [Vector](docs/vehicles.md#the-vector-drawing) shows the same mockup as a flat vector drawing: move artwork on it and it moves in 3D, or draw new text, shapes and patterns straight onto it. Vehicles can also be
-cut into [print panels](docs/vehicles.md#print-panels) with an estimate of the film.
+In Vehicles and Clothing, [Vector](docs/vehicles.md#the-vector-drawing) shows the same mockup as a flat vector drawing: move artwork on it and it moves in 3D, or draw new text, shapes and patterns straight onto it, combine them, or turn a PNG of a logo into outlines. Vehicles can also be
+cut into [print panels](docs/vehicles.md#print-panels) with an estimate of the film and a cutting layout that fits them closely together.
 
 [Explore the BC government fleet](https://projects.ahmadjalil.com/brandkit/?brand=bc-province-1977&view=vehicles).
 Its examples appear only while that brand is selected. The [1977 fleet guide](docs/vehicles.md#province-of-british-columbia-fleet-example)
@@ -48,6 +48,8 @@ brandkit draws the whole kit from it:
   every text-on-ground pair, and tints in 20% steps. Each colour says in plain words what it is
   for, and has ten shades, 50 to 900, to copy. Edit brand warns as a role change drops a pair
   below AA. The palette is also shown as colour-blind people see it, with the colours that then look alike.
+  **In print…** mixes each colour for the paper it goes on (coated, uncoated, newsprint, or the printer's own ICC
+  profile), shows about how it prints, and says which colours need a spot ink. A brand's own recipes always come first.
 - **Motion**: for a brand with a motion library (`motion.page`), its studies in a list like the
   templates', the chosen one playing on a stage with Replay, Pause and repeat, beside its timing
   and use, then the shared tokens (copied as CSS or W3C design tokens), rules and guardrails.
@@ -424,6 +426,15 @@ document-kit, as the app's preview does ([docs/document-kit.md](docs/document-ki
 
 GitHub Pages builds from `main` (`.github/workflows/pages.yml`). Set the repository variable
 `BRANDKIT_CATALOGS` to the catalogs the site should offer.
+
+### Borrowed code and data
+
+| Used for | Project | Licence |
+| --- | --- | --- |
+| Combining drawn shapes | [PathBool](https://www.npmjs.com/package/path-bool) | MIT |
+| Turning a picture into outlines | [imagetracerjs](https://github.com/jankovicsandras/imagetracerjs) | Unlicense |
+| Fitting pieces on film | [clipper-lib](https://www.npmjs.com/package/clipper-lib); the method follows [SVGnest](https://github.com/Jack000/SVGnest) | BSL-1.0; MIT |
+| Colours in print | [lcms-wasm](https://github.com/mattdesl/lcms-wasm) and profiles from [colord](https://github.com/hughsie/colord), copied into `src/print` with [their notices](src/print/NOTICES.md) | MIT; CC0 |
 
 ## Write, review and share documents
 
