@@ -18,7 +18,7 @@ const shortLabel = (label) => {
   return text.charAt(0).toUpperCase() + text.slice(1)
 }
 
-/** "Matter compact signature" → "Compact signature": a list on the brand's own page need not repeat its name. */
+/** "Northwind compact signature" → "Compact signature": a list on the brand's own page need not repeat its name. */
 const shortName = (brand, label) => {
   const rest = label.toLowerCase().startsWith(`${brand.name.toLowerCase()} `) ? label.slice(brand.name.length + 1).trim() : ''
   return rest ? rest.charAt(0).toUpperCase() + rest.slice(1) : label
