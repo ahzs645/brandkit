@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { lazy, Suspense, useEffect, useMemo, useState } from 'react'
 import { icon, logoDocument, symbolDocument } from '../../engine/artwork.js'
 import { colour, colourName, isDark } from '../../engine/brand.js'
 import { hasMisuse, misuseExamples, placementExamples } from '../../engine/misuse.js'
@@ -119,7 +119,20 @@ const HowNotToUse = ({ brand }) => {
   )
 }
 
-export const Logos = ({ brand, fonts, source, openManual, initialLogo }) => {
+// Reads and draws pictures, so it is fetched only where it is used.
+const PictureTracer = lazy(() => import('../../mockups/TracePicture.jsx').then((module) => ({ default: module.PictureTracer })))
+/** For a logo that exists only as a picture. */
+const TraceEntry = ({ brand }) => (
+  <section id="logo-trace" className="panel panel--anchor trace-entry">
+    <div>
+      <h2>Only have a picture of a logo?</h2>
+      <p className="muted">Turn a PNG or JPEG into clean vector outlines, and download it as SVG or PDF.</p>
+    </div>
+    <Suspense fallback={null}><PictureTracer brand={brand}>{(choose) => <button type="button" className="button button--quiet" onClick={choose}>Choose a picture…</button>}</PictureTracer></Suspense>
+  </section>
+)
+
+export const Logos = ({ brand, fonts, source, openManual, initialLogo, trace = true }) => {
   useEffect(() => {
     if (initialLogo) document.getElementById('logo-' + initialLogo)?.scrollIntoView({ block: 'center' })
   }, [initialLogo])
@@ -128,9 +141,10 @@ export const Logos = ({ brand, fonts, source, openManual, initialLogo }) => {
     hasMarks(brand) && { id: 'logo-marks', label: 'Second marks' },
     brand.icons?.items?.length > 0 && { id: 'logo-icons', label: 'Icons' },
     placementsOf(brand, 'top-left').length > 0 && { id: 'logo-use', label: 'How to use' },
-    misuseOf(brand).length > 0 && { id: 'logo-misuse', label: 'How not to use' }
+    misuseOf(brand).length > 0 && { id: 'logo-misuse', label: 'How not to use' },
+    trace && { id: 'logo-trace', label: 'Picture to vector' }
   ].filter(Boolean), [brand])
-  if (!brand.families?.length) return <SignatureLogos brand={brand} fonts={fonts} openManual={openManual} parts={rest} after={<><SecondMarks brand={brand} fonts={fonts} /><SupportingAssets brand={brand} /><HowToUse brand={brand} /><HowNotToUse brand={brand} /></>} />
+  if (!brand.families?.length) return <SignatureLogos brand={brand} fonts={fonts} openManual={openManual} parts={rest} after={<><SecondMarks brand={brand} fonts={fonts} /><SupportingAssets brand={brand} /><HowToUse brand={brand} /><HowNotToUse brand={brand} />{trace && <TraceEntry brand={brand} />}</>} />
   const ctx = { brand }
   const colours = (brand.logoColours ?? ['black']).filter((key) => key !== 'currentColor')
   return (
@@ -166,7 +180,7 @@ export const Logos = ({ brand, fonts, source, openManual, initialLogo }) => {
       <SecondMarks brand={brand} fonts={fonts} />
       <SupportingAssets brand={brand} />
       <HowToUse brand={brand} />
-      <HowNotToUse brand={brand} />
+      <HowNotToUse brand={brand} />{trace && <TraceEntry brand={brand} />}
     </div>
   )
 }

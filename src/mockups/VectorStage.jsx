@@ -28,7 +28,7 @@ const Drawing = memo(({ svg }) => <g className="vector-stage__drawing" dangerous
  * there. `onDraw({ type, choice, area, placement, aspect })` adds it and resolves to its layer's id.
  * `words` is the selected text, `{ value, limit, change(text), done() }`, edited on the page.
  */
-export const VectorStage = ({ name, draw, swing, version, layers, areas, selectedId, side: facing, edit, waiting = 'Drawing the vectors…', ready = true, disabled, leaving, onView, onError, onLeft, tools, onDraw, words, textAspect = 3 }) => {
+export const VectorStage = ({ name, draw, swing, version, layers, areas, selectedId, side: facing, edit, waiting = 'Drawing the vectors…', ready = true, disabled, leaving, onView, onError, onLeft, tools, onDraw, onPicture, words, textAspect = 3 }) => {
   const paper = useRef(null)
   const art = useRef(null)
   const [choices, setChoices] = useState([])
@@ -380,6 +380,7 @@ export const VectorStage = ({ name, draw, swing, version, layers, areas, selecte
         </div>}
       <div className="vector-stage__tray" role="group" aria-label="Draw">
         {Object.entries(DRAWN_LABELS).map(([type, label]) => <button key={type} type="button" disabled={disabled} aria-pressed={tool?.type === type} title={`Draw ${label.toLowerCase()} on a panel`} onClick={() => (tool?.type === type ? setTool(null) : take(type))}><DrawnIcon type={type} />{label}</button>)}
+        {onPicture && <button type="button" disabled={disabled} title="Turn a picture of a logo into outlines" onClick={() => { setTool(null); onPicture() }}><DrawnIcon type="picture" />Picture</button>}
       </div>
     </div>}
     <div className="vector-stage__tools">

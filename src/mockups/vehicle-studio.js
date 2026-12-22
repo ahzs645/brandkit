@@ -1669,6 +1669,33 @@ export const createVehicleStudio = ({ container, project: initial, fallback, art
       if (!live) { fieldStart = null; remember(before) }
       return result
     },
+    /** Layers of drawings taken out and others put in their place, `[{ drawing, placement, aspect }]`: one step. */
+    async exchangeDrawings (ids, items, message) {
+      const out = state.layers.filter((layer) => ids.includes(layer.id))
+      if (!ready || busy || !out.length || out.some((layer) => layer.locked || layer.artwork.kind !== 'drawn')) return false
+      if (state.layers.length - out.length + items.length > MAX_LAYERS) { status(`A mockup can contain up to ${MAX_LAYERS} artwork layers.`, true); return false }
+      cancelGesture()
+      const before = snapshot()
+      try {
+        const { area, artwork } = out[0]
+        const at = state.layers.indexOf(out[0])
+        state.layers = state.layers.filter((layer) => !out.includes(layer))
+        const added = []
+        for (const { drawing, placement, aspect: ratio } of items) {
+          const layer = createVehicleLayer(state, area, { ...artwork, drawing: { ...drawing } }, { aspect: ratio, name: drawnName(drawing), placement: clampPlacement(placement, area, ratio, areas()) })
+          state.layers.splice(at + added.length, 0, layer)
+          added.push(layer)
+        }
+        state.selectedLayerId = added[0].id
+        syncSelection()
+        const result = await updateArtwork()
+        if (result === false) { state = before; changed(); return false }
+        remember(before)
+        changed()
+        status(message)
+        return added[0].id
+      } catch (error) { state = before; changed(); status(error.message, true); return false }
+    },
     async duplicateLayer (id = state.selectedLayerId) {
       if (busy || state.layers.length >= MAX_LAYERS) return false
       const original = state.layers.find((layer) => layer.id === id)

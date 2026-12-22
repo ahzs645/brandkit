@@ -7,8 +7,9 @@ import { backdrop, vehicleLogos, svgAspect, brandColours, wrapPatterns } from '.
 import { stageStyle } from '../../mockups/stage-backdrop.js'
 import { apparelFrames, apparelLayerFrom, apparelPlacementOf, apparelViewFor, apparelAreaLabel, changeGarment, APPAREL_PRODUCTS, APPAREL_SIZES, APPAREL_METHODS, APPAREL_VIEWS, apparelAreas, apparelLayerStatus, copyApparelLayer, createApparelLayer, createApparelProject, drawnApparelLayer, fitApparelLayer, validateApparelProject } from '../../mockups/apparel-layout.js'
 import { VectorStage } from '../../mockups/VectorStage.jsx'
+import { PictureTracer } from '../../mockups/TracePicture.jsx'
 import { LayerRow } from '../../mockups/LayerRow.jsx'
-import { DrawButtons, DrawnControls, drawingChange, drawingFor, drawingTools } from '../../mockups/DrawnControls.jsx'
+import { CombineControls, DrawButtons, DrawnControls, drawingChange, drawingFor, drawingTools } from '../../mockups/DrawnControls.jsx'
 import { TEXT_LIMIT, drawnArtwork, drawnName, showsOn, stretches } from '../../mockups/drawn-artwork.js'
 import { MockupProjects } from '../../mockups/MockupProjects.jsx'
 import { ModelCatalog } from '../../mockups/ModelCatalog.jsx'
@@ -157,21 +158,31 @@ export const Clothing = ({ openManual, brand, fonts, example }) => {
     const layer = projectRef.current.layers.find((item) => item.id === selected.id)
     if (!layer?.drawing || layer.locked) return
     const next = drawingChange(layer.drawing, changes, apparelPlacementOf(layer), drawContext)
+    if (!next) { status('Those shapes do not overlap.', true); return }
     const name = layer.name === drawnName(layer.drawing).slice(0, 80) ? drawnName(next.drawing).slice(0, 80) : layer.name
     change((state) => ({ ...state, layers: state.layers.map((item) => item.id === layer.id ? fitApparelLayer({ ...item, name, drawing: next.drawing, aspect: next.aspect, ...apparelLayerFrom(next.placement) }, state.product) : item) }), !drawingRun.current)
     drawingRun.current = live
   }
   const endDrawingRun = () => { drawingRun.current = false }
-  const addDrawing = async ({ type, choice, area: asked, placement, aspect }) => {
+  // Drawings taken out and others put in their place: how shapes are combined and separated.
+  const exchangeDrawings = (ids, items, message) => {
+    const { layers, product } = projectRef.current, at = layers.findIndex((layer) => ids.includes(layer.id)), { area, method } = layers[at]
+    if (layers.length - ids.length + items.length > 24) { status('Use at most 24 artwork layers.', true); return }
+    const made = items.map((item) => ({ ...drawnApparelLayer({ ...item, area, product }), method }))
+    change((next) => { const kept = next.layers.filter((layer) => !ids.includes(layer.id)); return { ...next, layers: [...kept.slice(0, at), ...made, ...kept.slice(at)], selectedLayerId: made[0].id } })
+    status(message)
+  }
+  const addDrawing = async ({ type, choice, area: asked, placement, aspect, drawing: ready }) => {
     if (projectRef.current.layers.length >= 24) { status('Use at most 24 artwork layers.', true); return null }
     const area = asked ?? (areas[selected?.area] ? selected.area : Object.keys(areas)[0])
-    const drawing = drawingFor({ type, choice, aspect }, showsOn(brandColours(brand), project.colour))
+    const drawing = ready ?? drawingFor({ type, choice, aspect }, showsOn(brandColours(brand), project.colour))
     const { width, height } = drawnArtwork(drawing, drawContext)
     const layer = drawnApparelLayer({ drawing, aspect: width / height, area, product: project.product, placement: placement ?? { u: 0, v: 0, rotation: 0, width: Math.min(areas[area].width * 0.6, areas[area].height * 0.6 * width / height) / 1000 } })
     change((next) => ({ ...next, layers: [...next.layers, layer], selectedLayerId: layer.id, ...(asked ? {} : { view: apparelViewFor(area) }) }))
     setSection('artwork')
     return layer.id
   }
+  const choosePicture = useRef(null)
   const drawTools = useMemo(() => drawingTools(patterns), [patterns])
   const textAspect = useMemo(() => { const { width, height } = drawnArtwork(drawingFor({ type: 'text' }, '#000000'), drawContext); return width / height }, [brand, fonts])
   const exportVector = async () => {
@@ -281,7 +292,7 @@ export const Clothing = ({ openManual, brand, fonts, example }) => {
         {!renderError && <div className="mockup__views" role="group" aria-label="Garment view">{views.map(([id, label]) => <button key={id} type="button" disabled={exporting} aria-pressed={project.view === id || (project.mode === 'flat' && project.view === 'angle' && id === 'front')} onClick={() => change((next) => ({ ...next, view: id, mode: id === 'angle' ? '3d' : next.mode }), false)}>{label}</button>)}</div>}
         {vector && !renderError && <VectorStage name={brand.name} draw={() => editor.current.drawing(brand.name)} swing={(...args) => editor.current?.swing(...args)} waiting="Drawing the four sides…"
           version={project} ready={modelReady && !held} layers={flatLayers} areas={frames} selectedId={project.selectedLayerId} edit={vectorEdit} side={project.view === 'angle' ? 'front' : project.view}
-          tools={drawTools} onDraw={addDrawing} textAspect={textAspect} words={selected?.drawing?.type === 'text' && !selected.drawing.text.includes('\n') ? { value: selected.drawing.text, limit: TEXT_LIMIT, change: (text) => changeDrawing({ text }, { live: true }), done: endDrawingRun } : null}
+          tools={drawTools} onDraw={addDrawing} onPicture={() => choosePicture.current?.()} textAspect={textAspect} words={selected?.drawing?.type === 'text' && !selected.drawing.text.includes('\n') ? { value: selected.drawing.text, limit: TEXT_LIMIT, change: (text) => changeDrawing({ text }, { live: true }), done: endDrawingRun } : null}
           disabled={exporting} leaving={vector === 'leaving'} onView={(value) => { vectorView.current = value }} onError={(error) => { setVector(false); status(error.message, true) }} onLeft={() => setVector((now) => now === 'leaving' ? false : now)} />}
         {renderError && <div className="apparel__fallback"><p>{renderError}</p><p>The garment asset must load before a preview or image export is available.</p></div>}
       </div></StagePeek>
@@ -321,7 +332,7 @@ export const Clothing = ({ openManual, brand, fonts, example }) => {
       <div role="tabpanel" id="apparel-panel-artwork" aria-labelledby="apparel-tab-artwork" hidden={section !== 'artwork'}>
         <section aria-label="Artwork layers">
           <div className="mockup__heading"><h2>Artwork layers</h2><button type="button" className="button button--quiet" disabled={!logos.length || project.layers.length >= 24} onClick={addLayer}>+ Add layer</button></div>
-          <DrawButtons disabled={project.layers.length >= 24} onDraw={(type) => addDrawing({ type, choice: drawTools[type]?.[0].value })} />
+          <DrawButtons disabled={project.layers.length >= 24} onPicture={() => choosePicture.current?.()} onDraw={(type) => addDrawing({ type, choice: drawTools[type]?.[0].value })} />
           {!logos.length && <p className="mockup__note">The open brand has no supported logo artwork. Open a brand with an approved logo to add decoration.</p>}
           <div className="mockup__layers" role="list" aria-label="Garment artwork layers">{project.layers.map((layer) => <LayerRow key={layer.id} id={layer.id} name={layer.name} type={layer.drawing?.type}
             visible={layer.visible} locked={layer.locked} selected={selected?.id === layer.id} unplaced={!apparelLayerStatus(project, layer).placed}
@@ -334,7 +345,10 @@ export const Clothing = ({ openManual, brand, fonts, example }) => {
           {selected.locked && <p className="mockup__note">This layer is locked. Unlock it to change its placement or artwork.</p>}
           {!placementState.placed && <div role="status" className="mockup__warning"><p>{placementState.reason}</p></div>}
           <label className="field"><span className="field__label">Layer name</span><input aria-label="Layer name" type="text" maxLength={80} value={selected.name} disabled={selected.locked} onChange={(event) => updateLayer({ name: event.target.value })} /></label>
-          {selected.drawing ? <DrawnControls key={selected.id} drawing={selected.drawing} brand={brand} fonts={fonts} patterns={patterns} colours={swatches} disabled={selected.locked} change={changeDrawing} commit={endDrawingRun} />
+          {selected.drawing ? <DrawnControls key={selected.id} drawing={selected.drawing} brand={brand} fonts={fonts} patterns={patterns} colours={swatches} disabled={selected.locked} change={changeDrawing} commit={endDrawingRun}>
+            <CombineControls layer={{ ...selected, placement: apparelPlacementOf(selected) }} context={drawContext} disabled={selected.locked} exchange={exchangeDrawings} onError={(message) => status(message, true)}
+              others={project.layers.filter((layer) => layer.drawing && layer.id !== selected.id && layer.area === selected.area && layer.visible && !layer.locked).map((layer) => ({ ...layer, placement: apparelPlacementOf(layer) }))} />
+          </DrawnControls>
           : <label className="field"><span className="field__label">Brand artwork</span><Select aria-label="Garment brand artwork" value={selected.logo} disabled={selected.locked} onChange={(id) => { const logo = logos.find((entry) => entry.id === id); updateLayer({ logo: id, aspect: layerAspect(logo) }, true) }} options={logos.map((logo) => ({ value: logo.id, label: logo.label }))} /></label>}
           <div className="mockup__grid2">
             <label className="field"><span className="field__label">Decoration area</span><Select aria-label="Decoration area" value={selected.area} disabled={selected.locked} onChange={setArea} placeholder="Choose a new area" options={Object.entries(areas).map(([value, area]) => ({ value, label: area.label }))} /></label>
@@ -374,5 +388,6 @@ export const Clothing = ({ openManual, brand, fonts, example }) => {
       </fieldset>
     </aside>
     <input disabled={exporting} ref={fileInput} type="file" accept="application/json,.json" hidden onChange={importFile} />
+    <PictureTracer brand={brand} onUse={(drawing) => addDrawing({ drawing })} useLabel="Add to the garment">{(choose) => { choosePicture.current = choose; return null }}</PictureTracer>
   </div>
 }

@@ -1,15 +1,18 @@
-// Artwork drawn on the vector page: words in the brand's type, plain shapes and patterns. Each is
+// Artwork drawn on the vector page: words in the brand's type, plain shapes and patterns, pictures
+// traced into outlines (app/trace.js), and shapes made by joining or cutting others. Each is
 // a small description that a project keeps (`{ type, ... }`), and `drawnArtwork` turns it into
 // clean filled paths: no strokes, clips or live fonts, so a cutter or another drawing program
 // reads the same outlines the vehicle and the garment show. Plain functions, no page needed.
 
 import svgpath from 'svgpath'
+import { COMBINE, combinePaths, outlineBox } from './path-combine.js'
 
 export const DRAWN_SHAPES = Object.freeze({
   rectangle: 'Rectangle', ellipse: 'Ellipse', line: 'Line', stripe: 'Slanted stripe',
   chevron: 'Chevron', triangle: 'Triangle', arrow: 'Arrow', star: 'Star'
 })
 export const DRAWN_PATTERNS = Object.freeze({ stripes: 'Stripes', dots: 'Dots', halftone: 'Halftone fade', grid: 'Grid', chevrons: 'Chevrons' })
+/** What the drawing tools put on a panel. */
 export const DRAWN_LABELS = Object.freeze({ text: 'Text', shape: 'Shape', pattern: 'Pattern' })
 export const TEXT_LIMIT = 120
 const MIN_RATIO = 0.1, MAX_RATIO = 20
@@ -29,13 +32,47 @@ const SHAPE_START = { line: { ratio: 20, weight: 0.4 }, ellipse: { ratio: 1 }, s
 export const newDrawing = (type, options = {}) => ({ type, ...START[type], ...(type === 'shape' && SHAPE_START[options.shape]), ...options })
 
 /** What it is called in the list of layers until someone names it. */
-export const drawnName = (drawing) => (drawing.type === 'text' ? drawing.text.replace(/\s+/g, ' ').trim().slice(0, 60) || 'Text'
+export const drawnName = (drawing) => (drawing.type === 'combined' ? COMBINE[drawing.op].name : drawing.type === 'traced' ? drawing.name || 'Traced picture' : drawing.type === 'text' ? drawing.text.replace(/\s+/g, ' ').trim().slice(0, 60) || 'Text'
   : drawing.type === 'shape' ? DRAWN_SHAPES[drawing.shape]
     : DRAWN_PATTERNS[drawing.pattern] ?? 'Brand pattern')
 
+const COLOUR = /^#[0-9a-f]{6}$/i
+const number = (value, low, high) => typeof value === 'number' && value >= low && value <= high
+/** What a traced picture may hold: outlines of moves, lines and curves, so many of them and so long. */
+export const TRACE_LIMITS = Object.freeze({ colours: 8, outline: 200000 })
+const checkTraced = (input, bad) => {
+  const { width, height, shapes, name = '' } = input
+  if (!number(width, 1, 4000) || !number(height, 1, 4000) || !number(width / height, MIN_RATIO, MAX_RATIO)) bad('size')
+  if (typeof name !== 'string' || name.length > 60) bad('name')
+  if (!Array.isArray(shapes) || !shapes.length || shapes.length > TRACE_LIMITS.colours) bad('outlines')
+  let long = 0
+  const kept = shapes.map((shape) => {
+    if (typeof shape?.fill !== 'string' || !COLOUR.test(shape.fill)) bad('colour')
+    if (typeof shape.d !== 'string' || !/^M[MLQCZ\d .-]+$/.test(shape.d) || (long += shape.d.length) > TRACE_LIMITS.outline) bad('outlines')
+    return { fill: shape.fill, d: shape.d }
+  })
+  return { type: 'traced', name, width, height, shapes: kept }
+}
+const MAX_PARTS = 12, MAX_DEPTH = 4
+const partsIn = (drawing) => (drawing.type === 'combined' ? drawing.parts.reduce((sum, part) => sum + partsIn(part.drawing), 0) : 1)
+const checkCombined = (input, bad, options, depth) => {
+  if (!Object.hasOwn(COMBINE, input.op)) bad('combination')
+  if (input.fill !== null && (typeof input.fill !== 'string' || !COLOUR.test(input.fill))) bad('colour')
+  if (depth >= MAX_DEPTH || !Array.isArray(input.parts) || input.parts.length < 2 || input.parts.length > MAX_PARTS) bad('combination')
+  const parts = input.parts.map((part) => {
+    if (!number(part?.x, -1000, 1000) || !number(part.y, -1000, 1000) || !number(part.width, 0.0001, 10000) || !number(part.turn, -360, 360)) bad('position')
+    return { drawing: checkDrawing(part.drawing, options, depth + 1), x: part.x, y: part.y, width: part.width, turn: part.turn }
+  })
+  const out = { type: 'combined', op: input.op, fill: input.fill, parts }
+  if (partsIn(out) > MAX_PARTS) bad('combination')
+  return out
+}
+
 /** A drawing read from a file: every value checked, nothing else kept. */
-export const checkDrawing = (input, { patterns } = {}) => {
+export const checkDrawing = (input, { patterns } = {}, depth = 0) => {
   const bad = (what) => { throw new Error(`Invalid ${what} in the drawn artwork.`) }
+  if (input?.type === 'traced') return checkTraced(input, bad)
+  if (input?.type === 'combined') return checkCombined(input, bad, { patterns }, depth)
   if (!input || typeof input !== 'object' || !Object.hasOwn(START, input.type)) bad('type')
   const out = { type: input.type }
   for (const [key, first] of Object.entries(START[input.type])) {
@@ -43,7 +80,7 @@ export const checkDrawing = (input, { patterns } = {}) => {
     if (LIMITS[key]) {
       if (typeof value !== 'number' || !(value >= LIMITS[key][0] && value <= LIMITS[key][1])) bad(key)
     } else if (key === 'fill' || (key === 'ground' && value !== null)) {
-      if (typeof value !== 'string' || !/^#[0-9a-f]{6}$/i.test(value)) bad('colour')
+      if (typeof value !== 'string' || !COLOUR.test(value)) bad('colour')
     } else if (key === 'text') {
       if (typeof value !== 'string' || value.length > TEXT_LIMIT) bad('text')
     } else if (key === 'face') {
@@ -241,7 +278,118 @@ const textArt = (drawing, { brand, fonts }) => {
   height = Math.max(height, width / MAX_RATIO)
   width = Math.max(width, height * MIN_RATIO)
   const x = box.x1 - (width - ownWidth) / 2, y = box.y1 - (height - ownHeight) / 2
-  return { x, y, width, height, art: `<path fill="${fill}" d="${d}"/>` }
+  return { x, y, width, height, shapes: [{ fill, d, rule: 'nonzero' }] }
+}
+
+// Combining is work, and the same drawing is asked for many times while it is on the page.
+const remembered = new WeakMap()
+const REMEMBERED = 40
+
+/**
+ * Its outlines in its own units: `{ x, y, width, height, shapes: [{ fill, d, rule }] }`. Null for what
+ * has none of its own here: a brand's pattern, or words in a typeface that has not loaded.
+ */
+const outlinesOf = (drawing, context) => {
+  if (drawing.type === 'text') { const made = textArt(drawing, context); return made.shapes ? made : null }
+  if (drawing.type === 'traced') return { x: 0, y: 0, width: drawing.width, height: drawing.height, shapes: drawing.shapes }
+  if (drawing.type === 'combined') return combinedArt(drawing, context)
+  if (drawing.type === 'pattern' && drawing.pattern.startsWith('brand:') && context.patterns?.some((entry) => entry.id === drawing.pattern.slice(6))) return null
+  const { w, h, d } = drawing.type === 'shape' ? shapePath(drawing) : patternPath({ ...drawing, pattern: Object.hasOwn(DRAWN_PATTERNS, drawing.pattern) ? drawing.pattern : START.pattern.pattern })
+  return { x: 0, y: 0, width: w, height: h, shapes: [{ fill: drawing.fill, d }] }
+}
+/** Whether it can be joined to or cut from another. */
+export const combines = (drawing, context) => Boolean(drawing && outlinesOf(drawing, context))
+/** The one colour a drawing is in, or null when it has several. */
+export const oneColour = (drawing) => (drawing.type === 'traced' ? (drawing.shapes.length === 1 ? drawing.shapes[0].fill : null) : drawing.fill)
+
+// Parts sit on a plane whose unit is the width of the first of them, drawn at 1000 to the unit.
+const UNIT = 1000
+const combinedArt = (drawing, context) => {
+  const owner = context.brand ?? remembered
+  const store = remembered.get(owner) ?? new Map()
+  remembered.set(owner, store)
+  const key = JSON.stringify(drawing)
+  if (store.has(key)) return store.get(key)
+  const parts = drawing.parts.map((part) => {
+    const art = outlinesOf(part.drawing, context)
+    if (!art) return null
+    const place = (d) => svgpath(d).translate(-art.x - art.width / 2, -art.y - art.height / 2).scale(part.width * UNIT / art.width).rotate(part.turn).translate(part.x * UNIT, part.y * UNIT).toString()
+    const shapes = art.shapes.map(({ fill, d, rule }) => ({ fill, rule, d: place(d) }))
+    return { shapes, whole: shapes.length === 1 ? shapes[0] : { d: combinePaths('join', shapes) } }
+  })
+  // Without its typeface yet: the first part alone stands in, and nothing is remembered.
+  if (parts.some((part) => !part)) return null
+  const [first, ...rest] = parts
+  const own = drawing.fill === null && ['cut', 'overlap'].includes(drawing.op)
+  const others = rest.map((part) => part.whole)
+  const made = (own ? first.shapes : [first.whole]).map((shape) => ({
+    fill: drawing.fill ?? shape.fill ?? first.shapes[0].fill,
+    d: drawing.op === 'overlap' && others.length > 1 ? others.reduce((left, other) => ({ d: combinePaths('overlap', [left, other]) }), shape).d : combinePaths(drawing.op, [shape, ...others])
+  })).filter(({ d }) => d)
+  const box = made.length ? outlineBox(made.map(({ d }) => d).join('')) : null
+  let out = null
+  if (box && box.x2 - box.x1 > 0.5 && box.y2 - box.y1 > 0.5) {
+    const middle = [(box.x1 + box.x2) / 2, (box.y1 + box.y2) / 2]
+    let width = box.x2 - box.x1, height = box.y2 - box.y1
+    height = Math.max(height, width / MAX_RATIO)
+    width = Math.max(width, height * MIN_RATIO)
+    // Drawn 1000 on its longer side, as every other shape is.
+    const scale = 1000 / Math.max(width, height)
+    out = {
+      x: 0, y: 0, width: width * scale, height: height * scale, frame: { x: middle[0] / UNIT, y: middle[1] / UNIT, width: width / UNIT },
+      shapes: made.map(({ fill, d }) => ({ fill, d: svgpath(d).translate(width / 2 - middle[0], height / 2 - middle[1]).scale(scale).round(2).toString() }))
+    }
+  }
+  if (store.size >= REMEMBERED) store.delete(store.keys().next().value)
+  store.set(key, out)
+  return out
+}
+
+/** A step from one placement: `across` and `down` in its own widths, turned with it. */
+const step = ({ u, v, width, rotation }, across, down) => {
+  const turn = rotation * Math.PI / 180, [x, y] = [across * width, -down * width]
+  return { u: u + Math.cos(turn) * x - Math.sin(turn) * y, v: v + Math.sin(turn) * x + Math.cos(turn) * y }
+}
+const degrees = (value) => ((value % 360) + 540) % 360 - 180
+
+/** Where the parts' plane lies for a combined drawing placed here, and the other way round. */
+const planeOf = (placement, frame) => {
+  const width = placement.width / frame.width
+  return { ...step({ ...placement, width }, -frame.x, -frame.y), width, rotation: placement.rotation }
+}
+const onPlane = (plane, frame) => ({ ...step(plane, frame.x, frame.y), width: plane.width * frame.width, rotation: plane.rotation })
+
+/**
+ * Drawings on one panel, `[{ drawing, placement }]` with the one to keep first, made into one:
+ * `{ drawing, placement, aspect }`. The parts are kept, so they can be separated again. Null when
+ * nothing would be left, or when a part has no outlines to work with.
+ */
+export const combineDrawings = (op, items, context) => {
+  const [{ drawing: first, placement: base }] = items
+  const plane = { u: base.u, v: base.v, width: base.width, rotation: 0 }
+  const drawing = {
+    type: 'combined', op, fill: oneColour(first),
+    parts: items.map(({ drawing: part, placement: { u, v, width, rotation } }) => ({ drawing: part, x: (u - base.u) / base.width, y: (base.v - v) / base.width, width: width / base.width, turn: degrees(-rotation) }))
+  }
+  if (partsIn(drawing) > MAX_PARTS) throw new Error(`Combine at most ${MAX_PARTS} shapes.`)
+  if (items.some((item) => !outlinesOf(item.drawing, context))) return null
+  const art = combinedArt(drawing, context)
+  return art && { drawing, placement: onPlane(plane, art.frame), aspect: art.width / art.height }
+}
+
+/** The parts of a combined drawing as they were, where they are now: `[{ drawing, placement, aspect }]`. */
+export const separateDrawing = (drawing, placement, context) => {
+  const plane = planeOf(placement, combinedArt(drawing, context).frame)
+  return drawing.parts.map((part) => {
+    const { width, height } = drawnArtwork(part.drawing, context)
+    return { drawing: part.drawing, placement: { ...step(plane, part.x, part.y), width: part.width * plane.width, rotation: degrees(plane.rotation - part.turn) }, aspect: width / height }
+  })
+}
+
+/** Where a combined drawing sits after it changes, so that its parts stay where they were. */
+export const recombined = (was, is, placement, context) => {
+  const [before, after] = [was, is].map((drawing) => combinedArt(drawing, context))
+  return before && after ? { placement: onPlane(planeOf(placement, before.frame), after.frame), aspect: after.width / after.height } : null
 }
 
 /**
@@ -249,18 +397,18 @@ const textArt = (drawing, { brand, fonts }) => {
  * `width` says how much longer a line became; everything else fills a box 1000 on its longer side.
  */
 export const drawnArtwork = (drawing, { brand, fonts, patterns = [] } = {}) => {
-  let made
-  if (drawing.type === 'text') made = textArt(drawing, { brand, fonts })
-  else {
-    const own = drawing.type === 'pattern' && drawing.pattern.startsWith('brand:') && patterns.find((entry) => entry.id === drawing.pattern.slice(6))
-    if (own) {
-      const svg = own.make(), [, , width, height] = /viewBox="([^"]+)"/.exec(svg)[1].trim().split(/[\s,]+/).map(Number)
-      return { svg, width, height }
-    }
-    const { w, h, d } = drawing.type === 'shape' ? shapePath(drawing) : patternPath({ ...drawing, pattern: Object.hasOwn(DRAWN_PATTERNS, drawing.pattern) ? drawing.pattern : START.pattern.pattern })
-    made = { width: w, height: h, art: `${drawing.ground ? `<path fill="${drawing.ground}" d="M0 0H${n(w)}V${n(h)}H0Z"/>` : ''}<path fill="${drawing.fill}" fill-rule="evenodd" d="${d}"/>` }
+  const context = { brand, fonts, patterns }
+  const own = drawing.type === 'pattern' && drawing.pattern.startsWith('brand:') && patterns.find((entry) => entry.id === drawing.pattern.slice(6))
+  if (own) {
+    const svg = own.make(), [, , width, height] = /viewBox="([^"]+)"/.exec(svg)[1].trim().split(/[\s,]+/).map(Number)
+    return { svg, width, height }
   }
-  const { x = 0, y = 0, width, height, art } = made
+  const made = drawing.type === 'text' ? textArt(drawing, context) : outlinesOf(drawing, context)
+  // A part's typeface is still on its way.
+  if (!made) return drawnArtwork(drawing.parts[0].drawing, context)
+  const { x = 0, y = 0, width, height } = made
+  const ground = drawing.ground ? `<path fill="${drawing.ground}" d="M0 0H${n(width)}V${n(height)}H0Z"/>` : ''
+  const art = made.art ?? ground + made.shapes.map(({ fill, d, rule }) => `<path fill="${fill}"${rule === 'nonzero' ? '' : ' fill-rule="evenodd"'} d="${d}"/>`).join('')
   return { width, height, svg: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${n(x)} ${n(y)} ${n(width)} ${n(height)}" width="${n(width)}" height="${n(height)}"><title>${escape(drawnName(drawing))}</title>${art}</svg>` }
 }
 

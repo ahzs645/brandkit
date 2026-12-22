@@ -1,0 +1,21 @@
+/* The picture and the outlines traced from it, side by side. */
+.share-dialog.trace { width: min(860px, calc(100vw - 32px)); }
+.trace__pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.trace__pair figure { margin: 0; }
+.trace__pair figcaption { margin-top: 6px; font-size: 12.5px; color: var(--ink-faint); }
+.trace__art { display: grid; place-items: center; height: clamp(150px, 34dvh, 320px); padding: 16px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: repeating-conic-gradient(#e9ebed 0 25%, #fbfbfc 0 50%) 0 0 / 16px 16px; }
+.trace__art img { max-width: 100%; max-height: 100%; min-width: 0; min-height: 0; object-fit: contain; }
+.trace .trace__sum { display: flex; align-items: center; gap: 4px; min-height: 20px; margin: 0; font-size: 13.5px; }
+.trace__sum i { width: 16px; height: 16px; border: 1px solid rgb(0 0 0 / 15%); border-radius: 50%; }
+.trace__sum i:last-of-type { margin-right: 6px; }
+.trace__settings { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 20px; align-items: end; }
+.trace__check { display: flex; align-items: center; gap: 8px; min-height: 28px; font-size: 14px; }
+.trace__check input { width: 18px; height: 18px; margin: 0; }
+.trace__foot { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.trace-entry { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 24px; }
+.trace-entry > div { flex: 1 1 300px; }
+.trace-entry p { margin: 4px 0 0; }
+@media (max-width: 760px) {
+  .trace__settings { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+  .trace__art { height: 24dvh; padding: 10px; }
+}

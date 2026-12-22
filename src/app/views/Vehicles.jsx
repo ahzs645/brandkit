@@ -33,8 +33,9 @@ import { CameraControls, VehicleGuideForm, ExactValue } from '../../mockups/Vehi
 import { PrintPanels } from '../../mockups/PrintPanels.jsx'
 import { VehicleDrawing } from '../../mockups/VehicleDrawing.jsx'
 import { VectorStage } from '../../mockups/VectorStage.jsx'
+import { PictureTracer } from '../../mockups/TracePicture.jsx'
 import { LayerRow } from '../../mockups/LayerRow.jsx'
-import { DrawButtons, DrawnControls, drawingChange, drawingFor, drawingTools } from '../../mockups/DrawnControls.jsx'
+import { CombineControls, DrawButtons, DrawnControls, drawingChange, drawingFor, drawingTools } from '../../mockups/DrawnControls.jsx'
 import { TEXT_LIMIT, drawnArtwork, showsOn, stretches } from '../../mockups/drawn-artwork.js'
 import { sideSeen } from '../../mockups/vector-view.js'
 import { VehicleCatalog } from '../../mockups/VehicleCatalog.jsx'
@@ -457,16 +458,18 @@ export const Vehicles = ({ openManual, brand, fonts, source, requestedStudy, onS
   const drawContext = { brand, fonts, patterns }
   const changeDrawing = (changes, { live = false } = {}) => {
     const next = drawingChange(drawn, changes, selectedLayer.placement, drawContext)
+    if (!next) { setMessage({ text: 'Those shapes do not overlap.', error: true }); return }
     return run('setDrawing')(next.drawing, { live, placement: next.placement, aspect: next.aspect })
   }
-  const addDrawing = ({ type, choice, area = project.area, placement, aspect }) => {
+  const addDrawing = ({ type, choice, area = project.area, placement, aspect, drawing: ready }) => {
     const paint = project.configuration?.cargoPaint && (area.endsWith('-body') || area === 'rear') ? project.configuration.cargoPaint : project.paint
     const wrapped = wrap?.coverage === 'full' || (wrap?.coverage !== 'none' && /^(left|right)/.test(area))
-    const drawing = drawingFor({ type, choice, aspect }, showsOn(brandColours(brand), [paint, ...(wrapped ? wrap.colours : [])]))
+    const drawing = ready ?? drawingFor({ type, choice, aspect }, showsOn(brandColours(brand), [paint, ...(wrapped ? wrap.colours : [])]))
     const { width, height } = drawnArtwork(drawing, drawContext)
     setPanel('artwork')
     return run('draw')(drawing, { area, placement: placement ?? { u: 0, v: 0, rotation: 0, width: Math.min(areas[area].width * 0.4, areas[area].height * 0.6 * width / height) }, aspect: width / height })
   }
+  const choosePicture = useRef(null)
   const drawTools = useMemo(() => drawingTools(patterns), [patterns])
   const textAspect = useMemo(() => { const { width, height } = drawnArtwork(drawingFor({ type: 'text' }, '#000000'), drawContext); return width / height }, [brand, fonts])
   // --- 3D, its parallel views, or the drawing ---
@@ -568,7 +571,7 @@ export const Vehicles = ({ openManual, brand, fonts, source, requestedStudy, onS
           </div>
           {vector && project && <VectorStage name={brand.name} draw={() => studio.current.drawing(brand.name, { live: true })} swing={run('swing')} waiting="Drawing the five sides…"
             version={project} ready={snap.ready && !snap.busy} layers={project.layers.map((layer) => ({ ...layer, stretches: stretches(layer.artwork.drawing) }))} areas={areas} selectedId={snap.selectedLayer?.id} edit={vectorEdit}
-            tools={drawTools} onDraw={addDrawing} textAspect={textAspect}
+            tools={drawTools} onDraw={addDrawing} onPicture={() => choosePicture.current?.()} textAspect={textAspect}
             words={drawn?.type === 'text' && !drawn.text.includes('\n') ? { value: drawn.text, limit: TEXT_LIMIT, change: (text) => changeDrawing({ text }, { live: true }), done: commit } : null}
             side={snap.projection === 'orthographic' ? snap.view : sideSeen(snap.camera)} disabled={!editable} leaving={vector === 'leaving'} onView={(value) => { vectorView.current = value }}
             onError={(error) => { setVector(false); setMessage({ text: error.message, error: true }) }} onLeft={() => setVector((now) => now === 'leaving' ? false : now)} />}
@@ -726,7 +729,10 @@ export const Vehicles = ({ openManual, brand, fonts, source, requestedStudy, onS
           {selectedLayer.locked && <button type="button" disabled={!editable} className="button button--quiet" onClick={() => run('updateLayer')({locked:false})}>Unlock artwork</button>}
           {!selectedLayer.visible && <button type="button" disabled={!editable} className="button button--quiet" onClick={() => run('updateLayer')({visible:true})}>Show artwork</button>}
           {drawn ? <fieldset className="vehicles__fieldset" disabled={!layerEditable}>
-            <DrawnControls key={selectedLayer.id} drawing={drawn} brand={brand} fonts={fonts} patterns={patterns} colours={swatches} disabled={!layerEditable} change={changeDrawing} commit={commit} />
+            <DrawnControls key={selectedLayer.id} drawing={drawn} brand={brand} fonts={fonts} patterns={patterns} colours={swatches} disabled={!layerEditable} change={changeDrawing} commit={commit}>
+              <CombineControls layer={{ ...selectedLayer, drawing: drawn }} context={drawContext} disabled={!layerEditable} exchange={run('exchangeDrawings')} onError={(text) => setMessage({ text, error: true })}
+                others={project.layers.filter((layer) => layer.artwork.kind === 'drawn' && layer.id !== selectedLayer.id && layer.area === selectedLayer.area && !layer.unplaced && layer.visible && !layer.locked).map((layer) => ({ ...layer, drawing: layer.artwork.drawing }))} />
+            </DrawnControls>
           </fieldset> : <fieldset className="vehicles__fieldset" disabled={!layerEditable}>
             <div className="mockup__heading">
               <span className="field__label">Artwork colour</span>
@@ -744,7 +750,7 @@ export const Vehicles = ({ openManual, brand, fonts, source, requestedStudy, onS
         </section>}
         <section className="vehicles__layers" aria-label="Artwork layers">
           <div className="mockup__heading"><h2>Artwork layers</h2><button type="button" className="button button--quiet" disabled={!editable} onClick={() => run('addLayer')()}>+ Add layer</button></div>
-          <DrawButtons disabled={!editable} onDraw={(type) => addDrawing({ type, choice: drawTools[type]?.[0].value })} />
+          <DrawButtons disabled={!editable} onPicture={() => choosePicture.current?.()} onDraw={(type) => addDrawing({ type, choice: drawTools[type]?.[0].value })} />
           {[false, true].map((unplaced) => {
             const layers = project?.layers?.filter((layer) => Boolean(layer.unplaced) === unplaced) ?? []
             return layers.length > 0 && <div key={String(unplaced)} className="vehicles__layer-group">
@@ -875,6 +881,7 @@ export const Vehicles = ({ openManual, brand, fonts, source, requestedStudy, onS
         </fieldset>
         </div>
       </aside>
+      <PictureTracer brand={brand} onUse={(drawing) => addDrawing({ drawing })} useLabel="Add to the vehicle">{(choose) => { choosePicture.current = choose; return null }}</PictureTracer>
     </div>
   )
 }

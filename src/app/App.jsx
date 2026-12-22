@@ -714,7 +714,7 @@ export const App = () => {
             {view === 'colour' && <Colour brand={brand} />}
             {view === 'typography' && <TypographyView key={brand.id} brand={brand} source={source} />}
             {view === 'organization' && hasDepartments(brand) && <Organization key={brand.id} brand={brand} fonts={fonts} onDocuments={available.has('documents') && (() => go('documents'))} onTemplates={available.has('templates') && (() => go('templates'))} />}
-            {view === 'logos' && <Logos initialLogo={params().get('logo')} brand={brand} fonts={fonts} source={source} openManual={openManual} />}
+            {view === 'logos' && <Logos trace={!SHARED} initialLogo={params().get('logo')} brand={brand} fonts={fonts} source={source} openManual={openManual} />}
             {view === 'products' && available.has('products') && <Products initialProduct={params().get('product')} key={`${brand.id}-${brand.revision?.id ?? ''}`} brand={brand} base={base} revision={activeRevision} fonts={fonts} editable={!SHARED} onSave={saveWith} />}
             {view === 'patterns' && <Patterns key={brand.id} brand={brand} fonts={fonts} source={source} initialPattern={params().get('pattern')} onSelect={(id) => writeUrl({ pattern: id })} onTemplate={(id) => openBuilt(brand.id, 'template', id)} />}
             {(view === 'documents' || view === 'pack') && available.has('pack') && <div className="section-switch">

@@ -198,6 +198,9 @@
 @media (max-width: 360px) { .mockup__tabs button { padding-inline: 2px; font-size: 13px; } }
 
 /* Artwork drawn here (DrawnControls.jsx). */
-.drawn-add { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.drawn-add { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
 .drawn-add .button { display: flex; align-items: center; justify-content: center; gap: 6px; padding-inline: 8px; }
 .drawn-controls { display: grid; gap: 12px; min-width: 0; }
+.drawn-combine { display: grid; gap: 8px; }
+.drawn-combine__ways { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+.drawn-combine__ways .button { display: flex; align-items: center; justify-content: flex-start; gap: 8px; padding-inline: 12px; white-space: nowrap; }
