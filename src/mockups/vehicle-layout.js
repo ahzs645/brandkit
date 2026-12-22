@@ -6,6 +6,7 @@
 import { PERIOD_BODIES, MANUAL_VIEWS, PREVIOUS_MESHES } from './manual-fleet.js'
 import { FREIGHT, freightSpec } from './freight.js'
 import { configuredAreas, defaultConfiguration, normalizeConfiguration, componentForArea } from './vehicle-configuration.js'
+import { SETTING_IDS } from './stage-settings.js'
 
 const area = (label, normal, uAxis, vAxis, origin, width, height) => Object.freeze({
   label,
@@ -132,7 +133,7 @@ export const ARTWORK_KINDS = Object.freeze(['logo', 'fleet', 'unit', 'upload', '
 export const WRAP_COVERAGE = Object.freeze(['none', 'sides', 'rear', 'full'])
 export const WRAP_SOURCES = Object.freeze(['graphic', 'pattern', 'upload', 'file'])
 export const WRAP_GRAPHICS = Object.freeze(['sweep', 'chevrons', 'stripes', 'two-tone'])
-export const BACKDROPS = Object.freeze(['studio', 'dark', 'brand', 'outdoor', 'transparent'])
+export const BACKDROPS = Object.freeze(['studio', 'dark', 'brand', 'outdoor', 'transparent', ...SETTING_IDS])
 export const validBackdrop = (value) => typeof value === 'string' && (BACKDROPS.includes(value) || /^#[0-9a-f]{6}$/i.test(value))
 export const UPLOAD_TYPES = Object.freeze(['image/png', 'image/jpeg', 'image/webp', 'image/svg+xml'])
 export const MAX_UPLOAD_BYTES = 5 * 1024 * 1024

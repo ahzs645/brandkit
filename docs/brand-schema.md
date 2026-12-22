@@ -1246,7 +1246,7 @@ and adding vehicles to brandkit.
 | `id`, `label`, `description` | The livery's id (lower-case, digits, hyphens) and how the tab names and describes it. |
 | `model` | `pickup`, `sprinter-144`, `model-3`, `shc`, `suv`, `compact`, `semi`, `tractor`, `trailer` or `box-truck`. Generic work trucks use `truck-canopy` or `truck-service`. |
 | `paint` | The body colour: a colour key or role of the brand, or `#rrggbb`. Default white. |
-| `backdrop` | `studio` (default), `dark`, `brand`, `outdoor`, `transparent` or a six-digit hex colour such as `#e4ebf2`. |
+| `backdrop` | `studio` (default), `dark`, `brand`, `outdoor`, `transparent`, a setting (`cyclorama`, `showroom`, `road`, `yard`, `evening`) or a six-digit hex colour such as `#e4ebf2`. |
 | `wrap` | `coverage` (`none`, `sides`, `rear` for the rear half: the canopy or service body on a truck, `full`) and one source: `file` (the brand's own artwork), `graphic` (`sweep`, `chevrons`, `stripes`, `two-tone`) with two `colours`, or `pattern` (an id in `patterns`). Optional `scale` (1–4), `offsetU` and `offsetV` (−1 to 1), `mirror` (default true: the right side mirrors the design so it leads from the front; set it false for artwork built from a logo, which is never flipped). |
 | `lettering` | What sits on top of the wrap: `file`, `logo` (a logo id as the tab lists it, such as `apex-horizontal/full-colour`) or `fleet` (`{ "logo", "tagline", "website" }`). |
 | `placements` | Where the lettering goes, by area: `u` across and `v` up from the area's centre, `width`, all in metres on the vehicle as shown, and `rotation` in degrees. The pickup has `left`, `right` (the cab), `left-bed`, `right-bed`, `hood` and `rear`; the cars have `left`, `right`, `hood` and `rear`; the legacy trucks have `left` and `right` (the doors), `left-body` and `right-body` (canopy or service body), `hood` and `rear`. A placement too large for its area is made to fit. |
@@ -1290,7 +1290,7 @@ mockup on the first. [apparel.md](apparel.md) is the full guide.
 | `product` | Choose `zip-hoodie` (default), `polo` or `t-shirt`. |
 | `colour` | The garment colour: a colour key or role of the brand, or `#rrggbb`. Default navy. |
 | `size` | The preview size: `S`, `M` (default), `L`, `XL` or `XXL`. A visual scale, not supplier grading. |
-| `backdrop` | `studio` (default), `dark`, `brand`, `outdoor`, `transparent` or a six-digit hex colour such as `#e4ebf2`, as for a livery. |
+| `backdrop` | `studio` (default), `dark`, `brand`, `outdoor`, `transparent` or a six-digit hex colour such as `#e4ebf2`, as for a livery. The vehicle settings are accepted and show as a plain gradient. |
 | `layers` | Up to 24, each with an `area` (`left-chest`, `right-chest`, `back`, `left-sleeve`, `right-sleeve`, plus `front` on the T-shirt only), a `width` in millimetres (10 to 600), optional `x` and `y` (mm from the area's centre, within 300) and `rotation` (degrees), a `logo` (a logo id as the tab lists it; the brand's first logo where it is left out or not found), a `method` (`print`, `dtf`, `embroidery`, `patch`; default `print`) and a `name`. A layer too large for its area is made to fit. |
 
 Designs are checked with the rest of the brand (`brandkit check`).

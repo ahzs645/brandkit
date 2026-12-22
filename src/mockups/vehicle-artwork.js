@@ -5,6 +5,7 @@
 import { logoDocument, pattern, symbolDocument } from '../engine/artwork.js'
 import { colour, colourName } from '../engine/brand.js'
 import { colourwaysOf } from '../engine/signatures.js'
+import { isSetting, settingLook } from './stage-settings.js'
 
 const viewBoxOf = (svg) => {
   const values = /<svg\b[^>]*\bviewBox\s*=\s*(["'])(.*?)\1/.exec(svg)?.[2].trim().split(/[\s,]+/).map(Number)
@@ -215,10 +216,12 @@ export const BACKDROP_LABELS = Object.freeze({ studio: 'Studio', dark: 'Dark', b
 
 /**
  * The stage behind the vehicle: a gradient from `top` to `bottom`, how dark the vehicle's shadow
- * falls, and for Outdoor a ground colour. Brand is tinted from the brand's primary colour.
+ * falls, and for Outdoor a ground colour. Brand is tinted from the brand's primary colour. A
+ * setting (stage-settings.js) also names the place and its light.
  */
 export const backdrop = (id, brand) => {
   const primary = hex(colour(brand, 'primary')) ?? '#2f6fde'
+  if (isSetting(id)) return settingLook(id)
   if (hex(id)) return { top: id, bottom: id, shadow: .2, ground: null, light: 1 }
   switch (id) {
     case 'transparent': return { top: null, bottom: null, shadow: 0, ground: null, light: 1 }

@@ -1,0 +1,29 @@
+/* The view cube on the 3D stage and the viewpoint choices beside it (camera-views.js). */
+.view-cube { position: absolute; z-index: 2; top: 10px; right: 12px; width: 100px; height: 100px; overflow: visible; cursor: grab; touch-action: none; user-select: none; filter: drop-shadow(0 2px 5px rgb(0 0 0 / 22%)); }
+.view-cube:active { cursor: grabbing; }
+.view-cube[aria-disabled='true'] { opacity: .55; cursor: default; }
+/* A face is lighter the more it is turned to the camera. */
+.view-cube__face { fill: color-mix(in srgb, #fff calc(var(--facing) * 100%), #c9d0d7); stroke: #707a84; stroke-width: 0.025; stroke-linejoin: round; }
+.view-cube__cell { outline: none; }
+.view-cube__cell polygon { fill: transparent; stroke: none; }
+.view-cube__cell[aria-checked='true'] polygon { fill: #16181c2e; }
+.view-cube:not([aria-disabled='true']) .view-cube__cell:hover polygon { fill: #2f6fde4d; }
+.view-cube__cell:focus-visible polygon { fill: #2f6fde4d; stroke: #1f5ac4; stroke-width: 0.05; }
+.view-cube__name { font-size: 0.6px; font-weight: 600; fill: #16181c; text-anchor: middle; dominant-baseline: central; pointer-events: none; }
+.mockup[data-peek] .view-cube { visibility: hidden; }
+/* On a phone the vehicle fills the width of the stage: the cube goes under its front, beside
+   Convert to SVG, and a manual page's own button makes room for it. */
+@media (max-width: 600px) {
+  .view-cube { top: auto; right: auto; bottom: 4px; left: 6px; width: 64px; height: 64px; }
+  .vehicle-stage .vehicle-stage__manual:has(~ .view-cube) { left: 78px; }
+}
+
+.camera-presets .field__hint { margin: 0; }
+.camera-presets__plan { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 5px; }
+.camera-presets__row { display: flex; gap: 5px; }
+.camera-presets__row button { flex: 1 1 0; }
+.camera-presets button { min-width: 0; min-height: 40px; padding: 4px 6px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--surface); color: var(--ink); font-size: 13px; cursor: pointer; }
+.camera-presets button:hover { border-color: var(--ink-muted); }
+.camera-presets button[aria-pressed='true'] { background: var(--ink); border-color: var(--ink); color: var(--page); font-weight: 600; }
+
+.setting-options svg { display: block; width: 100%; height: 44px; border-radius: 4px; }
