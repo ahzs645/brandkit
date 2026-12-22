@@ -102,9 +102,18 @@ const scrolling = async (page) => {
   await page.mouse.move(panel.x + 90, panel.y + 300)
   await page.mouse.wheel(0, 200)
   await page.locator('.overlay-thumb--y[data-on]').waitFor()
+  // The wheel's scroll glides: measure once it has come to rest, or the thumb is not where it was seen.
+  await page.waitForFunction(() => {
+    const at = document.querySelector('.guidebook__controls').scrollTop
+    const still = at > 150 && at === window.restedAt
+    window.restedAt = at
+    return still
+  }, null, { polling: 150 })
+  // Coming near the panel's edge brings the bar back, had it gone.
+  await page.mouse.move(panel.x + panel.width - 6, panel.y + 60)
+  await page.locator('.overlay-thumb--y[data-on]').waitFor()
   const at = await thumb.boundingBox()
   assert.ok(at.x > panel.x && at.x + at.width <= panel.x + panel.width, 'the bar lies over its own panel')
-  await page.waitForFunction(() => document.querySelector('.guidebook__controls').scrollTop > 150)
   const before = await controls.evaluate((element) => element.scrollTop)
   await page.mouse.move(at.x + 8, at.y + 20)
   await page.mouse.down()
@@ -119,7 +128,8 @@ const scrolling = async (page) => {
   await page.locator('#colour-palette').waitFor()
   await page.keyboard.press('End')
   await page.locator('.overlay-thumb--y[data-on]').waitFor()
-  assert.ok(await page.evaluate(() => scrollY) > 200)
+  // It glides there, so wait for it to arrive.
+  await page.waitForFunction(() => scrollY > 200)
   console.log('PASS scrollbars over the content')
 }
 
