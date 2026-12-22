@@ -16,4 +16,4 @@
 .apparel__number input { width: 100%; padding-right: 32px !important; }
 .apparel__number > span { font-size: 12px; position: absolute; right: 12px; top: 50%; transform: translateY(-50%); color: var(--ink-faint); pointer-events: none; }
 .apparel__dimension { display: block; padding: 10px 0; font-size: 13px; font-variant-numeric: tabular-nums; }
-.apparel__dimension > span { font-size: 11px; color: var(--ink-muted); }
+.apparel__dimension > span { font-size: 12px; color: var(--ink-muted); }

@@ -1,6 +1,6 @@
 // Small pieces the views share.
 
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { download, pdf, rasterise } from '../export/render.js'
 import { physicalSize } from '../engine/templates.js'
 import { aspectOf, mastheadArt } from './masthead.js'
@@ -74,6 +74,91 @@ export const BrandLogo = ({ brand, fonts }) => {
       {aspect && <span className="brand-logo__art" style={{ aspectRatio: aspect, '--logo-h': logoHeight(aspect, 4200, [22, 38]) }} dangerouslySetInnerHTML={{ __html: art.svg.replace(/<svg[^>]*>/, (tag) => tag.replace(/\s(width|height|role|aria-label)="[^"]*"/g, '').replace('<svg', '<svg aria-hidden="true"')) }} />}
       {(art.named || !aspect) && <span className="brand-logo__name" aria-hidden="true">{brand.name}</span>}
     </span>
+  )
+}
+
+// --- Copying -------------------------------------------------------------------------------------
+
+const COPIED = 'brandkit:copied'
+const HEX = /^#[0-9a-f]{3,8}$/i
+
+/** Copies text and says so at the foot of the window (CopyStatus), or that it could not. */
+export const copyText = async (text) => {
+  let ok = true
+  try { await navigator.clipboard.writeText(text) } catch { ok = false }
+  globalThis.dispatchEvent(new CustomEvent(COPIED, { detail: { text, ok } }))
+  return ok
+}
+
+/** What was last copied, for a moment: the one place that answers every value on every page. */
+export const CopyStatus = () => {
+  const [last, setLast] = useState(null)
+  useEffect(() => {
+    let timer
+    const show = ({ detail }) => { clearTimeout(timer); setLast(detail); timer = setTimeout(() => setLast(null), 2000) }
+    globalThis.addEventListener(COPIED, show)
+    return () => { clearTimeout(timer); globalThis.removeEventListener(COPIED, show) }
+  }, [])
+  return (
+    <div className="copy-status" role="status">
+      {last && <span className="copy-status__text">
+        {last.ok && HEX.test(last.text) && <span className="copy-status__dot" style={{ background: last.text }} aria-hidden="true" />}
+        {last.ok ? `Copied ${last.text}` : `This browser did not allow copying. The value is ${last.text}`}
+      </span>}
+    </div>
+  )
+}
+
+// --- On this page --------------------------------------------------------------------------------
+
+/**
+ * Links to the parts of a long page, kept under the masthead: `items` are `{ id, label }`, each id
+ * an element on the page. The part being read is marked. Fewer than three parts need no list.
+ */
+export const PageNav = ({ items }) => {
+  const row = useRef(null)
+  const [current, setCurrent] = useState(null)
+  const ids = items.map((item) => item.id).join(' ')
+  useEffect(() => {
+    const parts = () => ids.split(' ').map((id) => document.getElementById(id)).filter(Boolean)
+    let frame = 0
+    const read = () => {
+      frame = 0
+      const line = (row.current?.getBoundingClientRect().bottom ?? 0) + 40
+      const end = globalThis.innerHeight + globalThis.scrollY >= document.documentElement.scrollHeight - 2
+      const all = parts()
+      const at = end && globalThis.scrollY > 0 ? all.at(-1) : all.filter((part) => part.getBoundingClientRect().top <= line).at(-1) ?? all[0]
+      setCurrent(at?.id ?? null)
+    }
+    const queue = () => { if (!frame) frame = requestAnimationFrame(read) }
+    read()
+    globalThis.addEventListener('scroll', queue, { passive: true })
+    globalThis.addEventListener('resize', queue)
+    return () => { cancelAnimationFrame(frame); globalThis.removeEventListener('scroll', queue); globalThis.removeEventListener('resize', queue) }
+  }, [ids])
+  // Keep the marked link in the strip's view without moving the page.
+  useEffect(() => {
+    const strip = row.current?.firstElementChild
+    const link = strip?.querySelector('[aria-current]')
+    if (link) strip.scrollTo({ left: link.offsetLeft - (strip.clientWidth - link.offsetWidth) / 2 })
+  }, [current])
+  if (items.length < 3) return null
+  const jump = (event, id) => {
+    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
+    const part = document.getElementById(id)
+    if (!part) return
+    // The address keeps only the brand and the section, so a jump leaves no fragment in it.
+    event.preventDefault()
+    part.scrollIntoView({ block: 'start' })
+    part.setAttribute('tabindex', '-1')
+    part.focus({ preventScroll: true })
+  }
+  return (
+    <nav ref={row} className="page-nav" aria-label="On this page">
+      <div className="page-nav__strip">
+        {items.map(({ id, label }) => <a key={id} href={`#${id}`} aria-current={current === id ? 'true' : undefined} onClick={(event) => jump(event, id)}>{label}</a>)}
+      </div>
+    </nav>
   )
 }
 

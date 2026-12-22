@@ -178,7 +178,8 @@ const FamilyView = ({ brand, fonts }) => {
         {items.some((item) => item.descriptor) && <label className="wordmark-toggle"><input type="checkbox" checked={descriptor} onChange={(event) => setDescriptor(event.target.checked)} /><span>Descriptor</span></label>}
       </section>
 
-      <section className="panel" aria-labelledby="products-family">
+      {/* One product is already shown whole in its card below: nothing to compare. */}
+      {items.length > 1 && <section className="panel" aria-labelledby="products-family">
         <div className="panel__head">
           <h2 id="products-family">The family at a glance</h2>
           <p className="muted">All {items.length} at one scale. The parent logo is the same artwork in each.</p>
@@ -186,15 +187,15 @@ const FamilyView = ({ brand, fonts }) => {
         <div className={`products-family products-family--${arrangement}`} style={{ background: ground }}>
           {family.map(({ item, svg, share }) => <SvgImage key={item.id} svg={svg} alt={`${brand.name} ${item.name}`} style={{ width: `${(share * 100).toFixed(2)}%` }} />)}
         </div>
-      </section>
+      </section>}
 
-      <section className="panel products-key" aria-labelledby="products-key">
-        <div className="products-key__part">
+      {(items.length > 1 || products.positioning?.line || (products.decision && !approved)) && <section className="panel products-key" aria-label="Family key and positioning">
+        {items.length > 1 && <div className="products-key__part">
           <h2 id="products-key">Family key</h2>
           <p className="muted">Every accent as a short bar, in product order, where the whole family is meant rather than one product.</p>
           <div className="products-key__art"><SvgImage svg={productFamilyKey(ctx)} alt={`${brand.name} family key: ${items.map((item) => item.name).join(', ')}`} /></div>
           <Downloads make={() => productFamilyKey(ctx)} name={`${brand.id}-family-key`} width={1024} formats={['svg', 'png']} />
-        </div>
+        </div>}
         {(products.positioning?.line || (products.decision && !approved)) && <div className="products-key__part">
           {products.positioning?.line && <>
             <h2>Positioning {badge(products.positioning.status)}</h2>
@@ -206,7 +207,7 @@ const FamilyView = ({ brand, fonts }) => {
             <p className="muted">{[chosen && `Direction: ${chosen.label}`, products.variant && `Variant: ${variants.find((entry) => entry.id === products.variant)?.label ?? products.variant}`].filter(Boolean).join(' · ')}</p>
           </>}
         </div>}
-      </section>
+      </section>}
 
       <div className="product-grid">
         {items.map((item) => <ProductCard key={item.id} brand={brand} fonts={fonts} item={item} arrangement={arrangement} variant={variant} paint={paint} descriptor={descriptor} tile={tiles.includes(tile) ? tile : tiles[0]} ground={ground} />)}

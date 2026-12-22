@@ -73,6 +73,34 @@ brand.logoStory = {
   text: 'The symbol is {derived.dotCount} equal shapes on a square grid. The two open corners give the dots a diagonal rhythm. On a sleeve, the symbol can stand alone. On a vehicle, the full name helps people recognise the team from a distance.',
   keyColour: 'primary'
 }
+// The rules a brand book adds (docs/guidebook.md). A few topics are left out on purpose, so the
+// example also shows what standard advice looks like.
+brand.guidance = {
+  strategy: {
+    vision: 'Every site visit goes the way the crew planned it.',
+    positioning: 'The field team people call when the plan has to survive the weather.',
+    idea: 'Steady progress.',
+    personality: [{ title: 'Steady', text: 'We keep our promises, and say so early when we cannot.' }, { title: 'Clear', text: 'Plain words, one idea at a time.' }, { title: 'Practical', text: 'We bring the right tool, not the newest one.' }]
+  },
+  voice: {
+    summary: 'We sound like a good crew lead: direct, calm and never in a hurry.',
+    principles: [
+      { title: 'Direct', text: 'Start with what the reader needs to do.', do: ['Meet at the north gate at 8.'], dont: ['Attendees are advised that a meeting point has been designated.'] },
+      { title: 'Calm', text: 'Bad news gets the same even voice as good news.', do: ['Rain has moved the visit to Thursday.'], dont: ['Unfortunately, due to unforeseen circumstances…'] },
+      { title: 'Helpful', text: 'End with the next step, and who to call.' }
+    ],
+    messages: ['Steady progress, clearly made.', 'Plan it, walk it, write it down.'],
+    use: ['Site visit', 'Crew', 'Checked', 'Call us'],
+    avoid: ['Deployment', 'Resources', 'Validated', 'Reach out']
+  },
+  naming: { text: 'The logo is in lowercase. In a sentence, Northwind is a name and takes a capital.', do: ['Northwind arrives at 8.', 'A Northwind crew'], dont: ['NORTHWIND arrives at 8.', 'A North Wind crew'] },
+  clearSpace: { text: 'Leave the width of one dot empty on every side.', ratio: 0.31, measure: 'one dot of the symbol' },
+  partners: { text: 'Match the two logos by eye, so neither looks larger.', separator: 'rule', names: ['Partner', 'Event organiser'], rules: ['Whoever leads the work comes first.', 'Keep both logos’ clear space.'] },
+  proportions: { items: [{ colour: 'paper', share: 45 }, { colour: 'white', share: 20 }, { colour: 'primary', share: 20 }, { colour: 'light', share: 10 }, { colour: 'ink', share: 5 }] },
+  device: { text: 'The dots can be cropped, enlarged and repeated.', do: ['Let the dots run off the edge.'], dont: ['Don’t set text over them.'] },
+  decision: { steps: [{ question: 'Is there room for the full name?', yes: 'Use the horizontal logo.' }, { question: 'Is the space tall or square?', yes: 'Use the stacked logo.' }, { question: 'Is the name already nearby?', yes: 'Use the symbol alone.', logo: 'symbol', no: 'Ask before making something new.' }] },
+  legal: { text: 'Northwind is a fictional brand made for this example.', approval: 'New uses go to the brand team before they are printed.' }
+}
 const logos = vehicleLogos(brand, fonts)
 brand.vehicles = { liveries: vehicleExamples(brand, logos) }
 brand.apparel = { designs: apparelExamples(brand, logos) }

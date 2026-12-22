@@ -1,0 +1,101 @@
+/* Guidebook and Brand rules. */
+.guidebook { display: grid; grid-template-columns: clamp(320px, 30vw, 400px) minmax(0, 1fr); gap: var(--gap); align-items: start; }
+.guidebook--shared { grid-template-columns: minmax(0, 1fr); }
+.guidebook > * { min-width: 0; }
+.guidebook__controls { position: sticky; top: calc(var(--masthead-h) + 12px); display: flex; flex-direction: column; gap: 14px; max-height: calc(100dvh - var(--masthead-h) - 28px); padding-bottom: 0; overflow: auto; scrollbar-width: thin; }
+.guidebook__controls > * { flex: none; }
+.guidebook__controls > p, .book-empty { margin: 0; font-size: 13px; line-height: 1.45; }
+.guidebook__controls > .segmented { align-self: stretch; }
+.guidebook__controls > .segmented button { flex: 1 0 auto; }
+.guidebook__save { position: sticky; bottom: 0; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin: auto -20px 0; padding: 12px 20px; border-top: 1px solid var(--line); background: var(--surface); font-size: 12.5px; color: var(--ink-muted); }
+.book-row { margin-top: 0; }
+.guidebook__reader { display: grid; gap: 14px; }
+.guidebook__reader > * { min-width: 0; margin: 0; }
+.guidebook__bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.guidebook__title { display: grid; flex: 1 1 180px; min-width: 0; line-height: 1.35; }
+.guidebook__title span { font-size: 13px; }
+.guidebook__stage { justify-self: center; width: min(100%, calc((100dvh - var(--masthead-h) - 190px) * var(--ratio))); min-width: min(100%, 300px); overflow: hidden; border-radius: 6px; box-shadow: 0 0 0 1px var(--line); }
+.guidebook__stage img, .book-page img { display: block; width: 100%; height: 100%; }
+.guidebook__stage:focus-visible { outline: 2px solid var(--focus); outline-offset: 3px; }
+.guidebook__turn { display: grid; grid-template-columns: auto minmax(0, 320px) auto; justify-content: center; gap: 8px; }
+.guidebook__all { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 16px 14px; align-items: start; }
+.guidebook__all button { display: grid; gap: 6px; padding: 0; border: 0; background: none; color: var(--ink-muted); font: inherit; font-size: 12.5px; text-align: left; cursor: pointer; }
+.guidebook__all button:hover, .guidebook__all [aria-current] { color: var(--ink); }
+.guidebook__all [aria-current] .book-page { box-shadow: 0 0 0 2px var(--focus); }
+.book-page { display: block; overflow: hidden; border-radius: 4px; background: var(--track); box-shadow: 0 0 0 1px var(--line); }
+
+.layout-cards { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
+.layout-card { display: grid; gap: 3px; padding: 10px; border: 1px solid var(--line); border-radius: 12px; background: none; color: inherit; font: inherit; font-size: 13px; line-height: 1.4; text-align: left; cursor: pointer; }
+.layout-card:hover { background: var(--hover); }
+.layout-card[aria-pressed='true'] { border-color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); }
+.layout-card > span:last-child { color: var(--ink-muted); }
+.layout-card strong { margin-top: 5px; font-size: 14px; }
+.layout-card__pages { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; align-items: center; }
+
+.book-chapter { min-width: 0; margin: 0; padding: 0; border: 0; }
+.book-chapter legend { padding: 0; font-size: 12.5px; font-weight: 600; color: var(--ink-muted); }
+.book-section { border-bottom: 1px solid var(--line); }
+.book-section__row { display: flex; align-items: center; min-height: 40px; }
+.book-section__row label { display: grid; place-items: center; align-self: stretch; width: 34px; cursor: pointer; }
+.book-section__row input, .book-switches input { width: 17px; height: 17px; margin: 0; accent-color: var(--ink); }
+.book-section__name { flex: 1; align-self: stretch; min-width: 0; padding: 4px 0; border: 0; background: none; color: inherit; font: inherit; font-size: 14px; text-align: left; cursor: pointer; }
+.book-section__name:disabled { color: var(--ink-faint); cursor: default; }
+.book-section[data-open] .book-section__name { font-weight: 650; }
+.book-section__note { margin-left: 8px; font-size: 11.5px; font-weight: 400; color: var(--ink-faint); }
+.book-section__moves { display: flex; gap: 4px; }
+.book-section > .book-words { padding: 4px 0 16px 34px; }
+.book-words { display: grid; gap: 12px; justify-items: stretch; }
+.book-words > .button { justify-self: start; }
+.book-words textarea { min-height: 0; resize: vertical; }
+.book-switches { display: grid; gap: 2px; margin: 0; padding: 0; border: 0; }
+.book-switches legend { padding: 0; }
+.book-switches label { display: flex; align-items: center; gap: 10px; min-height: 36px; font-size: 14px; cursor: pointer; }
+
+/* Brand rules */
+.rules-group { display: grid; gap: 12px; }
+.rules-group h2 { margin: 8px 0 0; }
+.rules-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: var(--gap); }
+.rule-card { display: grid; grid-template-rows: auto 1fr; padding: 0; overflow: hidden; border: 0; border-radius: var(--radius); background: var(--surface); color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.rule-card:hover { box-shadow: 0 0 0 1px var(--ink-faint); }
+.rule-card .book-page { border-radius: 0; box-shadow: none; }
+.rule-card__empty { display: grid; place-items: center; aspect-ratio: 16 / 9; background: var(--track); color: var(--ink-faint); font-size: 13px; }
+.rule-card__text { display: grid; align-content: start; gap: 4px; padding: 14px 16px 16px; font-size: 13px; line-height: 1.45; color: var(--ink-muted); }
+.rule-card__text strong { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; font-size: 15px; color: var(--ink); }
+.rule-status { flex: none; padding: 2px 8px; border-radius: 999px; background: var(--track); color: var(--ink-muted); font-size: 11.5px; font-weight: 600; }
+.rule-status[data-state='written'] { background: color-mix(in srgb, #1a7f4b 16%, transparent); color: color-mix(in srgb, #1a7f4b 70%, var(--ink)); }
+.rule-edit { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); gap: var(--gap); align-items: start; }
+.rule-edit__preview { position: sticky; top: calc(var(--masthead-h) + 12px); display: grid; gap: 14px; }
+.rule-form { display: grid; gap: 16px; }
+.rule-form textarea { min-height: 0; resize: vertical; }
+.rule-items { display: grid; gap: 10px; min-width: 0; margin: 0; padding: 0; border: 0; }
+.rule-items > legend { padding: 0 0 6px; }
+.rule-item { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; padding: 12px; border: 1px solid var(--line); border-radius: 12px; }
+.rule-item > [data-wide] { grid-column: 1 / -1; }
+.rule-item__actions { display: flex; grid-column: 1 / -1; justify-content: flex-end; gap: 4px; }
+.rule-picks { display: flex; flex-wrap: wrap; gap: 6px; min-width: 0; margin: 0; padding: 0; border: 0; }
+.rule-picks legend { padding: 0 0 6px; }
+.rule-pick { display: inline-flex; align-items: center; gap: 7px; min-height: var(--control-h-sm); padding: 3px 11px; border: 1px solid var(--line); border-radius: 999px; background: none; color: inherit; font: inherit; font-size: 13px; cursor: pointer; }
+.rule-pick[aria-pressed='true'] { border-color: var(--ink); background: var(--ink); color: var(--page); }
+.rule-pick i { width: 14px; height: 14px; border-radius: 50%; box-shadow: 0 0 0 1px var(--line); }
+.rule-back { justify-self: start; }
+
+@media (max-width: 760px) {
+  .guidebook, .rule-edit { grid-template-columns: minmax(0, 1fr); }
+  .guidebook__controls { position: static; max-height: none; overflow: visible; }
+  .guidebook__save:not([data-changed]) { position: static; border: 0; margin-inline: 0; padding: 0; }
+  .guidebook__save[data-changed] { bottom: calc(76px + env(safe-area-inset-bottom)); border: 1px solid var(--line); border-radius: 14px; margin-inline: -8px; }
+  .guidebook__controls { padding-bottom: 14px; }
+  .guidebook__bar .guidebook__title { flex-basis: 100%; }
+  .guidebook__bar > .segmented { flex: 1; }
+  .guidebook__bar > .segmented button { flex: 1; }
+  .guidebook__stage { width: 100%; }
+  .guidebook__turn { grid-template-columns: auto minmax(0, 1fr) auto; }
+  .guidebook__turn .button span { display: none; }
+  .guidebook__all { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .rule-edit__preview { position: static; order: -1; }
+  .rules-cards { grid-template-columns: minmax(0, 1fr); }
+  .rule-card { grid-template: auto / 118px minmax(0, 1fr); align-items: center; }
+  .rule-card .book-page { width: 118px; }
+  .rule-card__empty { align-self: stretch; aspect-ratio: auto; font-size: 12px; }
+  .rule-card__text { padding: 12px; }
+}

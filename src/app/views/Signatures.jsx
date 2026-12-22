@@ -6,7 +6,8 @@ import { logoDocument } from '../../engine/artwork.js'
 import { colour } from '../../engine/brand.js'
 import { renderTemplate } from '../../engine/templates.js'
 import { download, zip } from '../../export/render.js'
-import { Downloads, Field, Segmented, Select, SvgImage } from '../ui.jsx'
+import { Downloads, Field, PageNav, Segmented, Select, SvgImage } from '../ui.jsx'
+import { visibleShare } from '../visible.js'
 import { ManualSources } from './Sources.jsx'
 
 /** "One colour: brown" → "Brown"; "Reverse, white" → "Reverse, white". Short enough for a button. */
@@ -14,6 +15,12 @@ const shortLabel = (label) => {
   const [head, tail] = label.split(':').map((part) => part.trim())
   const text = tail && head.toLowerCase().startsWith('one colour') ? tail : head
   return text.charAt(0).toUpperCase() + text.slice(1)
+}
+
+/** "Matter compact signature" → "Compact signature": a list on the brand's own page need not repeat its name. */
+const shortName = (brand, label) => {
+  const rest = label.toLowerCase().startsWith(`${brand.name.toLowerCase()} `) ? label.slice(brand.name.length + 1).trim() : ''
+  return rest ? rest.charAt(0).toUpperCase() + rest.slice(1) : label
 }
 
 export const groundOf = (brand, colourwayId) => colour(brand, brand.colourways?.[colourwayId]?.ground ?? 'reverse')
@@ -124,9 +131,33 @@ export const RelatedMarks = ({ brand, fonts, openManual }) => (
   </>
 )
 
+/**
+ * One signature in one colourway. Artwork with colours of its own does not follow the colourway, so
+ * a white logo offered on white is an empty card: the drawing is measured, and the card says when
+ * most of it cannot be seen on that ground.
+ */
+const SignatureCard = ({ brand, signature, id, spec, make, name }) => {
+  const svg = make()
+  const ground = groundOf(brand, id)
+  const [share, setShare] = useState(1)
+  useEffect(() => {
+    let live = true
+    visibleShare(svg, ground).then((value) => { if (live) setShare(value) })
+    return () => { live = false }
+  }, [svg, ground])
+  const label = spec.label ?? id
+  return (
+    <figure className="asset-card">
+      <div className="asset-card__art" style={{ background: ground }}><SvgImage svg={svg} alt={`${signature.label}, ${label}`} /></div>
+      <figcaption><span title={label}>{label}</span><Downloads make={make} name={name} width={2400} /></figcaption>
+      {share < 0.7 && <p className="asset-card__warning">{share < 0.1 ? 'Cannot be seen on this ground.' : 'Part of it is lost on this ground.'} Use another colour here.</p>}
+    </figure>
+  )
+}
+
 /** The logos view: every signature in every colourway, and every department's set as one zip. */
 /** `before` sits at the top of the view: the Logos tab puts the brand's logo motion there. */
-export const SignatureLogos = ({ brand, fonts, openManual, before, after }) => {
+export const SignatureLogos = ({ brand, fonts, openManual, before, after, parts = [] }) => {
   const [department, setDepartment] = useState('')
   // Arriving from a manual page (?signature=…), bring that signature into view.
   useEffect(() => {
@@ -157,6 +188,11 @@ export const SignatureLogos = ({ brand, fonts, openManual, before, after }) => {
   }
   return (
     <div className="view">
+      <PageNav items={[
+        ...brand.signatures.map((signature) => ({ id: `signature-${signature.id}`, label: shortName(brand, signature.label) })),
+        ...(brand.relatedMarks ?? []).map((mark) => ({ id: `related-mark-${mark.id}`, label: mark.label })),
+        ...parts
+      ]} />
       {before}
       {brand.relatedMarks?.length > 0 && (
         <p className="muted related-marks">
@@ -176,12 +212,7 @@ export const SignatureLogos = ({ brand, fonts, openManual, before, after }) => {
           <div className="asset-grid logo-grid">
             {colourways.map(([id, spec]) => {
               const make = () => logoDocument({ brand, fonts, values: signature.departmental ? values : undefined }, { signature: signature.id, colourway: id })
-              return (
-                <figure key={id} className="asset-card">
-                  <div className="asset-card__art" style={{ background: groundOf(brand, id) }}><SvgImage svg={make()} alt={`${signature.label}, ${spec.label}`} /></div>
-                  <figcaption><span>{spec.label ?? id}</span><Downloads make={make} name={[brand.id, signature.id, signature.departmental ? department : '', id].filter(Boolean).join('-')} width={2400} /></figcaption>
-                </figure>
-              )
+              return <SignatureCard key={id} brand={brand} signature={signature} id={id} spec={spec} make={make} name={[brand.id, signature.id, signature.departmental ? department : '', id].filter(Boolean).join('-')} />
             })}
           </div>
           <ManualSources brand={brand} sources={signature.sources} openManual={openManual} />

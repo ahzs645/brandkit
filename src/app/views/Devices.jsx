@@ -19,7 +19,7 @@ import { DEVICE_FILE_TYPES, MAX_UPLOAD, brandMockups, catalogFor, createProject,
 import { brandScreen } from '../../mockups/device-artwork.js'
 import { brandColours, vehicleLogos } from '../../mockups/vehicle-artwork.js'
 import { deviceExamples } from '../../mockups/examples.js'
-import { DesignLibrary, StudioTabs, Swatches } from '../../mockups/StudioChrome.jsx'
+import { DesignLibrary, StagePeek, StudioTabs, Swatches } from '../../mockups/StudioChrome.jsx'
 import '../../mockups/mockup-studio.css'
 import '../../mockups/devices.css'
 
@@ -264,9 +264,9 @@ export const Devices = ({ brand, fonts, source, example }) => {
             <button type="button" className="button" onClick={exportPng} disabled={!svg}>Export PNG</button>
           </div>
         </div>
-        <div className="device-stage" data-ground={background ? 'colour' : 'none'}>
+        <StagePeek><div className="device-stage" data-ground={background ? 'colour' : 'none'}>
           {svg ? <SvgImage svg={svg} alt={`${brand.name} on ${project.slots.map((slot) => catalog[slot.device].label).join(', ')}`} /> : <p className="notice notice--error" role="alert">This mockup could not be drawn.</p>}
-        </div>
+        </div></StagePeek>
         {message.text && <p className={`mockup__status device-stage__status${message.error ? ' mockup__status--error device-stage__status--error' : ''}`} role={message.error ? 'alert' : 'status'}>{message.text}</p>}
         <div className="mockup__footer">
           <span>{Object.keys(catalog).length} devices, {variants} with their finishes and orientations · drawn in your browser, nothing is uploaded</span>

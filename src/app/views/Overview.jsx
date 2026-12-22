@@ -4,7 +4,7 @@ import { colour, colourName, isDark, rgb } from '../../engine/brand.js'
 import { aboutOf, SOCIAL_KIND_LABELS, SOCIAL_KINDS, socialCounts, socialOf, storyOf } from '../../engine/guidelines.js'
 import { changesArtwork, mergePatch } from '../../engine/revisions.js'
 import { colourEntries } from '../colours.js'
-import { Downloads, Field, Segmented, Select, SvgImage } from '../ui.jsx'
+import { copyText, Downloads, Field, Segmented, Select, SvgImage } from '../ui.jsx'
 import '../guidelines.css'
 import { pickupExample } from '../../mockups/province-fleet.js'
 import { SignatureStage } from './Signatures.jsx'
@@ -65,7 +65,7 @@ const About = ({ brand }) => {
       <div>
         <h2 id="about-head">About {brand.name}</h2>
         {about.mission && <p className="about__mission">{about.mission}</p>}
-        {about.tagline && <p className="about__tagline">{about.tagline}</p>}
+        {about.tagline && about.tagline !== about.mission && <p className="about__tagline">{about.tagline}</p>}
       </div>
       {about.values.length > 0 && <div>
         <h3>What we value</h3>
@@ -197,9 +197,17 @@ const Press = ({ brand }) => {
   )
 }
 
+/** A summary's title, with the way to the section that has all of it. */
+const PartHead = ({ title, link, view, go }) => (
+  <div className="part-head">
+    <h2>{title}</h2>
+    {go && <button type="button" className="link part-head__link" onClick={() => go(view)}>{link} <span aria-hidden="true">→</span></button>}
+  </div>
+)
+
 const BACKGROUNDS = ['reverse', 'paper', 'light', 'primary', 'ink']
 
-export const Overview = ({ brand, base = brand, fonts, source, revision, onRevision, openManual, openFleet }) => {
+export const Overview = ({ brand, base = brand, fonts, source, revision, onRevision, openManual, openFleet, go }) => {
   const [familyId, setFamily] = useState(brand.families?.[0]?.id)
   const [layout, setLayout] = useState('horizontal')
   const optional = brand.wordmark?.optionalSubtext
@@ -264,14 +272,43 @@ export const Overview = ({ brand, base = brand, fonts, source, revision, onRevis
             </div>
           </div>}
           <Field label="Background (preview only)">
-            <div className="chips">
-              {BACKGROUNDS.map((role) => <button key={role} type="button" className="chip" aria-pressed={background === role} title={role} style={{ background: colour(brand, role) }} onClick={() => pickBackground(role)} />)}
+            <div className="chips" role="group" aria-label="Background">
+              {BACKGROUNDS.map((role) => <button key={role} type="button" className="chip" aria-label={colourName(brand, role)} aria-pressed={background === role} title={colourName(brand, role)} style={{ background: colour(brand, role) }} onClick={() => pickBackground(role)} />)}
             </div>
           </Field>
           <Downloads make={make} name={name} width={2048} />
         </div>
       </section>
       )}
+
+      {go && <nav className="overview-go" aria-label="Get the files">
+        <button type="button" className="button button--quiet" onClick={() => go('logos')}>All logo files</button>
+        <button type="button" className="button button--quiet" onClick={() => go('kit')}>Download the kit</button>
+      </nav>}
+
+      {!revision && <History brand={brand} fonts={fonts} logo={brand.families?.length ? { family: brand.families[0].id, layout: 'horizontal', colourKey: brand.rasterColours?.[0] ?? 'black' } : { signature: brand.signatures?.[0]?.id, colourway: brand.defaultColourway }} />}
+
+      <About brand={brand} />
+
+      <section className="split">
+        <div className="panel">
+          <PartHead title="Colour" view="colour" link="Print values, tints and contrast" go={go} />
+          <div className="palette">
+            {colourEntries(brand).map(({ key, name, hex, roles, own }) => (
+              <button key={`${own ? 'role' : 'colour'}-${key}`} type="button" className="swatch" onClick={() => copyText(hex)} title="Copy hex value">
+                <span className="swatch__fill" style={{ background: hex, color: isDark(hex) ? '#fff' : '#000' }}>{roles.join(' · ')}</span>
+                <strong>{name}</strong>
+                <code>{hex}</code>
+                <code>RGB {(rgb(hex) ?? []).join(', ')}</code>
+              </button>
+            ))}
+          </div>
+        </div>
+        <div className="panel">
+          <PartHead title="Typography" view="typography" link="Weights and type scale" go={go} />
+          <Typography key={brand.id} brand={brand} source={source} />
+        </div>
+      </section>
 
       {openFleet && !revision && <section className="panel overview-fleet">
         <img src={pickupExample.preview} loading="lazy" alt="Charcoal pickup with the provincial signature and fleet number on the tailgate" />
@@ -282,31 +319,6 @@ export const Overview = ({ brand, base = brand, fonts, source, revision, onRevis
           <button type="button" className="button" onClick={openFleet}>Open the G17 pickup</button>
         </div>
       </section>}
-
-      {!revision && <History brand={brand} fonts={fonts} logo={brand.families?.length ? { family: brand.families[0].id, layout: 'horizontal', colourKey: brand.rasterColours?.[0] ?? 'black' } : { signature: brand.signatures?.[0]?.id, colourway: brand.defaultColourway }} />}
-
-      <About brand={brand} />
-
-      <section className="split">
-        <div className="panel">
-          <h2>Colour</h2>
-          <div className="palette">
-            {colourEntries(brand).map(({ key, name, hex, roles, own }) => (
-              <button key={`${own ? 'role' : 'colour'}-${key}`} type="button" className="swatch" onClick={() => navigator.clipboard?.writeText(hex)} title="Copy hex value">
-                <span className="swatch__fill" style={{ background: hex, color: isDark(hex) ? '#fff' : '#000' }}>{roles.join(' · ')}</span>
-                <strong>{name}</strong>
-                <code>{hex}</code>
-                <code>RGB {(rgb(hex) ?? []).join(', ')}</code>
-              </button>
-            ))}
-          </div>
-        </div>
-        <div className="panel">
-          <h2>Typography</h2>
-          <Typography key={brand.id} brand={brand} source={source} />
-        </div>
-      </section>
-
 
       {brand.logoPolicy?.standaloneSymbol !== false && <section className="panel">
         <h2>Symbol</h2>

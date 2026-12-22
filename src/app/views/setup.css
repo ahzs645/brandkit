@@ -246,7 +246,51 @@
     font-size: 13px;
   }
   .setup-actions .link {
-    min-height: 38px;
+    min-height: 40px;
+  }
+  /* A row each: the page small, its name beside it and its links on one line that scrolls, so a
+     brand's thirty-odd pages and examples are a list to scan rather than thirty screens. */
+  .setup-grid {
+    gap: 10px;
+  }
+  .setup-tile__open {
+    display: grid;
+    grid-template-columns: 116px minmax(0, 1fr);
+    align-content: center;
+    gap: 0 8px;
+  }
+  .setup-tile__art {
+    grid-row: 1 / span 2;
+    aspect-ratio: 1.5;
+  }
+  .setup-tile__head {
+    padding: 0 6px;
+    align-self: center;
+  }
+  .setup-tile__head:not(:last-child) {
+    align-self: end;
+    padding-bottom: 3px;
+  }
+  .setup-tile__head:last-child {
+    grid-row: 1 / span 2;
+  }
+  .setup-tile .guide-links > div {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+    margin-inline: -10px;
+    padding-inline: 10px;
+  }
+  .setup-tile .guide-link {
+    flex: none;
+    min-height: 40px;
+  }
+  .setup-actions {
+    margin-top: 10px;
+    padding-top: 0;
+  }
+  .setup-editor summary {
+    padding-block: 11px 7px;
   }
 }
 .guide-spot {

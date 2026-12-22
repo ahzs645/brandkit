@@ -12,12 +12,15 @@ export const Typography = ({ brand, source }) => {
   const seen = new Set()
   const faces = Object.entries(brand.fonts ?? {}).filter(([, face]) => {
     const id = `${face.file ?? face.web ?? face.family}:${face.weight}:${face.style ?? 'normal'}`
+    // A card package brings renamed copies of the brand's own faces for the printer to draw with;
+    // they are not faces to set type in.
+    if (/(^|\/)printer\//.test(face.file ?? '')) return false
     if (seen.has(id)) return false
     seen.add(id)
     return true
   })
   return <div className="specimens">
-    <label className="field"><span className="visually-hidden">Try the brand’s fonts</span><input type="text" value={sample} placeholder="Type a sample…" onChange={(event) => setSample(event.target.value)} /></label>
+    <label className="field"><span className="visually-hidden">Try the brand’s fonts</span><input type="text" value={sample} placeholder="Type a sample to see it in every face…" onChange={(event) => setSample(event.target.value)} /></label>
     {faces.map(([role, face]) => <div key={role} className="specimen" data-font-role={role}>
       <span className="eyebrow">{role.replace(/([a-z])([A-Z])/g, '$1 $2')} · {face.label ?? `${face.family} ${face.weight ?? 400}`}</span>
       <p style={{ fontFamily: face.stack ?? face.family, fontWeight: face.weight, fontStyle: face.style, fontSize: ['display', 'hand'].includes(role) ? 36 : 20 }}>
@@ -85,7 +88,7 @@ export const TypeScale = ({ brand }) => {
       <div className="panel__head panel__head--row">
         <div>
           <h2>Type scale</h2>
-          <p className="muted">Seven sizes that grow with the screen. Each is shown at its largest; the range is phone to desktop.</p>
+          <p className="muted">Seven sizes that grow with the screen, phone to desktop. <span className="type-scale__wide">Each is shown at its largest.</span><span className="type-scale__phone">Each is shown at its phone size.</span></p>
         </div>
         <CopyButton text={typeScaleCss(brand)}>Copy CSS</CopyButton>
       </div>
@@ -99,7 +102,7 @@ export const TypeScale = ({ brand }) => {
                 <code>{step.cssVar}</code>
                 <span>{Math.round(step.minPx)}–{Math.round(step.maxPx)} px</span>
               </div>
-              <p className="type-scale__sample" title={step.clamp} style={{ '--sample-size': `${step.maxPx}px`, lineHeight: step.lineHeight, fontFamily: face.stack ?? face.family, fontWeight: face.weight, fontStyle: face.style }}>
+              <p className="type-scale__sample" title={step.clamp} style={{ '--sample-size': `${step.maxPx}px`, '--sample-phone': `${step.minPx}px`, lineHeight: step.lineHeight, fontFamily: face.stack ?? face.family, fontWeight: face.weight, fontStyle: face.style }}>
                 {step.font === 'display' ? heading : running}
               </p>
             </li>

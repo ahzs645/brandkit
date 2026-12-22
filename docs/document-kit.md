@@ -25,6 +25,7 @@ the Word file laid out. One set of brand faces goes into all three.
 | A designed welcome cover: artwork behind the page, words in frames set with exact leading | `frame`, `floatingImage`, `{ exact }` line heights | `welcomeCoverSection` in `src/export/welcome-cover.js`, the publication's first section |
 | A brand's designed publications and slides (`publications` in brand.json) | sections per page, `floatingImage` grounds and plates, `frame`s, `pinned`, tables, exact line heights | `designedPublicationDocument` in `src/export/designed-publication.js` ([brand-schema.md](brand-schema.md#publication-system)) |
 | Print views (Documents' *Download print view*, kit `documents/*.html`, pack `*.html`) | `document-kit/html` (`writeHtml`) | `publicationPrintHtml` in `src/export/publication.js` |
+| The guidebook as editable slides: text boxes, shapes, a brand theme, embedded fonts | `document-kit/pptx` (`writePptx`) | `guidebookPptx` in `src/export/guidebook-pptx.js` |
 | Recipe jobs | `document-kit/recipe`, `document-kit/docx`, `document-kit/diagrams` | `src/recipes/` ([recipes.md](recipes.md)) |
 | The PDF of any Word file | `document-kit/layout` (`layoutDocx`) | `src/export/layout.js`, run in `src/export/layout.worker.js` in the app and directly in Node (`layoutPdf` in `src/export/node.js`) |
 | The preview: the PDF drawn with PDF.js | `document-kit/pdf-preview` (`createPdfSource`, `openPdfPreview`) | `src/ui/PdfPages.jsx`, `src/export/document-source.js`, `src/export/document-pdf.js` |

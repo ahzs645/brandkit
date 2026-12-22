@@ -30,7 +30,7 @@ import { VehicleDrawing } from '../../mockups/VehicleDrawing.jsx'
 import { VehicleCatalog } from '../../mockups/VehicleCatalog.jsx'
 import { stageStyle } from '../../mockups/stage-backdrop.js'
 import { vehicleExamples } from '../../mockups/examples.js'
-import { DesignLibrary, ReviewSummary, StudioTabs, Swatches } from '../../mockups/StudioChrome.jsx'
+import { DesignLibrary, ReviewSummary, StagePeek, StudioTabs, Swatches } from '../../mockups/StudioChrome.jsx'
 import { MockupProjects } from '../../mockups/MockupProjects.jsx'
 import { readMockupDraft } from '../../mockups/mockup-draft.js'
 import { vehicleReviewSheet } from '../../mockups/vehicle-review-sheet.js'
@@ -440,7 +440,7 @@ export const Vehicles = ({ openManual, brand, fonts, source, requestedStudy, onS
           </div>
         </div>
         {recovery && <div className="mockup__recovery" role="status"><p>{recovery.message}</p>{recovery.raw !== null && <button type="button" className="button button--quiet" onClick={() => download(recovery.raw, `${brand.id}-vehicle-recovered-draft.json`, 'application/json')}>Download recovered draft</button>}</div>}
-        <div className={'vehicle-workspace'+(comparing?' vehicle-workspace--compare':'')}>
+        <StagePeek><div className={'vehicle-workspace'+(comparing?' vehicle-workspace--compare':'')}>
         {comparing && <PickupComparison disabled={!editable} onAngle={usePhotoAngle} close={()=>setCompare(false)} />}
         <div ref={stage} className="mockup__stage3d vehicle-stage" style={stageStyle(backdrop(project?.backdrop ?? 'studio', brand))} data-mode={snap?.mode ?? 'edit'} data-projection={snap?.projection} data-renderer={snap?.renderer} data-backdrop={project?.backdrop ?? 'studio'}>
           {reference && <button type="button" className="button vehicle-stage__manual" disabled={!editable} onClick={() => matchCamera(reference)}>{reference.page} angle</button>}
@@ -454,7 +454,7 @@ export const Vehicles = ({ openManual, brand, fonts, source, requestedStudy, onS
             {VIEWS.filter(([id]) => snap?.projection !== 'orthographic' || id !== 'angle').map(([id, label]) => <button key={id} type="button" disabled={!editable} aria-pressed={snap?.view === id} onClick={() => run('cameraView')(id)}>{label}</button>)}
           </div>
         </div>
-        </div>
+        </div></StagePeek>
         <p className={`mockup__status vehicle-stage__status${message.error ? ' mockup__status--error vehicle-stage__status--error' : ''}`} role={message.error ? 'alert' : 'status'}>{message.text}</p>
         <div className="mockup__footer">
           <span className="mockup__hint">{snap?.projection === 'orthographic' ? 'Parallel views · select a mark to edit it' : snap?.mode === 'view' ? 'Select a mark to edit · drag to turn · scroll or pinch to zoom' : 'Drag the logo · corners resize · the round handle turns it (Shift: 15° steps) · arrow keys nudge'}</span>

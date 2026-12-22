@@ -259,7 +259,7 @@ export const AstryxSetup = ({ brand }) => {
   const families = [report.typography.body?.family, report.typography.heading?.family].filter((family, index, all) => family && all.indexOf(family) === index)
 
   return <section className="astryx-setup" aria-labelledby={`${idBase}-heading`}>
-    <div className="panel">
+    <div id="web-theme" className="panel panel--anchor">
       <div className="astryx-setup__intro">
         {head}
         <div className="documents-actions">
@@ -280,7 +280,7 @@ export const AstryxSetup = ({ brand }) => {
       <p className="muted astryx-setup__small">A sketch drawn from the exported tokens over Astryx’s default surfaces, not Astryx’s own components. Brandkit’s <a href={EXAMPLE} target="_blank" rel="noreferrer">example app</a> renders the real ones with this theme.</p>
     </div>
 
-    <div className="panel">
+    <div id="web-setup" className="panel panel--anchor">
       <div className="panel__head">
         <h2>Set up in a React app</h2>
         <p className="muted">Five steps from the kit to a themed app. The same guide is in the kit as <code>web/astryx/README.md</code>.</p>
@@ -316,7 +316,7 @@ export const AstryxSetup = ({ brand }) => {
       </ol>
     </div>
 
-    <div className="panel">
+    <div id="web-tokens" className="panel panel--anchor">
       <div className="panel__head">
         <h2>Theme tokens</h2>
         <p className="muted">What <code>theme.js</code> sets. Everything else, including surfaces, status colours, spacing, radii and motion, stays Astryx’s default.</p>
@@ -325,7 +325,7 @@ export const AstryxSetup = ({ brand }) => {
       {adjustedWays && <p className="muted astryx-setup__small">Adjusted shades are the source colour made {adjustedWays} only as far as contrast needs. They are interface shades, not new logo colours.</p>}
     </div>
 
-    <div className="panel">
+    <div id="web-contrast" className="panel panel--anchor">
       <div className="panel__head">
         <h2>Contrast</h2>
         <p className="muted">{passed} of {checks.length} checks pass. WCAG 2 ratios: 4.5:1 for text, 3:1 for control edges and focus rings, measured against Astryx {ASTRYX_VERSION}’s default page, card and popover surfaces.</p>
@@ -333,7 +333,7 @@ export const AstryxSetup = ({ brand }) => {
       <ContrastChecks report={report} />
     </div>
 
-    <div className="panel">
+    <div id="web-files" className="panel panel--anchor">
       <div className="panel__head">
         <h2>Files</h2>
         <p className="muted">The four files in the kit’s <code>web/astryx/</code> folder. The kit adds <code>web/brand.css</code>, the fonts and the logos.</p>

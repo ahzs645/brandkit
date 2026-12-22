@@ -2,12 +2,13 @@
 // embed/parts) in brandkit's own panels: the card's front and back, the people to put on it, a
 // layout and a PDF. Everything else the printer does (its card designer, people database,
 // calibration, lanyards) is on its website, one link away, rather than a second app in the page.
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { CardPreview, PRINT_LAYOUTS, exportCardPng, exportCardsPdf, parsePeople, printLayoutKind, useCardPackage } from '../../../vendor/template-printer/frontend/src/embed/parts'
 import { download } from '../../export/render.js'
 import { PRINTER_WEBSITE, printerWebsiteUrl } from '../../printer/bridge.js'
 import { createPrinterPackage } from '../../printer/package.js'
 import { Field, Segmented, Select, useStored } from '../ui.jsx'
+import { MenuButton } from '../../ui/MenuButton.jsx'
 
 const KINDS = [
   { value: 'card', label: 'One card', hint: 'A page the size of the card, for a card printer' },
@@ -53,6 +54,7 @@ export const TemplatePrinter = ({ brand, source, request, onImport }) => {
   const packageBytes = usePackageBytes(brand, source, choice, request)
   const { card, error: openError, loading } = useCardPackage(packageBytes.bytes)
 
+  const packageInput = useRef(null)
   const [mode, setMode] = useState('one')
   const [person, setPerson] = useState({})
   const [list, setList] = useStored(`brandkit:printer:people:${brand.id}`, '')
@@ -96,15 +98,15 @@ export const TemplatePrinter = ({ brand, source, request, onImport }) => {
       <section className="panel printer__head">
         <div>
           <h2>Print {card?.name ?? 'cards'}</h2>
-          <p className="muted">Fill in the card, check both sides and download a PDF ready to print. Designing cards, keeping a list of people, calibrating a printer and lanyards are on the Template Printer website.</p>
+          <p className="muted">Fill in the card, check both sides and download a PDF ready to print.</p>
         </div>
         <div className="printer__controls">
           {cards.length > 1 && <Field label="Card"><Select value={choice} onChange={setChoice} options={cards} /></Field>}
-          <label className="button button--quiet printer__file">
-            <input type="file" accept=".zip,application/zip" disabled={Boolean(busy)} onChange={(event) => { const file = event.target.files?.[0]; event.target.value = ''; if (file) addPackage(file) }} />
-            {busy === 'import' ? 'Adding…' : 'Add a printer package…'}
-          </label>
-          <a className="button button--quiet" href={website} target="_blank" rel="noopener noreferrer">Open the full printer website ↗</a>
+          <input ref={packageInput} type="file" accept=".zip,application/zip" hidden onChange={(event) => { const file = event.target.files?.[0]; event.target.value = ''; if (file) addPackage(file) }} />
+          <MenuButton className="button button--quiet" label={busy === 'import' ? 'Adding…' : 'More'} aria-label="More for this printer" disabled={Boolean(busy)} items={[
+            { label: 'Add a printer package…', hint: 'A card saved from Template Printer, as a ZIP', onSelect: () => packageInput.current?.click() },
+            { label: 'Open the full printer website ↗', hint: 'Design cards, keep a list of people, calibrate a printer, print lanyards', href: website }
+          ]} />
         </div>
         {(packageBytes.error || openError) && <p className="notice notice--error" role="alert">{packageBytes.error ?? openError.message}</p>}
         {card?.missingFonts.length > 0 && <p className="notice">This card asks for {card.missingFonts.join(', ')}, which its package does not include; those lines print in a stand-in typeface.</p>}

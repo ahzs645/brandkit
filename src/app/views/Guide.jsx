@@ -27,6 +27,7 @@ export const Guide = ({ brand, fonts, openManual, entries = [], openComponent, s
   const vehicleGuides = Array.from(targets.values()).filter(target => target.view === 'vehicles' && (target.design?.project || target.study === featuredPickup))
   const connect = (book,page) => pageConnections(brand,book.id,page,targets)
   const [busy, setBusy] = useState(null)
+  const [problem, setProblem] = useState(null)
   const [connected, setConnected] = useState(() => new URLSearchParams(globalThis.location?.search).has('connected'))
   const [builder, setBuilder] = useState(() => new URLSearchParams(globalThis.location?.search).get('builder'))
   const hasConnectedManual = ['bc-hydro-1983', 'bc-province-1977'].includes(brand.id)
@@ -72,7 +73,10 @@ export const Guide = ({ brand, fonts, openManual, entries = [], openComponent, s
     return () => urls.forEach((url) => URL.revokeObjectURL(url))
   }, [rendered, brand])
 
-  const run = async (label, task) => { setBusy(label); try { await task() } finally { setBusy(null) } }
+  const run = async (label, task) => {
+    setBusy(label); setProblem(null)
+    try { await task() } catch (error) { setProblem(`The guide could not be downloaded: ${error.message}`) } finally { setBusy(null) }
+  }
   const actions = (book) => {
     const pages = book.id === 'guide' ? rendered.pages : rendered.sheets
     const pdfFile = () => run('pdf', async () => {
@@ -84,8 +88,8 @@ export const Guide = ({ brand, fonts, openManual, entries = [], openComponent, s
       download(await zip(files, book.id), `${brand.id}-${book.id}-svg.zip`)
     })
     return <>
-      {rendered.pages.length > 0 && <button type="button" className="button" onClick={() => showBuilder()}>Guide builder</button>}
-      <MenuButton className="button button--quiet" label={busy ? 'Preparing…' : 'Download'} disabled={Boolean(busy)}
+      {rendered.pages.length > 0 && <button type="button" className="button button--quiet" onClick={() => showBuilder()}>Guide builder</button>}
+      <MenuButton className="button" label={busy ? 'Preparing…' : 'Download'} disabled={Boolean(busy)}
         items={[{ label: 'PDF', hint: 'All pages in one document', onSelect: pdfFile }, { label: 'SVG pages', hint: 'Individual vector files in a ZIP', onSelect: svgFiles }]} />
       {hasConnectedManual && <button type="button" className="button button--quiet guide-home__diagrams" onClick={openConnected}>Connected diagrams</button>}
     </>
@@ -106,6 +110,7 @@ export const Guide = ({ brand, fonts, openManual, entries = [], openComponent, s
   return (
     <div className="view guide-home">
       {!fonts && <p className="notice">Loading the brand’s fonts: until they arrive, the pages use stand-in type.</p>}
+      {problem && <p className="notice notice--error" role="alert">{problem}</p>}
       <ManualLibrary key={`${brand.id}-${Boolean(fonts)}`} books={books} families={[{ id: 'brand', title: brand.name, books: books.map((book) => book.id) }]}
         heading="All guides" urlState={{ set: { view: 'guide' }, book: 'book', page: 'page' }}
         initialBook={books[0].id} bookActions={actions} label="Brand guide"

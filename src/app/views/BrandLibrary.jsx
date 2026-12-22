@@ -4,10 +4,13 @@
 
 import { useEffect, useState } from 'react'
 import { storageUsage } from '../pack-store.js'
+import { menuLogoUrl } from '../brands.js'
+import { MenuLogo } from '../ui.jsx'
 import { addCatalog, addedCatalogs, removeCatalog, siteCatalogs } from '../catalog.js'
 
-const size = (bytes) => (bytes >= 1024 * 1024 ? `${(bytes / 1024 / 1024).toFixed(1)} MB` : `${Math.max(1, Math.round(bytes / 1024))} KB`)
+const size = (bytes) => (bytes >= 1024 ** 3 ? `${(bytes / 1024 ** 3).toFixed(bytes < 10 * 1024 ** 3 ? 1 : 0)} GB` : bytes >= 1024 * 1024 ? `${(bytes / 1024 / 1024).toFixed(1)} MB` : `${Math.max(1, Math.round(bytes / 1024))} KB`)
 const host = (url) => { try { return new URL(url).host } catch { return url } }
+const svgUrl = (svg) => (svg ? `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}` : null)
 const day = (iso) => { try { return new Date(iso).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' }) } catch { return iso } }
 
 const Usage = ({ installed }) => {
@@ -56,9 +59,12 @@ export const BrandLibrary = ({ current, builtIn, installed, saved, catalog, upda
 
   return (
     <div className="view brand-library">
-      <header className="panel">
-        <h2>Brands</h2>
-        <p className="muted">Each brand is one zip, kept in this browser and ready offline until you remove it.</p>
+      <header className="panel brand-library__head">
+        <div>
+          <h2>Brands</h2>
+          <p className="muted">Each brand is one zip, kept in this browser and ready offline until you remove it.</p>
+        </div>
+        <button type="button" className="button" onClick={onOpenFile}>Add from a file…</button>
       </header>
       {problem && <p className="notice notice--error" role="alert">{problem}</p>}
 
@@ -71,6 +77,7 @@ export const BrandLibrary = ({ current, builtIn, installed, saved, catalog, upda
               const update = updateFor(record)
               return (
                 <li key={record.id} className="brand-library__row">
+                  <span className="brand-library__logo" aria-hidden="true"><MenuLogo id={record.id} url={svgUrl(record.menuLogoSvg)} name="" /></span>
                   <div>
                     <strong>{record.name}</strong>{record.id === current && <span className="badge">open</span>}{saved[record.id] && <span className="badge" title="Edits saved in this browser are shown in place of the pack's definition">edited</span>}
                     <span className="muted brand-library__meta">
@@ -87,6 +94,7 @@ export const BrandLibrary = ({ current, builtIn, installed, saved, catalog, upda
             })}
             {madeHere.map((brand) => (
               <li key={brand.id} className="brand-library__row">
+                <span className="brand-library__logo" aria-hidden="true"><MenuLogo id={brand.id} brand={brand} name="" /></span>
                 <div>
                   <strong>{brand.name}</strong>{brand.id === current && <span className="badge">open</span>}
                   <span className="muted brand-library__meta">made or edited here · its definition only, with brandkit’s own fonts</span>
@@ -107,6 +115,7 @@ export const BrandLibrary = ({ current, builtIn, installed, saved, catalog, upda
           <ul className="brand-library__list">
             {offered.map((entry) => (
               <li key={entry.id} className="brand-library__row">
+                <span className="brand-library__logo" aria-hidden="true"><MenuLogo id={entry.id} url={entry.menuLogo ?? null} name="" /></span>
                 <div>
                   <strong>{entry.name}</strong>
                   <span className="muted brand-library__meta">{entry.brandVersion ? `v${entry.brandVersion} · ` : ''}{entry.bytes ? `${size(entry.bytes)} · ` : ''}{entry.catalogName ?? host(entry.catalog)}</span>
@@ -124,12 +133,13 @@ export const BrandLibrary = ({ current, builtIn, installed, saved, catalog, upda
       <section className="panel">
         <h2>Add a brand</h2>
         <div className="brand-library__dropzone">
-          <p><strong>Drag a brand onto this page</strong>, or <button type="button" className="link" onClick={onOpenFile}>choose a file</button>.</p>
+          <button type="button" className="button button--quiet" onClick={onOpenFile}>Choose a file…</button>
+          <p className="brand-library__drag">Or drag a brand onto this page.</p>
           <p className="muted">A brand pack, a zipped folder or kit, or a brand.json for this visit.</p>
         </div>
         <form className="brand-library__form" onSubmit={(event) => { event.preventDefault(); if (link.trim()) run('link', async () => { await onAddUrl(link.trim()); setLink('') }) }}>
           <input type="url" required placeholder="https://…/brand.zip" value={link} onChange={(event) => setLink(event.target.value)} aria-label="A brand pack’s address" />
-          <button type="submit" className="button" disabled={busy !== null}>{busy === 'link' ? 'Adding…' : 'Add from link'}</button>
+          <button type="submit" className="button button--quiet" disabled={busy !== null}>{busy === 'link' ? 'Adding…' : 'Add from link'}</button>
         </form>
       </section>
 
@@ -162,6 +172,7 @@ export const BrandLibrary = ({ current, builtIn, installed, saved, catalog, upda
         <ul className="brand-library__list">
           {builtIn.map((entry) => (
             <li key={entry.id} className="brand-library__row">
+              <span className="brand-library__logo" aria-hidden="true"><MenuLogo id={entry.id} url={menuLogoUrl(entry.id)} name="" /></span>
               <div><strong>{entry.name}</strong>{entry.id === current && <span className="badge">open</span>}<span className="muted brand-library__meta">ships with brandkit</span></div>
               {entry.id !== current && <div className="brand-library__actions"><button type="button" className="button button--quiet" onClick={() => onOpen(entry.id)}>Open</button></div>}
             </li>

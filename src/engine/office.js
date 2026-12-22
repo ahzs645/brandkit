@@ -61,6 +61,12 @@ export const officeFont = (brand, key = 'body', overrides = {}) => {
 }
 
 /**
+ * The brand with each face named as itself where its file is at hand, not as the installed face its
+ * Office documents use: for files that carry the fonts and show the typeface, such as the guidebook.
+ */
+export const withOwnFaces = ({ brand, fonts }) => ({ ...brand, fonts: Object.fromEntries(Object.entries(brand.fonts ?? {}).map(([key, { office, ...face }]) => [key, office && !fonts?.faces?.[key]?.bytes?.length ? { office, ...face } : face])) })
+
+/**
  * Every piece of text a template sets, and its horizontal rules, measured in points:
  * `{ element, kind: 'field' | 'static' | 'rule', id, x, y (baseline), size, leading, lines, runs,
  *    width, anchor, colour, font, bold, italic, tracking, caps }`.

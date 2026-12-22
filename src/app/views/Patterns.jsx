@@ -102,13 +102,17 @@ export const Patterns = ({ brand, fonts, source, initialPattern, onSelect, onTem
     onSelect?.(id)
     if (globalThis.matchMedia?.('(max-width: 850px)').matches) requestAnimationFrame(() => detail.current?.scrollIntoView({ block: 'start', behavior: globalThis.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }))
   }
+  // On a phone the chosen pattern is shown below the whole gallery: step through from there, or go back up.
+  const gallery = useRef(null)
+  const at = visible.indexOf(selected)
+  const step = (by) => choose(visible[(at + by + visible.length) % visible.length].id)
   const clear = () => { setQuery(''); setGroup('all'); setKind('all') }
 
   return <div className="view patterns-view">
     {library.error && <p className="notice notice--error" role="alert">{library.error}</p>}
 
     <div className="patterns-browser">
-      <section className="panel patterns-gallery-panel" aria-label="Pattern library">
+      <section ref={gallery} className="panel patterns-gallery-panel" aria-label="Pattern library">
         {filterable && <div className="patterns-filters">
           <label className="field patterns-search"><span className="visually-hidden">Search patterns</span><input type="search" value={query} placeholder="Search patterns" onChange={(event) => setQuery(event.target.value)} /></label>
           <label className="field"><span className="visually-hidden">Collection</span><Select value={group} onChange={setGroup} options={[{ value: 'all', label: 'All collections' }, ...library.groups.map((entry) => ({ value: entry.id, label: `${entry.label} (${entry.count})` }))]} /></label>
@@ -126,6 +130,11 @@ export const Patterns = ({ brand, fonts, source, initialPattern, onSelect, onTem
       </section>
 
       {selected && <section ref={detail} id="pattern-detail" className="panel patterns-detail" aria-labelledby="pattern-title" data-pattern-id={selected.id}>
+        {visible.length > 1 && <div className="patterns-steps">
+          <button type="button" className="button button--quiet" onClick={() => gallery.current?.querySelector('[aria-pressed="true"]')?.scrollIntoView({ block: 'center' })}>↑ All patterns</button>
+          <button type="button" className="button button--quiet icon-button" aria-label="Previous pattern" onClick={() => step(-1)}>←</button>
+          <button type="button" className="button button--quiet icon-button" aria-label="Next pattern" onClick={() => step(1)}>→</button>
+        </div>}
         <p className="eyebrow">{selected.groupLabel}</p>
         <h2 id="pattern-title">{sentence(selected.name)}</h2>
         <div className="patterns-detail__art">{selectedArt.svg ? <SvgImage svg={selectedArt.svg} alt={`${sentence(selected.name)}, preview`} /> : <p className="notice notice--error" role="alert">{selectedArt.error}</p>}</div>

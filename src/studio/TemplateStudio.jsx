@@ -73,6 +73,15 @@ const entriesOf = (templates, sets) => {
 
 const OFFICE_HINTS = { docx: 'a Word template', pptx: 'a PowerPoint template with a slide layout for each', html: 'an HTML signature to paste into a mail program' }
 
+/** The phone keyboard and autofill a field asks for, from its id and label: an address without @ on
+    the keys, or a phone number typed on letters, is slow on a phone. The field stays a text field. */
+const KEYBOARDS = [
+  [/e-?mail/, { inputMode: 'email', autoCapitalize: 'off', autoCorrect: 'off', spellCheck: false }],
+  [/phone|mobile|\btel\b|\bcell\b|\bfax\b/, { inputMode: 'tel' }],
+  [/web|\burl\b|\blink\b/, { inputMode: 'url', autoCapitalize: 'off', autoCorrect: 'off', spellCheck: false }]
+]
+const keyboardFor = (field) => KEYBOARDS.find(([match]) => match.test(`${field.id} ${field.label ?? ''}`.toLowerCase().replaceAll('-', ' ')))?.[1] ?? {}
+
 const slug = (value) => String(value ?? '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '')
 
 export const TemplateStudio = ({
@@ -97,9 +106,13 @@ export const TemplateStudio = ({
   const dock = useEditPreviewDock({ initial: 'preview', labels: { edit: 'Fill in', preview: 'Preview' }, label: 'Fields or preview' })
   const values = controlled ?? own
   const setValues = (next) => {
+    setCleared(null)
     if (onValuesChange) onValuesChange(next)
     else setOwn(next)
   }
+  // What "Clear every field" cleared, until something else is typed: the fields are shared by every
+  // template, so one press can empty them all.
+  const [cleared, setCleared] = useState(null)
   useEffect(() => { if (!controlled && storageKey) try { localStorage.setItem(`brandkit:fields:${storageKey}`, JSON.stringify(own)) } catch { /* not persisted */ } }, [own, controlled, storageKey])
   useEffect(() => { if (!templates.some((template) => template.id === selected)) setSelectedState(templates[0]?.id) }, [templates, selected])
 
@@ -123,6 +136,11 @@ export const TemplateStudio = ({
     ? allFields(currentSet.variants.map((variant) => templates.find((entry) => entry.id === variant.template)).filter(Boolean), brand)
       .filter((field) => !field.local || field.templates.includes(template.id))
     : templateFields(template, brand)
+  // A set's fields can be on its other side: working on one shows the variant it is on, so what is
+  // typed is always in the preview.
+  const showField = (field) => {
+    if (currentSet && field.templates && !field.templates.includes(template.id)) setSelected(field.templates[0])
+  }
   const everyField = useMemo(() => allFields(templates, brand), [templates, brand])
   const filled = everyField.filter((field) => typeof values[field.id] === 'string' ? values[field.id].trim() : values[field.id]?.src).length
 
@@ -287,6 +305,13 @@ export const TemplateStudio = ({
       </div>
 
       <form className="studio__fields" {...dock.panel('edit')} onSubmit={(event) => event.preventDefault()}>
+        {/* On a phone the preview is behind the other tab: a small one stays above the fields, so
+            each is seen as it is filled in. */}
+        {dock.compact && dock.tab === 'edit' && fields.length > 0 && (
+          <button type="button" className="studio__peek" aria-label="Open the full preview" onClick={() => dock.show('preview')}>
+            <Preview svg={preview} alt="" />
+          </button>
+        )}
         {children}
         {departments && brand.departments?.items?.length > 0 && (
           <label className="field">
@@ -300,7 +325,7 @@ export const TemplateStudio = ({
         <h3>{currentSet?.label ?? template.label ?? template.id}</h3>
         {fields.length === 0 && <p className="studio__note">Nothing to fill in on this one.</p>}
         {fields.map((field) => (
-          <label key={field.id} className="field">
+          <label key={field.id} className="field" onFocus={() => showField(field)}>
             <span className="field__label">{field.label}</span>
             {field.type === 'image' ? <input type="file" accept="image/png,image/jpeg,image/webp" onChange={async (event) => {
               const file = event.target.files?.[0]
@@ -310,11 +335,12 @@ export const TemplateStudio = ({
               reader.readAsDataURL(file)
             }} /> : field.multiline
               ? <textarea rows={3} value={values[field.id] ?? ''} placeholder={field.placeholder} onChange={(event) => setValues({ ...values, [field.id]: event.target.value })} />
-              : <input type="text" value={values[field.id] ?? ''} placeholder={field.placeholder} onChange={(event) => setValues({ ...values, [field.id]: event.target.value })} />}
+              : <input type="text" {...keyboardFor(field)} value={values[field.id] ?? ''} placeholder={field.placeholder} onChange={(event) => setValues({ ...values, [field.id]: event.target.value })} />}
           </label>
         ))}
         {filled > 0 && <p className="studio__note">{filled} of {everyField.length} filled.</p>}
-        {filled > 0 && <button type="button" className="button button--quiet" onClick={() => setValues({})}>Clear every field</button>}
+        {filled > 0 && <button type="button" className="button button--quiet" onClick={() => { const before = values; setValues({}); setCleared(before) }}>Clear every field</button>}
+        {cleared && filled === 0 && <p className="studio__note" role="status">Fields cleared in every template. <button type="button" className="link" onClick={() => setValues(cleared)}>Undo</button></p>}
       </form>
       {dock.bar}
     </div>

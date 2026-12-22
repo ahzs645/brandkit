@@ -15,7 +15,7 @@ For CLI jobs containing Mermaid, use `npx playwright install chromium` or set `C
 
 ## Generate a document
 
-In the app, open a brand, choose **Templates → Documents → Generate Word from recipe**, then select the job JSON. The generated Word file downloads immediately, and the preview shows its pages: the PDF of that Word file, with its own **PDF** and **Word** downloads beside it. **Back to the document** returns the preview to the publication.
+In the app, open a brand, choose **Templates → Documents → Open → Generate Word from recipe**, then select the job JSON. The generated Word file downloads immediately, and the preview shows its pages: the PDF of that Word file, with its own **PDF** and **Word** downloads beside it. **Back to the document** returns the preview to the publication.
 
 ```sh
 node bin/brandkit.mjs recipe brands/northwind/brand.json \

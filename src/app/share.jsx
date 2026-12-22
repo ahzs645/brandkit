@@ -16,8 +16,8 @@ export const Shared = createContext(false)
 export const useShared = () => useContext(Shared)
 
 // What a shared view offers, and where its link can open.
-export const SHARED_VIEWS = ['overview', 'logos', 'products', 'colour', 'typography', 'organization', 'patterns', 'imagery', 'templates', 'web', 'maps', 'documents', 'guide', 'motion', 'kit']
-const START_LABELS = { overview: 'Overview', logos: 'Logos', products: 'Products', colour: 'Colour', typography: 'Typography', organization: 'Departments', patterns: 'Patterns', imagery: 'Imagery', templates: 'Templates', web: 'Web', maps: 'Maps', documents: 'Documents', guide: 'Guide', motion: 'Motion', kit: 'Download kit' }
+export const SHARED_VIEWS = ['overview', 'logos', 'products', 'colour', 'typography', 'organization', 'patterns', 'imagery', 'rules', 'templates', 'web', 'maps', 'documents', 'guidebook', 'guide', 'motion', 'kit']
+const START_LABELS = { overview: 'Overview', logos: 'Logos', products: 'Products', colour: 'Colour', typography: 'Typography', organization: 'Departments', patterns: 'Patterns', imagery: 'Imagery', rules: 'Brand rules', templates: 'Templates', web: 'Web', maps: 'Maps', documents: 'Documents', guidebook: 'Guidebook', guide: 'Guide', motion: 'Motion', kit: 'Download kit' }
 
 export const shareUrl = (brandId, view = 'overview', packUrl = null) => {
   const url = new URL(import.meta.env.BASE_URL, globalThis.location.origin)
@@ -64,6 +64,27 @@ export const ShareDialog = ({ starts, brand, shareable, packUrl, edited, revisio
         </div>
         <p className="muted">A link for colleagues: {brand.name}’s approved identity as its own brand centre, without the tools for working on it.</p>
 
+        {shareable ? (
+          <>
+            <Field label="Opens on">
+              <Segmented label="Opens on" value={start} options={starts.map((value) => ({ value, label: value === 'products' ? brand.products?.label ?? START_LABELS[value] : START_LABELS[value] }))} onChange={setStart} />
+            </Field>
+            <div className="share-link">
+              <input type="text" readOnly value={link} aria-label="Share link" onFocus={(event) => event.target.select()} />
+              <button type="button" className="button" onClick={copy}>{copied ? 'Copied' : 'Copy link'}</button>
+            </div>
+            {edited && <p className="notice">The link shares {brand.name} as it is on the site, without the edits you’ve made here.</p>}
+            {revision && <p className="notice">You’re looking at the {revision.title.toLowerCase()} ({revision.status}). The link shows the approved v{brand.displayVersion ?? brand.version} instead.</p>}
+            <p className="share-dialog__foot">
+              <a href={link} target="_blank" rel="noopener">Preview as a colleague ↗</a>
+              <span className="muted">Anyone with the link can open it, and the full app is the same address without <code>share</code>; it shapes what people see rather than locking anything.</span>
+            </p>
+          </>
+        ) : (
+          <p className="notice">{brand.name} lives only in this browser, so a link would open nothing for anyone else. To share it, make it a pack (<code>node scripts/pack.mjs</code> on its folder, or Download kit → Build sources and pack that), host the zip, and share <code>?url=</code> its address, or list it in a catalog.</p>
+        )}
+
+        {/* The link first: what it shows is there to check, not to scroll past. */}
         <div className="share-dialog__compare">
           <div>
             <h3>They’ll see</h3>
@@ -87,26 +108,6 @@ export const ShareDialog = ({ starts, brand, shareable, packUrl, edited, revisio
             </ul>
           </div>
         </div>
-
-        {shareable ? (
-          <>
-            <Field label="Opens on">
-              <Segmented label="Opens on" value={start} options={starts.map((value) => ({ value, label: value === 'products' ? brand.products?.label ?? START_LABELS[value] : START_LABELS[value] }))} onChange={setStart} />
-            </Field>
-            <div className="share-link">
-              <input type="text" readOnly value={link} aria-label="Share link" onFocus={(event) => event.target.select()} />
-              <button type="button" className="button" onClick={copy}>{copied ? 'Copied' : 'Copy link'}</button>
-            </div>
-            {edited && <p className="notice">The link shares {brand.name} as it is on the site, without the edits you’ve made here.</p>}
-            {revision && <p className="notice">You’re looking at the {revision.title.toLowerCase()} ({revision.status}). The link shows the approved v{brand.displayVersion ?? brand.version} instead.</p>}
-            <p className="share-dialog__foot">
-              <a href={link} target="_blank" rel="noopener">Preview as a colleague ↗</a>
-              <span className="muted">Anyone with the link can open it, and the full app is the same address without <code>share</code>; it shapes what people see rather than locking anything.</span>
-            </p>
-          </>
-        ) : (
-          <p className="notice">{brand.name} lives only in this browser, so a link would open nothing for anyone else. To share it, make it a pack (<code>node scripts/pack.mjs</code> on its folder, or Download kit → Build sources and pack that), host the zip, and share <code>?url=</code> its address, or list it in a catalog.</p>
-        )}
       </div>
     </dialog>
   )

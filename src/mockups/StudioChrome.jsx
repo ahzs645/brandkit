@@ -1,13 +1,73 @@
+import { useEffect, useRef, useState } from 'react'
+
 // Pieces the mockup tabs (Devices, Vehicles, Clothing) share, so they look and work alike:
 // the task tabs above an inspector and a row of colour swatches. Styles: mockup-studio.css.
+
+const mastheadHeight = () => parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--masthead-h')) || 0
+
+const PEEK = 132
+/**
+ * The stage, which on a phone is above the settings rather than beside them. Once its task tabs
+ * have reached the top of the page, a small copy-in-place of the stage stays under them, so a colour
+ * or a position can be seen as it is chosen. The stage itself is scaled down, never resized: a 3D
+ * scene keeps its camera. Pressing it returns to the full stage.
+ */
+export const StagePeek = ({ children }) => {
+  const slot = useRef(null)
+  const stage = useRef(null)
+  const [peek, setPeek] = useState(null)
+  useEffect(() => {
+    const phone = matchMedia('(max-width: 760px)')
+    let frame = 0
+    const check = () => {
+      frame = 0
+      const root = slot.current?.closest('.mockup')
+      const tabs = root?.querySelector('.mockup__tabs')
+      if (!tabs) return
+      const top = mastheadHeight()
+      const at = tabs.getBoundingClientRect()
+      const away = phone.matches && at.top <= top + 1 && slot.current.getBoundingClientRect().bottom < at.bottom
+      setPeek((now) => {
+        if (!away) return null
+        if (now && now.viewport === innerWidth) return now
+        const width = now ? now.width : slot.current.clientWidth
+        const height = now ? now.height : slot.current.clientHeight
+        const scale = Math.min(PEEK / height, (at.width - 24) / width)
+        return { viewport: innerWidth, width, height, scale, top: top + at.height, left: (innerWidth - width * scale) / 2 }
+      })
+    }
+    const soon = () => { frame ||= requestAnimationFrame(check) }
+    addEventListener('scroll', soon, { passive: true })
+    addEventListener('resize', soon)
+    return () => { cancelAnimationFrame(frame); removeEventListener('scroll', soon); removeEventListener('resize', soon) }
+  }, [])
+  const away = Boolean(peek)
+  useEffect(() => {
+    slot.current.closest('.mockup')?.toggleAttribute('data-peek', away)
+    stage.current.inert = away
+  }, [away])
+  return <div ref={slot} className="mockup__slot" style={peek ? { height: peek.height } : undefined}>
+    <div ref={stage} className="mockup__peek-stage" style={peek ? { position: 'fixed', zIndex: 5, top: peek.top, left: peek.left, width: peek.width, height: peek.height, transform: `scale(${peek.scale})`, transformOrigin: '0 0' } : undefined}>{children}</div>
+    {peek && <button type="button" className="mockup__peek" style={{ top: peek.top, height: PEEK }} aria-label="Back to the full preview"
+      onClick={() => slot.current.closest('.mockup__stage-panel')?.scrollIntoView({ block: 'start' })} />}
+  </div>
+}
 
 /**
  * Task tabs (Product, Configure, Artwork, Review…): a tablist with arrow-key, Home and End
  * movement. Each tab controls the panel `${idPrefix}-panel-${id}`; give that panel
  * `role="tabpanel"` and `aria-labelledby={`${idPrefix}-tab-${id}`}`.
  */
-export const StudioTabs = ({ label, idPrefix, tabs, value, onChange }) => {
+export const StudioTabs = ({ label, idPrefix, tabs, value, onChange: choose }) => {
   const ids = tabs.map((tab) => tab.id)
+  const list = useRef(null)
+  // Where the tabs stay at the top of the page, another tab opens at its start rather than as far
+  // down as the last one had been scrolled.
+  const onChange = (id) => {
+    choose(id)
+    const box = list.current?.parentElement?.getBoundingClientRect()
+    if (box && matchMedia('(max-width: 1000px)').matches && box.top < mastheadHeight()) globalThis.scrollBy({ top: box.top - mastheadHeight(), behavior: 'instant' })
+  }
   const key = (event, id) => {
     const index = ids.indexOf(id)
     const next = { ArrowRight: ids[(index + 1) % ids.length], ArrowLeft: ids[(index + ids.length - 1) % ids.length], Home: ids[0], End: ids.at(-1) }[event.key]
@@ -16,7 +76,7 @@ export const StudioTabs = ({ label, idPrefix, tabs, value, onChange }) => {
     onChange(next)
     document.getElementById(`${idPrefix}-tab-${next}`)?.focus()
   }
-  return <div className="mockup__tabs" role="tablist" aria-label={label} style={{ '--tabs': tabs.length }}>
+  return <div ref={list} className="mockup__tabs" role="tablist" aria-label={label} style={{ '--tabs': tabs.length }}>
     {tabs.map((tab) => <button key={tab.id} type="button" role="tab" id={`${idPrefix}-tab-${tab.id}`} aria-controls={`${idPrefix}-panel-${tab.id}`}
       aria-selected={value === tab.id} tabIndex={value === tab.id ? 0 : -1} onKeyDown={(event) => key(event, tab.id)} onClick={() => onChange(tab.id)}>
       {tab.label}{Boolean(tab.count) && <span className="mockup__count">{tab.count}</span>}
@@ -65,7 +125,8 @@ export const DesignLibrary = ({ brand, kind, designs, examples, value, disabled,
         return <button key={item.id} type="button" className="mockup__design" disabled={disabled} data-design={item.id}
           aria-pressed={value === item.id} onClick={(event) => {
             onChoose(item)
-            if (event.detail && window.matchMedia('(max-width: 1000px)').matches) {
+            // On a phone the small stage under the tabs already shows it (StagePeek).
+            if (event.detail && !event.currentTarget.closest('[data-peek]') && window.matchMedia('(max-width: 1000px)').matches) {
               event.currentTarget.closest('.mockup')?.querySelector('.mockup__stage-panel')?.scrollIntoView({ block: 'nearest' })
             }
           }}>

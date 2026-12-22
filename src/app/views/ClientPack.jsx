@@ -312,7 +312,7 @@ export const ClientPack = ({ onBrands, brand, fonts, brands, loadBrand }) => {
           <Text label="Checked by" value={record.review.checkedBy} onChange={(value) => set(['review', 'checkedBy'], value)} />
           <Text label="Checked on" value={record.review.checkedOn} placeholder="YYYY-MM-DD" onChange={(value) => set(['review', 'checkedOn'], value)} />
         </Section>
-        <p><button type="button" className="link" onClick={() => { setRecord(startRecord(brand)); setNotice({ text: 'Started a new record for this client.' }) }}>Start a new record</button></p>
+        <p><button type="button" className="link" onClick={() => { if (globalThis.confirm?.(`Start again for ${brand.name}? The facts and choices filled in here are cleared; download the record first to keep them.`) === false) return; setRecord(startRecord(brand)); setNotice({ text: 'Started a new record for this client.' }) }}>Start a new record</button></p>
       </section>
 
       <section className="panel documents-preview" aria-label="Pack preview" {...dock.panel('preview')}>

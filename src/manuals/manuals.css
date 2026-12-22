@@ -143,3 +143,9 @@
   .guides__download-word { display: none; }
   .guides__page-head { position: static; }
 }
+
+/* A finger needs more room than a line of text gives. */
+@media (pointer: coarse) {
+  .guides__back, .guides__crumb { min-height: 40px; }
+  .guides__download { display: inline-flex; align-items: center; justify-content: center; min-width: 40px; min-height: 40px; }
+}

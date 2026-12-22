@@ -14,6 +14,7 @@ import { fill, logoOptions, paintOptions } from './brand.js'
 import { guidePages, guideSheets } from './guide.js'
 import { brandSite, sitePaths } from './site.js'
 import { hasMisuse, misuseExamples } from './misuse.js'
+import { guideBook } from './guidebook/index.js'
 import { misuseOf } from './guidelines.js'
 import { physicalSize, renderTemplate } from './templates.js'
 import { additionsOf, changesArtwork, findRevision, revisionReadme, revisionsOf, withRevision } from './revisions.js'
@@ -260,6 +261,12 @@ export const planKit = (brand, { rasters = true, pdfs = true, assets = true, off
   }
   if (pdfs && brand.guide?.pages?.length) {
     add({ path: `guidelines/${id}-brand-guide.pdf`, kind: 'pdf', title: brand.guide.pdfTitle ?? '{name} brand guide', pages: (ctx) => pages(ctx).map((page) => pageOf(page.render())) })
+  }
+  // The guidebook, once the brand has chosen how it is set. Its page count needs no fonts.
+  if (brand.guidebook) {
+    const book = (ctx) => guideBook(ctx).pages
+    book({ brand }).forEach((page, index) => svgEntry(`guidelines/guidebook/${page.id}.svg`, (ctx) => book(ctx)[index].render()))
+    if (pdfs) add({ path: `guidelines/${id}-guidebook.pdf`, kind: 'pdf', title: '{name} guidebook', pages: (ctx) => book(ctx).map((page) => pageOf(page.render())) })
   }
   const logoSheets = (brand.guide?.sheets ?? []).filter((sheet) => sheet.group === 'logo-sheets')
   if (pdfs && logoSheets.length) {

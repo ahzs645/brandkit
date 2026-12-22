@@ -228,7 +228,7 @@ export const misusePage = (brand) => {
   const rules = misuseOf(brand)
   if (!rules.length) return null
   const { width: pageWidth, height: pageHeight } = guide
-  const columns = 3
+  const columns = rules.length > 12 ? 5 : rules.length > 6 ? 4 : 3
   const gap = 32
   const left = 64
   const tileWidth = (pageWidth - 2 * left - (columns - 1) * gap) / columns

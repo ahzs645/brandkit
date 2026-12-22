@@ -12,6 +12,8 @@ import { deviceProblems } from '../mockups/device-project.js'
 import { apparelDesignProblems } from '../mockups/apparel-design.js'
 import { publicationsProblems } from './publications.js'
 import { guidelineProblems } from './guidelines.js'
+import { guidanceProblems } from './guidance.js'
+import { guidebookProblems } from './guidebook/settings.js'
 import { mapProblems } from './maps.js'
 
 /** Roles the built-in templates and guide pages ask for. A brand maps each to one of its colours. */
@@ -361,6 +363,9 @@ export const validateBrand = (brand) => {
   problems.push(...publicationsProblems(brand))
   // Guideline content: about, social, logo story, colour notes, imagery, misuse, type scale (guidelines.js).
   problems.push(...guidelineProblems(brand))
+  // Brand-book topics (guidance.js) and the brand's own guidebook choices (guidebook/settings.js).
+  problems.push(...guidanceProblems(brand))
+  problems.push(...guidebookProblems(brand))
   // Map styling: basemap themes, overlays, markers, areas and ramps (maps.js).
   problems.push(...mapProblems(brand))
   return problems

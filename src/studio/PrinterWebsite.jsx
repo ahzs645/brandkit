@@ -9,15 +9,15 @@ export const PrinterWebsite = ({ onDownload, disabled, sourceUrl, website }) => 
   let original
   try { if (sourceUrl) original = printerWebsiteUrl(sourceUrl, { website }) } catch { /* A local asset cannot be opened by another website. */ }
   return (
-    <section className="printer-website">
-      <h4 className="printer-website__head">Use on the Template Printer website</h4>
+    <details className="printer-website">
+      <summary className="printer-website__head">Use on the Template Printer website</summary>
       <p>Download the design, then open the ZIP there with <strong>Design → Import SVG → Open</strong>.</p>
       <div className="printer-website__actions">
         <button type="button" className="button button--quiet" disabled={disabled} onClick={onDownload}>↓ Template files (.zip)</button>
-        {url && <a className="button" href={url} target="_blank" rel="noopener noreferrer">Open Template Printer website ↗</a>}
+        {url && <a className="button button--quiet" href={url} target="_blank" rel="noopener noreferrer">Open Template Printer website ↗</a>}
       </div>
       {problem && <p role="alert">{problem}</p>}
       {original && <p><a href={original} target="_blank" rel="noopener noreferrer">Open the published original ↗</a> with its sample data.</p>}
-    </section>
+    </details>
   )
 }

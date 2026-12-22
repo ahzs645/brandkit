@@ -25,7 +25,7 @@ function newestMtime(path) {
 }
 
 // The entries brandkit imports. The oldest of them has to be newer than every input of the kit's build.
-const outputs = ['index.js', 'docx.js', 'html.js', 'layout.js', 'pdf-preview.js', 'recipe.js', 'diagrams.js', 'diagrams-d3.js']
+const outputs = ['index.js', 'docx.js', 'pptx.js', 'html.js', 'layout.js', 'pdf-preview.js', 'recipe.js', 'diagrams.js', 'diagrams-d3.js']
   .map((file) => join(pkgDir, 'dist', file))
 const inputs = ['src', 'package.json', 'package-lock.json', 'vite.config.ts', 'tsconfig.json', 'tsconfig.build.json'].map((file) => join(pkgDir, file))
 const oldestOutput = outputs.every((file) => existsSync(file)) ? Math.min(...outputs.map((file) => statSync(file).mtimeMs)) : 0

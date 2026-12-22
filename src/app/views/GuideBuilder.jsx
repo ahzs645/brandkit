@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { AUTHORED_GUIDE_TEMPLATES, authoredGuideTemplate, buildGuidePublication, createGuideTemplate, guideRecipe, guideTemplateChoices, parseGuideRecipe, parseGuideTemplate, renderGuideTemplate } from '../../engine/guide-templates.js'
 import { captureManualTemplate, loadManualTemplateFonts, manualTemplateBooks, manualTemplateOverlay, parseManualTemplate, renderManualTemplate } from '../../engine/manual-templates.js'
 import { guidePublicationFile, guideSnapshotFiles } from '../../export/guide-templates.js'
+import { fill } from '../../engine/brand.js'
 import { slugify } from '../../engine/format.js'
 import { download, rasterise, zip } from '../../export/render.js'
 import { useEditPreviewDock } from '../../ui/EditPreviewDock.jsx'
@@ -109,6 +110,9 @@ const AuthoredGuide = ({ ctx, header, initialSection }) => {
   const result = useMemo(() => attempt(() => renderGuideTemplate(ctx, template, options)), [ctx, template, options])
   const data = result.value
   const page = data?.pages.find(page => page.id === pageId) ?? data?.pages[0]
+  // Page titles are templates themselves ({copy.tagline}); the pickers name pages as they read.
+  const named = text => attempt(() => fill(ctx.brand, text)).value || text
+  const pages = data?.pages.map(item => ({ ...item, title: named(item.title) }))
   const baseline = useMemo(() => attempt(() => renderGuideTemplate(ctx, template, { sections: options.sections, sheets: options.sheets })), [ctx, template, options.sections, options.sheets])
   const sourcePage = baseline.value?.pages.find(entry => entry.id === page?.id)
   const comparisonSvg = page && attempt(() => comparison === 'source' && sourcePage ? sourcePage.svg : comparison !== 'edited' && sourcePage ? manualTemplateOverlay(sourcePage.svg, page.svg, { mode: comparison }) : page.svg)
@@ -152,21 +156,21 @@ const AuthoredGuide = ({ ctx, header, initialSection }) => {
             ...(!AUTHORED_GUIDE_TEMPLATES.some(item => item.id === template.id) && template.id !== initial.value?.id ? [{ value: template.id, label: `${template.label} · imported` }] : [])
           ]} /></label>
         {template.source.brandId !== ctx.brand.id && <p className="gb-notice">Map this layout’s artwork and review its wording for {ctx.brand.name}. Export becomes available when the selected pages have valid bindings.</p>}
-        <SelectPages entries={template.sections} values={sections} onChange={value => setOptions(current => ({ ...current, sections: value }))} />
+        <SelectPages entries={template.sections.map(entry => ({ ...entry, label: named(entry.label) }))} values={sections} onChange={value => setOptions(current => ({ ...current, sections: value }))} />
         {template.sheets.length > 0 && <SelectPages entries={template.sheets} values={sheets} onChange={value => setOptions(current => ({ ...current, sheets: value }))} label="Reference sheets" />}
         <h3 className="gb-subhead">Content</h3>
-        {dock.compact && page && <label className="field gb-field">Page to edit<Select value={page.id} onChange={choosePage} options={data.pages.map(item => ({ value: item.id, label: item.title }))} /></label>}
+        {dock.compact && page && <label className="field gb-field">Page to edit<Select value={page.id} onChange={choosePage} options={pages.map(item => ({ value: item.id, label: item.title }))} /></label>}
         <label className="field gb-field">Fields to edit<Select value={scope} onChange={value => {
           setFieldSection(value); setQuery('')
           if (data?.pages.some(item => item.id === value)) setPageId(value)
-        }} options={[...(page ? [{ value: 'page', label: 'Current page' }] : []), { value: 'global', label: 'Global fields and review' }, ...[...template.sections, ...template.sheets].map(section => ({ value: section.id, label: section.label, group: 'By section' })), { value: 'all', label: 'All fields' }]} /></label>
+        }} options={[...(page ? [{ value: 'page', label: 'Current page' }] : []), { value: 'global', label: 'Global fields and review' }, ...[...template.sections, ...template.sheets].map(section => ({ value: section.id, label: named(section.label), group: 'By section' })), { value: 'all', label: 'All fields' }]} /></label>
         <label className="field gb-field">Find a field<input type="search" placeholder="Text, logo, colour, font…" value={query} onChange={event => setQuery(event.target.value)} /></label>
         <div className="gb-field-list">{fields.map(field => <FieldEditor key={field.id} field={scope === 'page' ? { ...field, label: fieldName(field) } : field} brand={ctx.brand} onChange={value => setField(field.id, value)} />)}{!fields.length && <p className="gb-muted">No fields match this selection.</p>}</div>
       </aside>
       <section className="panel gb-preview" {...dock.panel('preview')}>
         {Boolean(data?.issues.length) && <details className="gb-issues" open><summary>{data.issues.length} fields need attention</summary><ul>{data.issues.map((issue, index) => <li key={index}><button type="button" className="link" onClick={() => { setFieldSection('all'); setQuery(issue.field); dock.show('edit') }}>{issue.message}</button></li>)}</ul></details>}
         {comparisonSvg?.error && <p className="gb-error" role="alert">{comparisonSvg.error}</p>}
-        {page ? <PagePreview pages={data.pages} index={data.pages.indexOf(page)} onChange={i => choosePage(data.pages[i].id)}
+        {page ? <PagePreview pages={pages} index={data.pages.indexOf(page)} onChange={i => choosePage(data.pages[i].id)}
           size={{ widthPt: page.width, heightPt: page.height }} svg={comparisonSvg?.value}
           comparison={comparison} compare={setComparison} canCompare={Boolean(sourcePage)} />
           : !data?.issues.length && <p className="gb-notice">Choose a page or reference sheet to preview.</p>}

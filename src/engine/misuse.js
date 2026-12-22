@@ -9,8 +9,8 @@
 
 import { lockup, svgDocument } from './artwork.js'
 import { colour, contrast, logoOptions, luminance, paintOptions } from './brand.js'
-import { n } from './format.js'
-import { MISUSE_RULES, misuseOf, shadesOf } from './guidelines.js'
+import { escape, n } from './format.js'
+import { misuseOf, misuseRule, shadesOf } from './guidelines.js'
 
 export const MISUSE_TILE = { width: 480, height: 300 }
 
@@ -21,7 +21,15 @@ export const MISUSE_SENTENCES = {
   recolour: 'Don’t recolour the logo.',
   distort: 'Don’t stretch or squash the logo.',
   effects: 'Don’t add effects to the logo.',
-  rotate: 'Don’t rotate the logo.'
+  rotate: 'Don’t rotate the logo.',
+  outline: 'Don’t outline the logo.',
+  gradient: 'Don’t put a gradient in the logo.',
+  'low-contrast': 'Don’t let the logo fade into its ground.',
+  busy: 'Don’t put the logo on a busy ground.',
+  container: 'Don’t put the logo in a shape.',
+  flip: 'Don’t mirror the logo.',
+  rearrange: 'Don’t rearrange the logo.',
+  retype: 'Don’t set the name in another typeface.'
 }
 
 /** The universal "wrong" mark, not a brand colour, so it reads the same in every brand's guide. */
@@ -106,12 +114,12 @@ const cross = (x, y, r = 16) => `<g transform="translate(${n(x)} ${n(y)})"><circ
  */
 export const misuseArt = (ctx, id, { prefix = 'misuse' } = {}) => {
   const { brand } = ctx
-  const rule = MISUSE_RULES.find((item) => item.id === id)
+  const rule = misuseRule(id)
   const logo = primaryLogo(brand)
   if (!rule || !logo) return null
   const { width: W, height: H } = MISUSE_TILE
   const [cx, cy] = [W / 2, H / 2]
-  const ground = groundFor(brand, logo.paint)
+  let ground = groundFor(brand, logo.paint)
   const line = hexOf(brand, 'line', '#D9DCDF')
   const box = [300, 120]
   const placed = fit(drawLogo(ctx, logo), cx, cy, ...box)
@@ -138,6 +146,42 @@ export const misuseArt = (ctx, id, { prefix = 'misuse' } = {}) => {
     const logoHex = paintHexes(brand, logo.paint)[0]
     const outline = ['primary', 'light', 'muted'].map((role) => hexOf(brand, role, null)).find((hex) => hex && hex !== logoHex && hex !== ground && contrast(hex, ground) >= 1.5) ?? '#FFD43B'
     art = `<g opacity="0.3">${shadow}</g><g stroke="${outline}" stroke-width="${n(6 / placed.scale)}" stroke-linejoin="round" paint-order="stroke">${placed.art}</g>`
+  } else if (id === 'outline' || id === 'gradient') {
+    // One flat stand-in colour, swapped for a stroke or a blend wherever the art is filled with it.
+    const flat = '#0A0B0C'
+    const hex = paintHexes(brand, logo.paint)[0]
+    const drawn = fit(drawLogo(ctx, logo, { colour: flat }), cx, cy, ...box)
+    const blend = `${prefix}-${id}-blend`
+    const other = ['primary', 'light', 'muted'].map((role) => hexOf(brand, role, null)).find((entry) => entry && entry !== hex) ?? '#D6336C'
+    art = id === 'outline'
+      ? drawn.art.replaceAll(`fill="${flat}"`, `fill="none" stroke="${hex}" stroke-width="${n(1.6 / drawn.scale)}"`)
+      : `<defs><linearGradient id="${blend}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${hex}"/><stop offset="1" stop-color="${other === ground ? '#D6336C' : other}"/></linearGradient></defs>${drawn.art.replaceAll(`fill="${flat}"`, `fill="url(#${blend})"`)}`
+  } else if (id === 'low-contrast') {
+    // The ground is brought close to the logo's own colour.
+    const [hex, ...others] = paintHexes(brand, logo.paint)
+    ground = others.length ? hex : shadesOf(hex).filter((shade) => shade.hex.toUpperCase() !== hex && contrast(shade.hex, hex) < 1.9).at(luminance(hex) > 0.4 ? 0 : -1)?.hex ?? '#777777'
+    art = placed.art
+  } else if (id === 'busy') {
+    const hexes = [...new Set([...['primary', 'light', 'muted', 'ink'].map((role) => hexOf(brand, role, null)).filter(Boolean), '#C8CCD0'])]
+    art = Array.from({ length: 40 }, (_, index) => `<circle cx="${(index % 8) * 66 + 10}" cy="${Math.floor(index / 8) * 72 + (index % 2) * 22}" r="${18 + (index * 7) % 26}" fill="${hexes[index % hexes.length]}"/>`).join('') + placed.art
+  } else if (id === 'container') {
+    const fillHex = ['light', 'reverse', 'paper', 'ink'].map((role) => hexOf(brand, role, null)).find((hex) => hex && hex !== ground && paintContrast(brand, logo.paint, hex) >= 2) ?? '#D9DCDF'
+    art = `<ellipse cx="${cx}" cy="${cy}" rx="205" ry="${n(Math.min(125, placed.height / 2 + 45))}" fill="${fillHex}" stroke="${paintHexes(brand, logo.paint)[0]}" stroke-width="4"/>${placed.art}`
+  } else if (id === 'flip') {
+    art = `<g transform="translate(${W} 0) scale(-1 1)">${placed.art}</g>`
+  } else if (id === 'rearrange') {
+    // The two halves change places; which parts they hold depends on the logo.
+    const half = placed.width / 2
+    const side = (key, from, by) => `<defs><clipPath id="${prefix}-${id}-${key}" clipPathUnits="userSpaceOnUse"><rect x="${n(from)}" y="${n(placed.y - 4)}" width="${n(half)}" height="${n(placed.height + 8)}"/></clipPath></defs><g transform="translate(${n(by)} ${key === 'a' ? 14 : -14})"><g clip-path="url(#${prefix}-${id}-${key})">${placed.art}</g></g>`
+    art = side('a', placed.x, half + 8) + side('b', placed.x + half, -half - 8)
+  } else if (id === 'retype') {
+    const hex = paintHexes(brand, logo.paint)[0]
+    const name = String(brand.name)
+    const role = ['label', 'mono', 'body'].find((key) => brand.fonts?.[key] && ctx.fonts?.has?.(key))
+    const size = role ? Math.min(64, 330 / Math.max(0.1, ctx.fonts.width(name, role, 1, 0))) : Math.min(64, 330 / (name.length * 0.52))
+    art = role
+      ? `<path d="${ctx.fonts.path(name, role, size, cx, cy + size * 0.3, 0, 'middle')}" fill="${hex}"/>`
+      : `<text x="${cx}" y="${n(cy + size * 0.3)}" text-anchor="middle" font-family="Georgia, serif" font-size="${n(size)}" fill="${hex}">${escape(name)}</text>`
   } else art = placed.art
   return {
     width: W, height: H, ground,
@@ -160,7 +204,7 @@ export const hasMisuse = (brand) => {
  * rule's short label, `text` its explanation. Empty when the brand has no logo to show.
  */
 export const misuseExamples = (ctx, { ids } = {}) => {
-  const rules = ids ? ids.map((id) => MISUSE_RULES.find((rule) => rule.id === id)).filter(Boolean) : misuseOf(ctx.brand)
+  const rules = ids ? ids.map(misuseRule).filter(Boolean) : misuseOf(ctx.brand)
   if (!primaryLogo(ctx.brand)) return []
   return rules.map((rule) => {
     const tile = misuseArt(ctx, rule.id, { prefix: `misuse-${ctx.brand.id ?? 'brand'}` })

@@ -21,7 +21,7 @@ try {
   await open()
   const dialog = page.getByRole('dialog', { name: 'All sections' })
   const sections = await dialog.locator('strong').allTextContents()
-  assert.equal(sections.length, 20)
+  assert.equal(sections.length, 22)
   await page.screenshot({ path: output + '/directory.jpg' })
   await dialog.getByRole('searchbox').fill('wrap')
   assert.deepEqual(await dialog.locator('strong').allTextContents(), ['Vehicles'])
@@ -103,7 +103,7 @@ try {
   }
   await page.goto(url + '&share=1')
   await open()
-  assert.deepEqual(await dialog.locator('strong').allTextContents(), sections.filter((name) => !['Products', 'Client pack', 'Vehicles', 'Clothing', 'Devices', 'Brands', 'Edit brand', 'Setup', 'New brand', 'Manual library'].includes(name)))
+  assert.deepEqual(await dialog.locator('strong').allTextContents(), sections.filter((name) => !['Guidebook', 'Products', 'Client pack', 'Vehicles', 'Clothing', 'Devices', 'Brands', 'Edit brand', 'Setup', 'New brand', 'Manual library'].includes(name)))
   // Overrides must win over existing drafts, survive a reload and stay
   // separate from the read-only approved version.
   await page.goto(url + '&view=brand')

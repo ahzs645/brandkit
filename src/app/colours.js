@@ -4,6 +4,7 @@
 
 import { colour, colourName, contrast, rgb } from '../engine/brand.js'
 import { brandShades, colourNote } from '../engine/guidelines.js'
+import { cmykLabel, cmykOf, printValues } from '../engine/colour-values.js'
 
 const isHex = (value) => /^#[0-9a-f]{3,8}$/i.test(String(value))
 
@@ -53,25 +54,8 @@ export const rolePairs = (brand) => ROLE_PAIRS.filter(([text, ground]) => brand.
     return { text, ground, use, fore, back, ratio, grade: grade(ratio) }
   })
 
-/**
- * A screen colour converted to process CMYK the simple way, in whole percentages. It is a starting
- * point for a printer, not a press match: a brand's own recipe (`print.cmyk`) always wins.
- */
-export const cmykOf = (hex) => {
-  const [r, g, b] = (rgb(hex) ?? [0, 0, 0]).map((value) => value / 255)
-  const k = 1 - Math.max(r, g, b)
-  if (k >= 1) return [0, 0, 0, 100]
-  return [r, g, b].map((value) => Math.round(((1 - value - k) / (1 - k)) * 100)).concat(Math.round(k * 100))
-}
-
-export const cmykLabel = ([c, m, y, k]) => [['C', c], ['M', m], ['Y', y], ['K', k]].filter(([, value]) => value).map(([letter, value]) => `${letter}${value}`).join(' ') || 'C0 M0 Y0 K0'
-
-/** What the brand gives for printing a colour: its Pantone and CMYK, or a converted CMYK marked as such. */
-export const printValues = (brand, key, hex) => {
-  const pantone = brand.print?.pantone?.[key]
-  const cmyk = brand.print?.cmyk?.[key]
-  return { pantone: pantone ? `Pantone ${pantone}` : null, cmyk: cmyk ?? cmykLabel(cmykOf(hex)), converted: !cmyk }
-}
+// Print values are the engine's: the guidebook shows the same ones.
+export { cmykOf, cmykLabel, printValues }
 
 /** A tint: the colour at `percent` strength over white, as screens and printers make one. */
 export const tint = (hex, percent) => {

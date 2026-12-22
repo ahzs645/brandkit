@@ -8,7 +8,7 @@ import { apparelViewFor, apparelAreaLabel, changeGarment, APPAREL_PRODUCTS, APPA
 import { MockupProjects } from '../../mockups/MockupProjects.jsx'
 import { ModelCatalog } from '../../mockups/ModelCatalog.jsx'
 import { apparelExamples } from '../../mockups/examples.js'
-import { DesignLibrary, ReviewSummary, StudioTabs, Swatches } from '../../mockups/StudioChrome.jsx'
+import { DesignLibrary, ReviewSummary, StagePeek, StudioTabs, Swatches } from '../../mockups/StudioChrome.jsx'
 import { apparelDesignProject, apparelDesigns } from '../../mockups/apparel-design.js'
 import { Segmented } from '../ui.jsx'
 import { readMockupDraft } from '../../mockups/mockup-draft.js'
@@ -199,11 +199,11 @@ export const Clothing = ({ openManual, brand, fonts, example }) => {
         </div>
       </div>
       {restored.recovery && <div className="mockup__recovery" role="status"><p>{restored.recovery.message}</p>{restored.recovery.raw !== null && <button type="button" className="button button--quiet" disabled={exporting} onClick={() => download(restored.recovery.raw, `${brand.id}-clothing-recovered-draft.json`, 'application/json')}>Download recovered draft</button>}</div>}
-      <div className="mockup__stage3d apparel__preview" data-backdrop={project.backdrop} style={stageStyle(backdrop(project.backdrop, brand))}>
+      <StagePeek><div className="mockup__stage3d apparel__preview" data-backdrop={project.backdrop} style={stageStyle(backdrop(project.backdrop, brand))}>
         <div ref={stage} className="apparel-stage" />
         {!renderError && <div className="mockup__views" role="group" aria-label="Garment view">{views.map(([id, label]) => <button key={id} type="button" disabled={exporting} aria-pressed={project.view === id || (project.mode === 'flat' && project.view === 'angle' && id === 'front')} onClick={() => change((next) => ({ ...next, view: id, mode: id === 'angle' ? '3d' : next.mode }), false)}>{label}</button>)}</div>}
         {renderError && <div className="apparel__fallback"><p>{renderError}</p><p>The garment asset must load before a preview or image export is available.</p></div>}
-      </div>
+      </div></StagePeek>
       <p role={message.error ? 'alert' : 'status'} className={`mockup__status${message.error ? ' mockup__status--error' : ''}`}>{message.text}</p>
       <div className="mockup__footer">
         <span className="mockup__hint">{project.mode === 'flat' ? 'Parallel views from the same 3D model · choose a view above' : 'Drag to turn the garment · scroll or pinch to zoom'}</span>

@@ -1119,8 +1119,8 @@ with anything uncited).
   `status: 'archived'` and its `changes` kept (so it can be proposed again), or `status: 'approved'`
   once merged. A revision is approved by merging it into the definition and recording it here.
   Revisions still open stay in `revisions`.
-- `print`: `{ pantone: { colourKey: "376" }, cmyk: { colourKey: "C50 Y100" }, note }`, the values a
-  manual gives for printing. The Colour tab shows them beside hex and RGB; a colour without a CMYK
+- `print`: `{ pantone: { colourKey: "376" }, cmyk: { colourKey: "C50 Y100" }, ral: { colourKey: "5010" }, note }`, the values a
+  manual gives for printing and, as RAL, for paint. The Colour tab shows them beside hex and RGB; a colour without a CMYK
   recipe gets one converted from its screen value, marked as converted.
 
 ## Maps
@@ -1387,13 +1387,29 @@ and the brand site in `site/` (the Everything pack). The site's sections are num
 | `imagery.formats` | The shapes images are cut to: `[{ id, label, width, height }]` in pixels. Default Hero 1920 × 1080 (16:9), Square 1080 × 1080, Portrait 1080 × 1350 (4:5), Banner 1500 × 500 (3:1), Story 1080 × 1920 (9:16). |
 | `imagery.treatments` | Which in-browser treatments to offer, of `original`, `pixelate`, `dither`, `duotone`. Default all four. |
 | `imagery.duotone` | The duotone's two colours, `[dark, light]`, each a palette key, role or `#rrggbb`. Default `["primary", "light"]`. |
-| `logoMisuse` | Which "how not to use" rules to show, in order, of `crop`, `opacity`, `recolour`, `distort`, `effects`, `rotate`. Default all six on the Logos tab, in the site and as kit files; `[]` shows none. The brand guide's misuse page is added only when the key is given. |
+| `logoMisuse` | Which "how not to use" rules to show, in order, of `crop`, `opacity`, `recolour`, `distort`, `effects`, `rotate`. A brand may also list `outline`, `gradient`, `low-contrast`, `busy`, `container`, `flip`, `rearrange` and `retype`, which are never shown by default. Default all six on the Logos tab, in the site and as kit files; `[]` shows none. The brand guide's misuse page is added only when the key is given. |
 | `typeScale` | A fluid type scale (as Utopia makes one): `base` and `ratio` hold at `minViewport`, `maxBase` and `maxRatio` at `maxViewport` (all px). Defaults 16 / 1.2 at 360 and 20 / 1.25 at 1240; a brand giving only `base` gets `maxBase` = base × 1.25, only `ratio` gets `maxRatio` = ratio. `steps`: `[{ id, label?, step, font?, lineHeight? }]`, `step` a whole number from −3 to 10 and `font` a `fonts` key; default seven steps, Display (5), H1 (4), H2 (3), H3 (2), Lead (1), Body (0) and Caption (−1), published as `--step-5` … `--step--1`. |
 
 Shades are not stored: `shadesOf(hex)` makes ten (50 to 900) for any colour, with the colour
 itself at 500, lighter steps mixed toward white and darker ones toward a deeper version of the
 colour (in OKLab, so the steps look even), each with the text colour that reads better on it.
 These keys are checked with the rest of the brand (`brandkit check`).
+
+## Guidance and the guidebook
+
+`guidance` holds what a brand book says beyond the artwork: tone of voice, clear space, partner logos,
+colour proportions, grids, accessibility and so on, one optional entry per topic. `guidebook` holds how
+the brand's whole guide is set: the layout, the title, the order, what is hidden and any rewritten words.
+Both are described in [`guidebook.md`](guidebook.md), edited in the **Brand rules** and **Guidebook**
+views, and checked by `validateBrand`.
+
+```json
+"guidance": {
+  "voice": { "summary": "Direct and calm.", "use": ["Late"], "avoid": ["Experiencing delays"] },
+  "clearSpace": { "ratio": 0.33, "measure": "one dot of the symbol" }
+},
+"guidebook": { "layout": "classic", "hidden": ["shades"], "sections": { "palette": { "title": "Six inks" } } }
+```
 
 ## Template Printer packages and imported SVG
 

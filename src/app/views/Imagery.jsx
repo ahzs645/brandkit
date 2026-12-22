@@ -202,11 +202,11 @@ export const Imagery = ({ brand, fonts }) => {
       </section>
 
       <aside className="panel mockup__controls imagery__controls" aria-label="Image settings">
-        {imagery.policy && <section>
+        {imagery.policy && <section className="imagery__guidance">
           <h2>Image policy</h2>
           <blockquote className="imagery__policy">{imagery.policy}</blockquote>
         </section>}
-        {(imagery.do.length > 0 || imagery.dont.length > 0) && <section>
+        {(imagery.do.length > 0 || imagery.dont.length > 0) && <section className="imagery__guidance">
           <h2>Do and don’t</h2>
           {imagery.do.length > 0 && <ul className="imagery__rules imagery__rules--do" aria-label="Do">{imagery.do.map((line) => <li key={line}>{line}</li>)}</ul>}
           {imagery.dont.length > 0 && <ul className="imagery__rules imagery__rules--dont" aria-label="Don’t">{imagery.dont.map((line) => <li key={line}>{line}</li>)}</ul>}

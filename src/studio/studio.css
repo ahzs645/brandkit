@@ -75,6 +75,7 @@
 .studio__empty { color: var(--ink-muted, #5b5f66); }
 
 .studio__fields { display: grid; gap: 12px; }
+.studio .link { border: 0; background: none; padding: 0; color: inherit; font: inherit; text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
 /* Fields, buttons and switches take the host's control tokens (brandkit's --control-*), so the
    studio's match the rest of the page; the fallbacks are brandkit's values, for any other host. */
 .studio .field { display: grid; gap: var(--field-gap, 6px); }
@@ -128,6 +129,23 @@
 }
 @media (max-width: 760px) {
   .studio { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  /* The small preview stays under the host's header while the fields scroll beneath it. It is
+     short enough to leave the field being typed in clear of a phone's keyboard. */
+  .studio__peek {
+    position: sticky;
+    top: var(--studio-top, var(--masthead-h, 0px));
+    z-index: 5;
+    display: grid;
+    place-items: center;
+    margin: -16px -16px 0;
+    padding: 12px;
+    border: 0;
+    border-radius: var(--radius, 14px) var(--radius, 14px) 0 0;
+    background: color-mix(in srgb, var(--ink, #16181c) 10%, var(--page, #f4f5f7));
+    cursor: zoom-in;
+  }
+  .studio__peek img { display: block; max-width: 100%; height: auto; max-height: min(24vh, 170px); background: #fff; box-shadow: 0 4px 14px rgba(0, 0, 0, 0.18); }
+  .studio__fields input, .studio__fields textarea { scroll-margin-top: calc(var(--studio-top, var(--masthead-h, 0px)) + 230px); }
   /* The template studio's grouped dropdown stands in for its list (a list without one stays). */
   .studio .field.studio__picker { display: grid; padding: 12px; border-radius: var(--radius, 14px); background: var(--surface, #fff); }
   .studio__picker + .studio__list { display: none; }
@@ -142,7 +160,7 @@
   .studio__downloads > .studio__primary { order: -1; flex-basis: 100%; min-height: var(--control-h-lg, 44px); }
 }
 
-.studio__count { display: block; font-size: 11.5px; font-weight: 400; color: var(--ink-faint, #80858d); }
+.studio__count { display: block; font-size: 12px; font-weight: 400; color: var(--ink-faint, #80858d); }
 /* The variants switch: brandkit's segmented control, with its tokens' fallbacks. */
 .studio__variants { display: flex; gap: 2px; max-width: 100%; width: fit-content; min-height: var(--control-h, 40px); margin-bottom: 12px; padding: 3px; border-radius: var(--control-radius, var(--radius-sm, 8px)); background: var(--track, #e8eaed); overflow-x: auto; scrollbar-width: none; }
 .studio__variants button { flex: none; min-height: calc(var(--control-h, 40px) - 6px); padding: 4px 12px; border: 0; border-radius: calc(var(--control-radius, var(--radius-sm, 8px)) - 3px); background: none; color: var(--ink-muted, #5b5f66); font: inherit; font-size: var(--button-font, 13.5px); line-height: 1.25; white-space: nowrap; cursor: pointer; }

@@ -3,15 +3,13 @@
 // pair graded against WCAG 2, tints in steps of 20%, and ten shades (50 to 900) of each colour, with
 // a plain sentence on what each colour is for.
 
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { isDark, rgb } from '../../engine/brand.js'
 import { download } from '../../export/render.js'
 import { colourEntries, contrast, grade, paletteShades, printValues, ratioLabel, rolePairs, tintsOf } from '../colours.js'
 import { SHADE_STOPS } from '../../engine/guidelines.js'
-import { Segmented } from '../ui.jsx'
+import { copyText as copy, PageNav, Segmented } from '../ui.jsx'
 import '../guidelines.css'
-
-const copy = (text) => navigator.clipboard?.writeText(text)
 
 const slug = (value) => value.toLowerCase().replace(/\s+/g, '-')
 const Grade = ({ value }) => <span className={`grade grade--${slug(value)}`}>{value}</span>
@@ -21,13 +19,13 @@ const paletteCsv = (brand, entries) => {
   const rows = entries.map((entry) => {
     const print = printValues(brand, entry.key, entry.hex)
     const shades = entry.shades.map((shade) => shade.hex)
-    return [entry.name, entry.hex, (rgb(entry.hex) ?? []).join(' '), print.cmyk + (print.converted ? ' (converted)' : ''), print.pantone ?? '', entry.roles.join(' '), entry.note ?? '', ...SHADE_STOPS.map((_, index) => shades[index] ?? '')]
+    return [entry.name, entry.hex, (rgb(entry.hex) ?? []).join(' '), print.cmyk + (print.converted ? ' (converted)' : ''), print.pantone ?? '', print.ral ?? '', entry.roles.join(' '), entry.note ?? '', ...SHADE_STOPS.map((_, index) => shades[index] ?? '')]
   })
-  return [['Colour', 'Hex', 'RGB', 'CMYK', 'Pantone', 'Roles', 'Use', ...SHADE_STOPS.map(String)], ...rows].map((row) => row.map((cell) => `"${String(cell).replace(/"/g, '""')}"`).join(',')).join('\n') + '\n'
+  return [['Colour', 'Hex', 'RGB', 'CMYK', 'Pantone', 'RAL', 'Roles', 'Use', ...SHADE_STOPS.map(String)], ...rows].map((row) => row.map((cell) => `"${String(cell).replace(/"/g, '""')}"`).join(',')).join('\n') + '\n'
 }
 
 const Palette = ({ brand, entries }) => (
-  <section className="panel">
+  <section id="colour-palette" className="panel panel--anchor">
     <div className="panel__head panel__head--row">
       <div>
         <h2>Palette</h2>
@@ -38,7 +36,7 @@ const Palette = ({ brand, entries }) => (
     <div className="colour-cards">
       {entries.map((entry) => {
         const print = printValues(brand, entry.key, entry.hex)
-        const values = [['Hex', entry.hex], ['RGB', (rgb(entry.hex) ?? []).join(', ')], ['CMYK', print.cmyk, print.converted && 'Converted from RGB: ask the printer for a proof'], print.pantone && ['Spot', print.pantone]].filter(Boolean)
+        const values = [['Hex', entry.hex], ['RGB', (rgb(entry.hex) ?? []).join(', ')], ['CMYK', print.cmyk, print.converted && 'Converted from RGB: ask the printer for a proof'], print.pantone && ['Spot', print.pantone], print.ral && ['Paint', `RAL ${print.ral}`]].filter(Boolean)
         return (
           <article key={`${entry.own ? 'role' : 'colour'}-${entry.key}`} className="colour-card">
             <div className="colour-card__fill" style={{ background: entry.hex, color: isDark(entry.hex) ? '#fff' : '#000' }}>
@@ -50,7 +48,7 @@ const Palette = ({ brand, entries }) => (
               {values.map(([label, value, note]) => (
                 <div key={label}>
                   <dt>{label}</dt>
-                  <dd><button type="button" className="copyable" title={note || 'Copy'} onClick={() => copy(value)}>{value}{note && <sup aria-hidden="true">≈</sup>}</button></dd>
+                  <dd><button type="button" className="copyable" title={note || 'Copy'} aria-label={`Copy ${entry.name} ${label}: ${value}`} onClick={() => copy(value)}>{value}{note && <sup aria-hidden="true">≈</sup>}</button></dd>
                 </div>
               ))}
             </dl>
@@ -65,7 +63,7 @@ const Roles = ({ brand }) => {
   const pairs = rolePairs(brand)
   if (!pairs.length) return null
   return (
-    <section className="panel">
+    <section id="colour-text" className="panel panel--anchor">
       <div className="panel__head">
         <h2>Text on the brand’s grounds</h2>
         <p className="muted">AA needs 4.5 : 1 for body text and 3 : 1 for large text.</p>
@@ -103,7 +101,7 @@ const Matrix = ({ entries }) => {
   const [passing, setPassing] = useState(() => Boolean(globalThis.matchMedia?.(phone).matches))
   const grounds = pairsOf(entries, passing)
   return (
-    <section className="panel">
+    <section id="colour-pairs" className="panel panel--anchor">
       <div className="panel__head panel__head--row">
         <div>
           <h2>Every pair</h2>
@@ -161,16 +159,17 @@ const Tints = ({ brand, entries }) => {
   const entry = entries.find((item) => item.key === key) ?? entries[0]
   if (!entry) return null
   return (
-    <section className="panel">
+    <section id="colour-tints" className="panel panel--anchor">
       <div className="panel__head">
         <h2>Tints</h2>
+        <p className="muted">{entry.name} at five strengths over white. Select a tint to copy it.</p>
       </div>
-      <div className="chips">
-        {entries.filter((item) => !item.own).map((item) => <button key={item.key} type="button" className="chip" aria-pressed={item.key === entry.key} title={item.name} style={{ background: item.hex }} onClick={() => setKey(item.key)} />)}
+      <div className="chips" role="group" aria-label="Colour to tint">
+        {entries.filter((item) => !item.own).map((item) => <button key={item.key} type="button" className="chip" aria-pressed={item.key === entry.key} aria-label={item.name} title={item.name} style={{ background: item.hex }} onClick={() => setKey(item.key)} />)}
       </div>
       <div className="tints">
         {tintsOf(brand, entry.hex).map((step) => (
-          <button key={step.percent} type="button" className="tint" style={{ background: step.hex, color: step.text }} onClick={() => copy(step.hex)} title="Copy hex value">
+          <button key={step.percent} type="button" className="tint" style={{ background: step.hex, color: step.text }} onClick={() => copy(step.hex)} title="Copy hex value" aria-label={`${entry.name} ${step.percent}%, ${step.hex}: copy`}>
             <strong>{step.percent}%</strong>
             <code>{step.hex}</code>
             <span><Grade value={step.grade} /> {ratioLabel(step.ratio)}</span>
@@ -184,15 +183,13 @@ const Tints = ({ brand, entries }) => {
 // Ten steps from near-white to near-black around each colour, its own value at 500: the scale web
 // and product teams build interface colour from.
 const Shades = ({ entries }) => {
-  const [copied, setCopied] = useState(null)
-  useEffect(() => { if (!copied) return undefined; const timer = setTimeout(() => setCopied(null), 1600); return () => clearTimeout(timer) }, [copied])
   const rows = entries.filter((entry) => !entry.own && entry.shades.length)
   if (!rows.length) return null
   return (
-    <section className="panel">
+    <section id="colour-shades" className="panel panel--anchor">
       <div className="panel__head">
         <h2>Shades</h2>
-        <p className="muted" aria-live="polite">{copied ? `Copied ${copied}` : 'Ten steps of each colour, 50 to 900. The colour itself is 500. Select a shade to copy it.'}</p>
+        <p className="muted">Ten steps of each colour, 50 to 900. The colour itself is 500. Select a shade to copy it.</p>
       </div>
       <div className="shades">
         {rows.map((entry) => (
@@ -200,7 +197,7 @@ const Shades = ({ entries }) => {
             <span className="shades__name">{entry.name}<code>{entry.hex}</code></span>
             <div className="shades__steps">
               {entry.shades.map((shade) => (
-                <button key={shade.stop} type="button" className="shade" data-base={shade.stop === 500 || undefined} style={{ background: shade.hex, color: shade.text }} onClick={() => { copy(shade.hex); setCopied(shade.hex) }} title={`${entry.name} ${shade.stop}: copy ${shade.hex}`} aria-label={`${entry.name} ${shade.stop}${shade.stop === 500 ? ', the colour itself' : ''}, ${shade.hex}`}>
+                <button key={shade.stop} type="button" className="shade" data-base={shade.stop === 500 || undefined} style={{ background: shade.hex, color: shade.text }} onClick={() => copy(shade.hex)} title={`${entry.name} ${shade.stop}: copy ${shade.hex}`} aria-label={`${entry.name} ${shade.stop}${shade.stop === 500 ? ', the colour itself' : ''}, ${shade.hex}`}>
                   <strong>{shade.stop}</strong>
                   <code>{shade.hex}</code>
                 </button>
@@ -215,8 +212,16 @@ const Shades = ({ entries }) => {
 
 export const Colour = ({ brand }) => {
   const entries = paletteShades(brand, colourEntries(brand))
+  const parts = [
+    { id: 'colour-palette', label: 'Palette' },
+    rolePairs(brand).length > 0 && { id: 'colour-text', label: 'Text on grounds' },
+    entries.length > 0 && { id: 'colour-tints', label: 'Tints' },
+    entries.some((entry) => !entry.own && entry.shades.length) && { id: 'colour-shades', label: 'Shades' },
+    { id: 'colour-pairs', label: 'Every pair' }
+  ].filter(Boolean)
   return (
     <div className="view">
+      <PageNav items={parts} />
       <Palette brand={brand} entries={entries} />
       <div className="split">
         <Roles brand={brand} />

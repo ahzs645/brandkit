@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import { logoDocument } from '../../engine/artwork.js'
 import { createStarterBrand, STARTER_DEFAULTS } from '../../engine/starter.js'
 import { renderTemplate } from '../../engine/templates.js'
@@ -55,12 +55,28 @@ export const NewBrand = ({ fonts, onCreate, existing }) => {
   // On a phone the form and the preview take turns, rather than the preview waiting past Create.
   const dock = useEditPreviewDock({ label: 'Form or preview' })
 
+  // A brand's name is its id, its files' names and every template's: it is asked for, not assumed.
+  const nameInput = useRef(null)
+  const [unnamed, setUnnamed] = useState(false)
+  const named = Boolean(options.name.trim())
+  const create = () => {
+    if (named) { onCreate(brand); return }
+    setUnnamed(true)
+    if (dock.compact) dock.show('edit')
+    setTimeout(() => nameInput.current?.focus())
+  }
+  const logo = brand && logoDocument({ brand }, { family: brand.id, layout: 'horizontal', colourKey: 'ink' })
+  const createLabel = named ? `Create ${name}` : 'Create brand'
+
   return (
     <div ref={dock.ref} className={`view new-brand ${dock.className}`}>
       <section className="panel new-brand__form" {...dock.panel('edit')}>
         <h2>A new brand</h2>
         <p className="muted">Logos, templates, a guide and web files, ready to refine in Edit brand.</p>
-        <Field label="Name"><input type="text" value={options.name} placeholder="yourbrand" onChange={(event) => set({ name: event.target.value })} /></Field>
+        {dock.compact && brand && <button type="button" className="new-brand__peek" style={{ background: brand.colours.paper }} aria-label="Open the full preview" onClick={() => dock.show('preview')}>
+          <SvgImage svg={logo} alt="" /><SvgImage svg={renderTemplate({ brand, fonts, outline: true }, brand.templates.find((template) => template.id === 'business-card-front')).svg} alt="" />
+        </button>}
+        <Field label="Name" hint={unnamed && !named ? 'Give the brand a name to create it.' : undefined}><input ref={nameInput} type="text" aria-required="true" aria-invalid={unnamed && !named ? true : undefined} value={options.name} placeholder="yourbrand" onChange={(event) => set({ name: event.target.value })} /></Field>
         <Field label="Wordmark text" hint="Set in Inter Display, then outlined."><input type="text" value={options.wordmark.text} placeholder={name} onChange={(event) => set({ wordmark: { ...options.wordmark, text: event.target.value } })} /></Field>
         <Field label="Weight"><Segmented label="Wordmark weight" value={options.wordmark.font} options={FACES} onChange={(font) => set({ wordmark: { ...options.wordmark, font } })} /></Field>
         <Field label="Parent name" hint="Optional: a second, shorter lockup."><input type="text" value={options.parent ?? ''} placeholder="none" onChange={(event) => set({ parent: event.target.value })} /></Field>
@@ -89,14 +105,14 @@ export const NewBrand = ({ fonts, onCreate, existing }) => {
             </div>
           </div>
         </Field>
-        <button type="button" className="button button--large" disabled={!brand || clash} onClick={() => onCreate(brand)}>Create {name}</button>
+        <button type="button" className="button button--large" disabled={!brand || clash} onClick={create}>{createLabel}</button>
         {clash && <p className="error">There is already a brand called {brand.id}. Choose another name.</p>}
       </section>
       <section className="panel new-brand__preview" aria-label="Preview" {...dock.panel('preview')}>
         {result.error && <p className="muted">{result.error}</p>}
         {brand && (
           <>
-            <div className="stage stage--compact"><SvgImage svg={logoDocument({ brand }, { family: brand.id, layout: 'horizontal', colourKey: 'ink' })} alt="Horizontal logo" className="stage__art" /></div>
+            <div className="stage stage--compact"><SvgImage svg={logo} alt="Horizontal logo" className="stage__art" /></div>
             <div className="new-brand__apps">
               {['business-card-front', 'social-post', 'business-card-back', 'social-banner'].map((id) => (
                 <SvgImage key={id} svg={renderTemplate({ brand, fonts, outline: true }, brand.templates.find((template) => template.id === id)).svg} alt={id} />
@@ -105,7 +121,7 @@ export const NewBrand = ({ fonts, onCreate, existing }) => {
           </>
         )}
         {/* Create is on both sides, so a phone need not go back to the form to finish. */}
-        {dock.compact && <button type="button" className="button button--large" disabled={!brand || clash} onClick={() => onCreate(brand)}>Create {name}</button>}
+        {dock.compact && <button type="button" className="button button--large" disabled={!brand || clash} onClick={create}>{createLabel}</button>}
       </section>
       {dock.bar}
     </div>

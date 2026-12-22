@@ -1,5 +1,6 @@
 // What a template is made of: one line per element, in drawing order, naming the brand's own
 // colours, fonts, logos and patterns it uses, so the parts of a design can be read at a glance.
+import { useState } from 'react'
 import { colour, colourName } from '../../engine/brand.js'
 import './template-elements.css'
 
@@ -64,14 +65,20 @@ const Swatch = ({ brand, value }) => {
   return <span className="template-elements__colour"><span className="template-elements__swatch" style={{ background: hex ?? 'transparent' }} aria-hidden="true" />{name}</span>
 }
 
+// A patterned design can be made of hundreds of lines and dots: past this many the list starts
+// with its first few, and the rest are one press away.
+const FIRST = 6
+
 export const TemplateElements = ({ brand, template }) => {
   const elements = template.elements ?? []
+  const [open, setOpen] = useState(null)
   if (!elements.length) return null
+  const all = open === template.id || elements.length <= FIRST + 2
   return (
     <section className="template-elements" aria-labelledby={`elements-${template.id}`}>
       <h3 id={`elements-${template.id}`}>Elements <span className="template-elements__count">{elements.length}</span></h3>
       <ol className="template-elements__list">
-        {elements.map((element, index) => {
+        {(all ? elements : elements.slice(0, FIRST)).map((element, index) => {
           const text = element.type === 'text' || element.type === 'paragraph' ? element.text : null
           const editable = (element.type === 'text' || element.type === 'paragraph') && element.id && !element.locked
           return (
@@ -87,6 +94,7 @@ export const TemplateElements = ({ brand, template }) => {
           )
         })}
       </ol>
+      {elements.length > FIRST + 2 && <button type="button" className="button button--quiet template-elements__more" aria-expanded={all} onClick={() => setOpen(all ? null : template.id)}>{all ? 'Show fewer' : `Show all ${elements.length} elements`}</button>}
     </section>
   )
 }

@@ -382,6 +382,7 @@ export const coloursJson = ({ brand }) => ({
   }),
   pantone: brand.print?.pantone ?? null,
   cmyk: brand.print?.cmyk ?? null,
+  ...(brand.print?.ral ? { ral: brand.print.ral } : {}),
   printNote: brand.print?.note ?? 'No spot-colour or press-profile match is certified.'
 })
 

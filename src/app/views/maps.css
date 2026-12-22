@@ -2,6 +2,12 @@
 .map-preview { margin: 4px 0 16px; border: 1px solid var(--line); border-radius: var(--radius-sm); overflow: hidden; line-height: 0; }
 .map-preview svg { display: block; width: 100%; height: auto; }
 
+/* The map and the colours that make it, side by side where there is room, so one explains the other. */
+@media (min-width: 1100px) {
+  .map-theme { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 24px; align-items: start; }
+  .map-theme .map-preview { margin: 0; }
+  .map-theme .map-swatches { grid-template-columns: minmax(0, 1fr); }
+}
 .map-swatches { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr)); gap: 8px 16px; }
 .map-swatch { display: grid; grid-template-columns: 28px 1fr auto; align-items: center; gap: 10px; min-width: 0; }
 .map-swatch__chip { width: 28px; height: 28px; border-radius: 6px; border: 1px solid var(--line); }
@@ -41,3 +47,4 @@
 .map-icon-card__sample { display: grid; place-items: center; width: 52px; height: 52px; border-radius: 8px; border: 1px solid var(--line); }
 .map-icon-card__disc { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; border: 1.5px solid; }
 .map-icon { display: block; }
+@media (pointer: coarse) { .map-swatch .copyable { min-height: 40px; padding-inline: 8px; } }

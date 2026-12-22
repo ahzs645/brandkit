@@ -3,7 +3,7 @@ import { icon, logoDocument, symbolDocument } from '../../engine/artwork.js'
 import { colour, colourName, isDark } from '../../engine/brand.js'
 import { hasMisuse, misuseExamples, placementExamples } from '../../engine/misuse.js'
 import { grade, ratioLabel } from '../colours.js'
-import { Downloads, Segmented, SvgImage } from '../ui.jsx'
+import { Downloads, PageNav, Segmented, SvgImage } from '../ui.jsx'
 import { SignatureLogos } from './Signatures.jsx'
 import '../logo-guidance.css'
 
@@ -28,7 +28,7 @@ const SupportingAssets = ({ brand }) => {
   const ctx = { brand }
   return <>
     {brand.icons?.items?.length > 0 && (
-      <section className="panel">
+      <section id="logo-icons" className="panel panel--anchor">
         <h2>Supporting icons</h2>
         <div className="asset-grid asset-grid--small logo-grid">
           {brand.icons.items.map((item) => <Card key={item.id} anchor={'logo-icon/'+item.id} title={item.id} name={item.id} ground="#fff" width={256} make={() => icon(ctx, item)} />)}
@@ -55,14 +55,17 @@ const Mark = ({ good }) => (
   </svg>
 )
 
+// A logo the engine cannot draw on its own (a symbol-only policy, say) shows no examples.
+const placementsOf = (brand, corner) => { try { return placementExamples({ brand }, { corner }) } catch { return [] } }
+const misuseOf = (brand) => (hasMisuse(brand) ? misuseExamples({ brand }) : [])
+
 /** The logo on photographs made from the brand's colours: the pairing that reads, and two that do not. */
 const HowToUse = ({ brand }) => {
   const [corner, setCorner] = useState('top-left')
-  // A logo the engine cannot draw on its own (a symbol-only policy, say) shows no examples.
-  const examples = useMemo(() => { try { return placementExamples({ brand }, { corner }) } catch { return [] } }, [brand, corner])
+  const examples = useMemo(() => placementsOf(brand, corner), [brand, corner])
   if (!examples.length) return null
   return (
-    <section className="panel logo-guidance">
+    <section id="logo-use" className="panel panel--anchor logo-guidance">
       <div className="panel__head logo-guidance__head">
         <div className="logo-guidance__intro">
           <h2>How to use</h2>
@@ -91,10 +94,10 @@ const HowToUse = ({ brand }) => {
 
 /** The misuse tiles, drawn from the brand's own logo, each with its rule and a download. */
 const HowNotToUse = ({ brand }) => {
-  const tiles = useMemo(() => (hasMisuse(brand) ? misuseExamples({ brand }) : []), [brand])
+  const tiles = useMemo(() => misuseOf(brand), [brand])
   if (!tiles.length) return null
   return (
-    <section className="panel logo-guidance">
+    <section id="logo-misuse" className="panel panel--anchor logo-guidance">
       <div className="panel__head">
         <h2>How not to use</h2>
         <p>Use the logo as supplied. Each of these changes weakens it, so never make them.</p>
@@ -119,13 +122,20 @@ export const Logos = ({ brand, fonts, source, openManual, initialLogo }) => {
   useEffect(() => {
     if (initialLogo) document.getElementById('logo-' + initialLogo)?.scrollIntoView({ block: 'center' })
   }, [initialLogo])
-  if (!brand.families?.length) return <SignatureLogos brand={brand} fonts={fonts} openManual={openManual} after={<><SupportingAssets brand={brand} /><HowToUse brand={brand} /><HowNotToUse brand={brand} /></>} />
+  // What follows the logos themselves, for the list of parts at the top.
+  const rest = useMemo(() => [
+    brand.icons?.items?.length > 0 && { id: 'logo-icons', label: 'Icons' },
+    placementsOf(brand, 'top-left').length > 0 && { id: 'logo-use', label: 'How to use' },
+    misuseOf(brand).length > 0 && { id: 'logo-misuse', label: 'How not to use' }
+  ].filter(Boolean), [brand])
+  if (!brand.families?.length) return <SignatureLogos brand={brand} fonts={fonts} openManual={openManual} parts={rest} after={<><SupportingAssets brand={brand} /><HowToUse brand={brand} /><HowNotToUse brand={brand} /></>} />
   const ctx = { brand }
   const colours = brand.logoColours.filter((key) => key !== 'currentColor')
   return (
     <div className="view">
+      <PageNav items={[...brand.families.map((entry) => ({ id: `logo-family-${entry.id}`, label: entry.label ?? entry.id })), { id: 'logo-symbols', label: 'Symbol' }, ...rest]} />
       {brand.families.map((entry) => (
-        <section key={entry.id} className="panel">
+        <section key={entry.id} id={`logo-family-${entry.id}`} className="panel panel--anchor">
           <h2>{entry.label ?? entry.id}</h2>
           {[...LAYOUTS, ...(entry.stackedWordmark ? ['wordmark-stacked'] : [])].map((layout) => (
             <div key={layout} id={'logo-'+entry.id+'/'+layout} className="asset-row">
@@ -140,7 +150,7 @@ export const Logos = ({ brand, fonts, source, openManual, initialLogo }) => {
           ))}
         </section>
       ))}
-      <section className="panel">
+      <section id="logo-symbols" className="panel panel--anchor">
         <h2 id="logo-symbol">Symbol</h2>
         <div className="asset-grid logo-grid">
           {colours.map((key) => (

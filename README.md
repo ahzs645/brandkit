@@ -53,6 +53,15 @@ brandkit draws the whole kit from it:
   Studies drawn in SVG export as MP4 or WebM (in four frame shapes) and GIF, made in the browser;
   a motion pack zips the tokens, rules, animated SVGs and library page. The two BC identities
   carry example libraries (`scripts/brands/bc-motion.mjs`), made from their own artwork.
+- **Brand rules**: what a brand book says beyond the artwork, one topic at a time: tone of voice,
+  how to write the name, clear space, partner logos, colour proportions, hierarchy, grids,
+  accessibility, legal lines and more. Each topic is a short form beside the guide page it makes,
+  and can start from standard advice.
+- **Guidebook**: the whole guide as a book, set in one of sixteen layouts. Every layout takes every
+  brand, so a brand can change its book without rewriting it. Choose the sections, their order,
+  words and drawings, then download PDF, PowerPoint, Word, a web page or SVG, or save the choices
+  as a settings file for another brand. The PowerPoint is made of text boxes and shapes, with the
+  brand's colours and typefaces as its theme, so people can go on editing it. See [The guidebook](docs/guidebook.md).
 - **Imagery**: for a brand that says how it uses pictures (`imagery`), its image policy and do
   and don't lists beside a bench: choose a picture (or use a sample drawn in the brand's colours),
   cut it to one of the brand's formats (hero, square, portrait, banner, story), give it a
@@ -466,4 +475,4 @@ provenance, copy conventions and font details.
 
 ## Document Kit recipes
 
-Use **Templates → Documents → Generate Word from recipe** to generate a Word master with the open brand. The CLI accepts the same JSON job and can also export PDF and Mermaid source files. [Setup, job format and example](docs/recipes.md)
+Use **Templates → Documents → Open → Generate Word from recipe** to generate a Word master with the open brand. The CLI accepts the same JSON job and can also export PDF and Mermaid source files. [Setup, job format and example](docs/recipes.md)

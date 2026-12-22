@@ -50,6 +50,9 @@ try {
   }
   const save = async (id, { raster = false, escape = false } = {}) => {
     await settle()
+    // On a phone the stage is a small preview while its settings are open; pressing it goes back up.
+    const peek = button('Back to the full preview')
+    if (await peek.count()) { await peek.click(); await peek.waitFor({ state: 'detached' }) }
     const before = await canvas.evaluate((c) => c.toDataURL())
     await button('Convert to SVG').click()
     const d = page.locator('.vehicle-drawing')

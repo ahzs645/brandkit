@@ -1,17 +1,41 @@
 import { workspaceSections } from '../../engine/workspace-sections.js'
 import { workspaceEnabled } from '../sections.js'
-import { useEffect, useState } from 'react'
+import { useDeferredValue, useEffect, useMemo, useState } from 'react'
 import { colour, colourName, validateBrand } from '../../engine/brand.js'
 import { download } from '../../export/render.js'
 import { colourEntries, editableRoles, ratioLabel, rolePairs } from '../colours.js'
-import { Select } from '../ui.jsx'
+import { Select, SvgImage } from '../ui.jsx'
+import { renderTemplate } from '../../engine/templates.js'
 
 const OWN = '#own'
 
 const COPY_FIELDS = [['tagline', 'Tagline'], ['svgDescription', 'Artwork description'], ['templateDescription', 'Template description']]
 
+/**
+ * The brand's first few designs in the colours as they stand, above the swatches, so a colour is
+ * judged on something real. Drawn a moment behind a picker being dragged.
+ */
+const Sample = ({ brand, fonts }) => {
+  const shown = useDeferredValue(brand)
+  const designs = useMemo(() => {
+    const out = []
+    // One of each kind of design (a card, a letterhead, a post) rather than three cards.
+    const groups = new Set()
+    for (const template of shown.templates ?? []) {
+      if (groups.has(template.group) || out.length === 4) continue
+      groups.add(template.group)
+      try { out.push({ id: template.id, label: template.label ?? template.id, svg: renderTemplate({ brand: shown, fonts, outline: Boolean(fonts) }, template).svg }) } catch { /* A definition mid-edit may not draw. */ }
+    }
+    return out
+  }, [shown, fonts])
+  if (!designs.length) return null
+  return <div className="editor-sample" role="group" aria-label="These colours in use">
+    {designs.map((design) => <SvgImage key={design.id} svg={design.svg} alt={design.label} />)}
+  </div>
+}
+
 /** Edit the definition: the common things by form, everything else as JSON. */
-export const BrandEditor = ({ setup, brand, onChange, onSave, saved, onReset, canReset }) => {
+export const BrandEditor = ({ setup, brand, fonts, onChange, onSave, saved, onReset, canReset }) => {
   const [text, setText] = useState(() => JSON.stringify(brand, null, 2))
   const [problems, setProblems] = useState([])
   const [parseError, setParseError] = useState(null)
@@ -25,6 +49,7 @@ export const BrandEditor = ({ setup, brand, onChange, onSave, saved, onReset, ca
     setParseError(null)
     if (!found.length) onChange(next)
   }
+  const typed = text !== JSON.stringify(brand, null, 2)
   const roles = editableRoles(brand)
   const pairs = rolePairs(brand)
   const update = (mutate) => {
@@ -35,32 +60,12 @@ export const BrandEditor = ({ setup, brand, onChange, onSave, saved, onReset, ca
 
   return (
     <div className="view editor">
-      <section className="panel setup-quick">
-        <div><h2>Guides</h2><p className="muted">Connect guide pages to templates, mockups and their settings.</p></div>
-        <button className="button button--quiet" type="button" onClick={setup}>Open Guides in Setup</button>
-      </section>
-      <section className="panel">
-        <div className="panel__head">
-          <h2>Sections for {brand.name}</h2>
-          <p className="muted">Sections appear when this brand has content or a saved draft. Enable a tool to start from scratch. Hiding it keeps your work.</p>
-        </div>
-        <div className="editor-sections">
-          {Object.entries(workspaceSections).map(([id, label]) => <label key={id}>
-            <input type="checkbox" checked={workspaceEnabled(brand, id)} onChange={(event) => update((next) => {
-              next.workspaceSections = { ...next.workspaceSections, [id]: event.target.checked }
-            })} />{label}
-          </label>)}
-        </div>
-        <div className="row">
-          <button type="button" className="button" onClick={onSave}>{saved ? 'Saved in this browser' : 'Save in this browser'}</button>
-          {brand.workspaceSections && <button type="button" className="button button--quiet" onClick={() => update((next) => { delete next.workspaceSections })}>Use automatic visibility</button>}
-        </div>
-      </section>
       <section className="panel">
         <div className="panel__head">
           <h2>Colours</h2>
           <p className="muted">Each colour lists its roles. Choose a role to move it.</p>
         </div>
+        <Sample brand={brand} fonts={fonts} />
         <div className="colour-edit">
           {colourEntries(brand).map((entry) => (
             <div key={`${entry.own ? 'role' : 'colour'}-${entry.key}`} className={`colour-edit__item${entry.own ? ' colour-edit__item--own' : ''}`}>
@@ -109,6 +114,28 @@ export const BrandEditor = ({ setup, brand, onChange, onSave, saved, onReset, ca
 
       <section className="panel">
         <div className="panel__head">
+          <h2>Sections for {brand.name}</h2>
+          <p className="muted">Sections appear when this brand has content or a saved draft. Enable a tool to start from scratch. Hiding it keeps your work.</p>
+        </div>
+        <div className="editor-sections">
+          {Object.entries(workspaceSections).map(([id, label]) => <label key={id}>
+            <input type="checkbox" checked={workspaceEnabled(brand, id)} onChange={(event) => update((next) => {
+              next.workspaceSections = { ...next.workspaceSections, [id]: event.target.checked }
+            })} />{label}
+          </label>)}
+        </div>
+        {brand.workspaceSections && <div className="row">
+          <button type="button" className="button button--quiet" onClick={() => update((next) => { delete next.workspaceSections })}>Use automatic visibility</button>
+        </div>}
+      </section>
+
+      <section className="panel setup-quick">
+        <div><h2>Guides</h2><p className="muted">Connect guide pages to templates, mockups and their settings.</p></div>
+        <button className="button button--quiet" type="button" onClick={setup}>Open Guides in Setup</button>
+      </section>
+
+      <section className="panel">
+        <div className="panel__head">
           <h2>brand.json</h2>
           <p className="muted">The whole identity. See docs/brand-schema.md.</p>
         </div>
@@ -116,12 +143,19 @@ export const BrandEditor = ({ setup, brand, onChange, onSave, saved, onReset, ca
         {parseError && <p className="error" role="alert">Not valid JSON: {parseError}</p>}
         {problems.length > 0 && <ul className="error" role="alert">{problems.map((problem) => <li key={problem}>{problem}</li>)}</ul>}
         <div className="row">
-          <button type="button" className="button" onClick={apply}>Apply</button>
+          <button type="button" className="button button--quiet" disabled={!typed} onClick={apply}>Apply</button>
           <button type="button" className="button button--quiet" onClick={() => download(`${JSON.stringify(brand, null, 2)}\n`, `${brand.id}-brand.json`)}>↓ brand.json</button>
-          <button type="button" className="button button--quiet" onClick={onSave}>{saved ? 'Saved in this browser' : 'Save in this browser'}</button>
-          {canReset && <button type="button" className="button button--quiet" onClick={onReset}>Discard changes</button>}
         </div>
       </section>
+
+      {/* The page is several screens long: its one Save stays in reach from every part of it. */}
+      <div className="editor-save">
+        <span role="status">{typed ? 'Apply your brand.json edits before saving.' : canReset ? 'Edited. Reloading loses changes that are not saved.' : saved ? 'Saved in this browser.' : 'No changes yet.'}</span>
+        <div className="row">
+          {canReset && <button type="button" className="button button--quiet" onClick={onReset}>Discard changes</button>}
+          <button type="button" className="button" disabled={saved || typed} onClick={onSave}>Save in this browser</button>
+        </div>
+      </div>
     </div>
   )
 }

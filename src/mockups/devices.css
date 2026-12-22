@@ -7,3 +7,4 @@
 .devices__slot h3 span { font-weight: 400; color: var(--ink-muted); font-variant-numeric: tabular-nums; }
 .devices__clock { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .devices__lost { margin: 0; padding: 8px 10px; font-size: 12px; border-radius: var(--radius-sm); }
+@media (max-width: 760px) { .device-stage { min-height: 0; } }

@@ -18,8 +18,8 @@ const option = (name) => {
 }
 const has = (name) => rest.includes(name)
 const validateOptions = () => {
-  const valued = new Set(command === 'recipe' ? ['--input', '--out'] : command === 'pdf' ? ['--out', '--brand', '--pdf-engine'] : command === 'check' ? [] : ['--out', '--pack', '--paper', '--purpose', '--values', '--content', '--source-revision'])
-  const flags = new Set(command === 'recipe' ? ['--pdf'] : ['build', 'documents'].includes(command) ? ['--office', '--pdf', '--zip'] : [])
+  const valued = new Set(command === 'recipe' ? ['--input', '--out'] : command === 'pdf' ? ['--out', '--brand', '--pdf-engine'] : command === 'check' ? [] : command === 'guidebook' ? ['--layout', '--settings', '--out'] : ['--out', '--pack', '--paper', '--purpose', '--values', '--content', '--source-revision'])
+  const flags = new Set(command === 'recipe' ? ['--pdf'] : command === 'guidebook' ? ['--html', '--pptx'] : ['build', 'documents'].includes(command) ? ['--office', '--pdf', '--zip'] : [])
   for (let i = 0; i < rest.length; i++) {
     if (valued.has(rest[i])) { option(rest[i]); i++; continue }
     if (!flags.has(rest[i])) throw new Error(`Unknown option: ${rest[i]}`)
@@ -30,6 +30,7 @@ const json = (value) => encoder.encode(`${JSON.stringify(value, null, 2)}\n`)
 const usage = `usage: brandkit check <brand.json>
        brandkit build <brand.json> [--out folder] [--pack complete|logos|documents|web|print] [--office]
        brandkit documents <brand.json> [--out folder] [--paper letter|a4|both] [--purpose product|report|brief|portfolio] [--values values.json | --content publication.json] [--pdf] [--zip]
+       brandkit guidebook <brand.json> [--layout id] [--settings settings.json] [--html | --pptx] [--out folder]
        brandkit recipe <brand.json> --input <recipe-job.json> --out <folder> [--pdf]
        brandkit pdf <master.docx> [--out folder] [--brand brand.json] [--pdf-engine document-kit|libreoffice]
        brandkit handover <record.json> --provider <brand.json> --client <brand.json> --out <folder> [--paper letter|a4] [--provider-logo <original.png>] [--cover] [--cover-variant <id>] [--pdf] [--issue]
@@ -42,6 +43,8 @@ The documents command creates native Word files, printable HTML, editable conten
 The pdf command refreshes a PDF after a Word master has been edited. --brand supplies its fonts.
 --pdf-engine libreoffice converts with LibreOffice instead (set SOFFICE_PATH when soffice is not on
 PATH), for a Word file edited in Word whose features the layout does not draw.
+The guidebook command writes the brand's whole guide as SVG pages, or with --html as one page that
+prints to PDF, or with --pptx as PowerPoint slides with editable text and shapes. --settings takes the file the app's Guidebook view saves. Without a layout it lists them.
 The build command keeps its vector/text default; --office enables generated Office files in Node.
 The pack command makes brand packs (one zip per brand) and a catalog.json listing them; --bundle
 also writes every pack into one brand bundle that adds all of its brands at once.
@@ -66,7 +69,7 @@ const main = async () => {
   if (command === 'dev') { const { dev } = await import('../src/dev/cli.js'); await dev(process.argv.slice(3)); return }
   if (command === 'pack') { const { pack } = await import('../src/pack/cli.js'); pack(process.argv.slice(3)); return }
   if (command === 'handover') { const { handover } = await import('../src/handover/cli.js'); await handover(process.argv.slice(3)); return }
-  if (!file || !['build', 'check', 'documents', 'pdf', 'recipe'].includes(command)) throw new Error(usage)
+  if (!file || !['build', 'check', 'documents', 'guidebook', 'pdf', 'recipe'].includes(command)) throw new Error(usage)
   validateOptions()
   if (command === 'pdf') {
     const { pdfFromDocx } = await import('../src/export/node.js')
@@ -85,6 +88,25 @@ const main = async () => {
   }
   const { brand, fonts, folder } = await load(file)
   if (fonts.failures.length) throw new Error(`Required brand fonts could not be loaded: ${fonts.failures.map(({ key, error }) => `${key}: ${error.message}`).join('; ')}`)
+  if (command === 'guidebook') {
+    const { guideBook, guidebookLayouts, guidebookSnapshot, parseGuidebookRecipe } = await import('../src/engine/guidebook/index.js')
+    const settings = { ...brand.guidebook, ...(option('--settings') ? parseGuidebookRecipe(await readFile(resolve(option('--settings')), 'utf8')) : {}), ...(option('--layout') ? { layout: option('--layout') } : {}) }
+    if (!settings.layout) { console.log(guidebookLayouts().map((layout) => `${layout.id.padEnd(18)}${layout.description}`).join('\n')); return }
+    const book = guideBook({ brand, fonts }, settings)
+    const { guideSnapshotFiles } = await import('../src/export/guide-templates.js')
+    const out = resolve(option('--out') ?? `${brand.id}-guidebook`)
+    await mkdir(out, { recursive: true })
+    if (has('--pptx')) {
+      const { guidebookPptx } = await import('../src/export/guidebook-pptx.js')
+      const { createNodeRenderer } = await import('../src/export/node.js')
+      const deck = await guidebookPptx({ brand, fonts }, settings, { png: (await createNodeRenderer()).png })
+      await writeFile(join(out, deck.name), deck.bytes)
+      for (const notice of deck.notices) console.warn(notice)
+    } else for (const file of await guideSnapshotFiles(guidebookSnapshot(book), has('--html') ? 'html' : 'svg', { title: `${brand.name} ${book.title}` })) await writeFile(join(out, file.name), file.bytes)
+    for (const issue of book.issues) console.warn(`${issue.page} ${issue.title}: ${issue.message}`)
+    console.log(`${book.pages.length} pages written to ${out}`)
+    return
+  }
   if (command === 'recipe') {
     if (!option('--input') || !option('--out')) throw new Error('recipe requires --input and --out.')
     const { exportRecipe } = await import('../src/recipes/node.js')

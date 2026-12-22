@@ -8,6 +8,7 @@ import { printPdf } from '../../export/print-pdf.js'
 import { download, rasterise } from '../../export/render.js'
 import { readAffiliation, writeAffiliation } from '../affiliation.js'
 import { Segmented } from '../ui.jsx'
+import { MenuButton } from '../../ui/MenuButton.jsx'
 import { useEditPreviewDock } from '../../ui/EditPreviewDock.jsx'
 import { PdfPages } from '../../ui/PdfPages.jsx'
 import { PdfThumb } from '../../ui/PdfThumb.jsx'
@@ -67,17 +68,38 @@ export const DocumentFrame = ({ frame, title, html }) => {
   )
 }
 
+// What has been typed, kept per brand in this browser so another tab, or a reload, does not lose it.
+// A screenshot is not kept: it can be larger than everything else the browser may store.
+const WRITTEN = ['title', 'subtitle', 'edition', 'introduction', 'summary', 'detail', 'scope']
+const draftKey = (brandId) => `brandkit:document:${brandId}`
+const readDraft = (brandId) => {
+  try {
+    const kept = JSON.parse(localStorage.getItem(draftKey(brandId)))
+    return {
+      purpose: DOCUMENT_PURPOSES.some((item) => item.id === kept?.purpose) ? kept.purpose : null,
+      paper: ['letter', 'a4'].includes(kept?.paper) ? kept.paper : null,
+      values: Object.fromEntries(WRITTEN.filter((key) => typeof kept?.values?.[key] === 'string').map((key) => [key, kept.values[key]]))
+    }
+  } catch { return { values: {} } }
+}
+
 /** Every brand gets the same document workflow, with its own identity and print profile. */
 export const Documents = ({ brand, fonts, source }) => {
   const catalog = brand.documentation?.recipes
   const recipes = Array.isArray(catalog) ? catalog.filter((entry) => typeof entry?.label === 'string' && typeof entry.file === 'string' && source?.has(entry.file)) : []
   const recipeInput = useRef(null)
   const [editingFigure, setEditingFigure] = useState(false)
-  const [paper, setPaper] = useState('letter')
-  const [purpose, setPurpose] = useState(() => DOCUMENT_PURPOSES.some((item) => item.id === brand.documentation?.defaultPurpose) ? brand.documentation.defaultPurpose : 'product')
-  const [values, setValues] = useState(() => ({ affiliation: readAffiliation(brand.id) }))
+  const [draft] = useState(() => readDraft(brand.id))
+  const [paper, setPaper] = useState(draft.paper ?? 'letter')
+  const [purpose, setPurpose] = useState(() => draft.purpose ?? (DOCUMENT_PURPOSES.some((item) => item.id === brand.documentation?.defaultPurpose) ? brand.documentation.defaultPurpose : 'product'))
+  const [values, setValues] = useState(() => ({ ...draft.values, affiliation: readAffiliation(brand.id) }))
   // Arriving with a saved department (from Departments' Use in documents), its names start open.
   const [imported, setImported] = useState(null)
+  const written = WRITTEN.filter((key) => values[key])
+  useEffect(() => {
+    if (imported) return
+    try { localStorage.setItem(draftKey(brand.id), JSON.stringify({ purpose, paper, values: Object.fromEntries(written.map((key) => [key, values[key]])) })) } catch { /* kept for this visit only */ }
+  }, [brand.id, purpose, paper, values, imported]) // eslint-disable-line react-hooks/exhaustive-deps
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState(null)
   const [status, setStatus] = useState('')
@@ -220,13 +242,15 @@ export const Documents = ({ brand, fonts, source }) => {
       <div><h2>Write a document with {brand.name}</h2>
       </div>
       <div className="documents-actions">
-        <button className="button button--quiet" type="button" disabled={!fonts || busy} onClick={() => recipeInput.current?.click()}>Generate Word from recipe</button>
+        <MenuButton className="button button--quiet documents-open" label="Open" disabled={!fonts || busy} items={[
+          { label: 'Open document source', hint: 'A document downloaded here earlier, to carry on with', onSelect: () => sourceInput.current?.click() },
+          { label: 'Generate Word from recipe', hint: 'A recipe’s JSON job, made into a Word file', onSelect: () => recipeInput.current?.click() }
+        ]} />
         <input ref={recipeInput} type="file" accept=".json,application/json" hidden onChange={(event) => {
           const file = event.target.files?.[0]
           event.target.value = ''
           if (file) run(async () => exportRecipe(await file.text()))
         }} />
-        <button className="button button--quiet" type="button" disabled={!fonts || busy} onClick={() => sourceInput.current?.click()}>Open document source</button>
         <input ref={sourceInput} type="file" accept=".json,application/json" hidden onChange={(event) => { const file = event.target.files?.[0]; event.target.value = ''; if (file) importSource(file) }} />
         <button className="button button--quiet" type="button" disabled={!active || busy || (!designView && Boolean(composed.error))} onClick={() => pdf(active)}>Download PDF</button>
         <button className="button" type="button" disabled={!active || busy || (!designView && Boolean(composed.error))} onClick={() => word(active)}>{busy ? 'Working…' : 'Download Word'}</button>
@@ -265,7 +289,7 @@ export const Documents = ({ brand, fonts, source }) => {
         {groups.length > 1 && <div className="documents-gallery__head"><h3>{group}</h3>
           {styled && <Segmented label="Publication style" value={designStyle} onChange={setDesignStyle} options={[{ value: '', label: 'As designed', title: 'Each document in its own style' }, ...publicationStyles(brand).map((style) => ({ value: style.id, label: style.name, title: [style.label, style.status, style.summary].filter(Boolean).join(' · ') }))]} />}
         </div>}
-        <div className="documents-gallery__list">
+        <div className={`documents-gallery__list${groups.length === 1 ? ' documents-gallery__list--rows' : ''}`}>
           {items.map((item) => <button key={item.key} type="button" className="documents-gallery__item" aria-pressed={item.pressed} disabled={item.disabled} title={item.description}
             onClick={() => { if (!item.pressed) { item.choose(); if (dock.compact) dock.show?.('preview') } }}>
             <PdfThumb make={item.make} cache={thumbnailsFor(brand)} cacheKey={fonts ? item.thumb : null} ready={Boolean(fonts) && galleryReady} ratio={item.ratio} />
@@ -316,6 +340,7 @@ export const Documents = ({ brand, fonts, source }) => {
         ].map(([key, label, placeholder]) => <label className="field" key={key}><span className="field__label">{label}</span>{['introduction', 'summary', 'detail', 'scope'].includes(key)
           ? <textarea disabled={Boolean(imported)} rows={3} value={values[key] ?? ''} placeholder={placeholder} onChange={(event) => update(key, event.target.value)} />
           : <input disabled={Boolean(imported)} value={values[key] ?? ''} placeholder={placeholder} onChange={(event) => update(key, event.target.value)} />}</label>)}
+        {written.length > 0 && !imported && <p className="muted">Kept in this browser. <button type="button" className="link" onClick={() => { if (globalThis.confirm?.('Clear the text you have typed for this document?') !== false) setValues(({ affiliation, figure }) => ({ affiliation, figure })) }}>Clear the text</button></p>}
         <section className="documents-details">
           <h4 className="documents-details__head"><span>Screenshot or evidence</span><span className="documents-details__meta">{values.figure?.src ? 'Image added' : 'Placeholder'}</span></h4>
           <div className="documents-details__body">

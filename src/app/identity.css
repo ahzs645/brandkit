@@ -1,0 +1,154 @@
+/* What the identity sections (Overview, Logos, Colour, Typography, Patterns, Imagery, Motion, Web,
+   Products, Download kit) and the shell add to app.css. Loaded after it, and built on its tokens. */
+
+/* --- On this page: the parts of a long page, under the masthead ---------------------------------- */
+.page-nav { position: sticky; top: var(--masthead-h); z-index: 6; margin: -20px -20px -6px; padding: 10px 20px; background: color-mix(in srgb, var(--page) 92%, transparent); backdrop-filter: blur(12px); }
+.page-nav__strip { position: relative; display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; }
+.page-nav a { display: inline-block; flex: none; max-width: 240px; overflow: hidden; padding: 6px 12px; border-radius: 999px; color: var(--ink-muted); font-size: 13px; font-weight: 550; line-height: 20px; text-decoration: none; text-overflow: ellipsis; white-space: nowrap; }
+.page-nav a:hover { color: var(--ink); background: var(--track); }
+.page-nav a[aria-current] { color: var(--ink); background: var(--surface); box-shadow: 0 0 0 1px var(--line); }
+.page-nav a:focus-visible { outline-offset: -2px; }
+/* The strip clips at its edge, so the marked link's line needs a pixel of room. */
+.page-nav__strip { padding: 1px; }
+/* A part that is jumped to stops below everything that sticks. */
+.panel--anchor { scroll-margin-top: calc(var(--masthead-h) + 12px); }
+.view:has(> .page-nav) .panel--anchor { scroll-margin-top: calc(var(--masthead-h) + 62px); }
+.panel--anchor:focus { outline: none; }
+
+/* --- Copying -------------------------------------------------------------------------------------- */
+.copy-status { position: fixed; inset: auto 0 calc(20px + env(safe-area-inset-bottom)); z-index: 1100; display: grid; justify-items: center; padding: 0 16px; pointer-events: none; }
+.copy-status__text { display: inline-flex; align-items: center; gap: 9px; max-width: 100%; padding: 10px 16px; border-radius: 999px; background: var(--ink); color: var(--page); font-size: 14px; font-weight: 600; overflow-wrap: anywhere; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.24); }
+.copy-status__dot { flex: none; width: 16px; height: 16px; border-radius: 50%; box-shadow: 0 0 0 1.5px var(--page); }
+
+/* --- Shell ---------------------------------------------------------------------------------------- */
+.directory:focus { outline: none; }
+@media (max-width: 600px) {
+  .page-nav { margin: -14px -12px -8px; padding: 8px 12px; }
+  .directory-toggle { min-height: 40px; }
+  /* The sections either side of the current one are a swipe or a tap away; All sections stays put. */
+  .sections-row .tabs button:not([aria-current]) { display: block; }
+  .sections-row .tabs[data-more-left] { --fade-left: 24px; }
+  .sections-row .tabs[data-more-right] { --fade-right: 24px; }
+  .sections-row .tabs { mask-image: linear-gradient(90deg, transparent, #000 var(--fade-left, 0px), #000 calc(100% - var(--fade-right, 0px)), transparent); }
+  .sections-row .tabs button { flex: none; min-height: 42px; padding-inline: 10px; }
+  /* Every section on one screen: names two across, and what each is for only while searching. */
+  .directory { max-height: calc(100dvh - 24px); }
+  .directory header { padding: 12px 16px; }
+  .directory__groups { columns: auto; padding: 10px 8px; }
+  .directory__groups section { padding-bottom: 8px; }
+  .directory__groups:not([data-searching]) section { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .directory__groups:not([data-searching]) h3 { grid-column: 1 / -1; }
+  .directory__groups:not([data-searching]) button > span { display: none; }
+  .directory__groups button { min-height: 42px; align-content: center; }
+}
+@media (pointer: coarse) {
+  .menu__item { min-height: 44px; }
+  .page-nav a { padding-block: 10px; }
+}
+
+/* --- Overview ------------------------------------------------------------------------------------- */
+.part-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 2px 16px; margin-bottom: 14px; }
+.part-head h2 { margin: 0; }
+.part-head__link { color: var(--ink-muted); font-size: 13.5px; }
+.part-head__link:hover { color: var(--ink); }
+.overview-go { display: flex; flex-wrap: wrap; gap: 8px; }
+@media (max-width: 600px) { .overview-go .button { flex: 1 1 0; } }
+@media (pointer: coarse) {
+  .part-head__link, .specimen .link, .press__contact a { display: inline-flex; align-items: center; min-height: 40px; }
+  .social__copy { min-height: 36px; }
+}
+
+/* --- Logos ---------------------------------------------------------------------------------------- */
+/* A card says its name in full. Beside the three formats there is room for it only on a wide card;
+   on a narrow one the formats take their own line, on every card of the row alike. */
+.logo-grid:not(.asset-grid--small) .asset-card { container-type: inline-size; }
+@container (max-width: 300px) {
+  .logo-grid:not(.asset-grid--small) .asset-card figcaption { flex-direction: column; align-items: stretch; gap: 8px; padding: 10px; }
+  .logo-grid:not(.asset-grid--small) .asset-card figcaption .downloads .button { flex: 1 1 0; }
+}
+.logo-grid .asset-card figcaption > span:first-child { overflow: visible; white-space: normal; overflow-wrap: anywhere; flex-wrap: wrap; }
+/* The caption follows the art, so a warning under one card does not push its neighbour's down. */
+.logo-grid .asset-card figcaption { margin-top: 0; }
+.asset-card__warning { margin: 0; padding: 0 14px 12px; font-size: 12.5px; line-height: 1.4; color: #7a4a00; }
+@media (prefers-color-scheme: dark) { .asset-card__warning { color: #f0c987; } }
+/* One or two colourways keep the size three would have, rather than filling the page with one logo. */
+@media (min-width: 901px) {
+  .logo-grid:not(.asset-grid--small, .profile-pictures):not(:has(> :nth-child(3))) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .organization-workspace .logo-grid:not(.asset-grid--small, .profile-pictures):not(:has(> :nth-child(3))) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 600px) {
+  .logo-grid.asset-grid--small { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .asset-card__warning { padding: 0 8px 8px; }
+  .misuse-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .misuse-card figcaption { padding: 8px; font-size: 13px; }
+}
+@media (pointer: coarse) {
+  .logo-grid .downloads .button, .misuse-card .downloads .button { min-height: 40px; }
+}
+
+/* --- Colour --------------------------------------------------------------------------------------- */
+.copyable { display: inline-block; min-height: 24px; padding: 2px 6px; margin-left: -6px; border-radius: 6px; }
+.copyable:hover { background: var(--track); text-decoration: none; }
+.shade code { font-size: 11px; }
+.contrast__badge { font-size: 11px; }
+@media (max-width: 600px) {
+  /* One colour a row: the swatch beside its values, each value on one line under a thumb. */
+  .colour-cards { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+  .colour-card, .colour-card:has(.colour-card__note) { grid-template: auto 1fr / 116px minmax(0, 1fr); }
+  .colour-card__fill { grid-row: 1 / -1; align-content: start; min-height: 0; padding: 12px; overflow-wrap: anywhere; }
+  .colour-card__note { grid-column: 2; }
+  .colour-card dl { grid-column: 2; align-content: start; gap: 0; padding: 4px 12px; }
+  .shades__steps { gap: 3px; }
+  .shade { padding: 6px 4px; }
+  .shade code { font-size: 10.5px; letter-spacing: -0.03em; }
+  .shade[data-base]::after { left: 4px; }
+}
+/* A value is copied whole, so it is read whole: cards wide enough for the longest. */
+.copyable { white-space: nowrap; }
+@media (min-width: 601px) and (max-width: 900px) { .colour-cards { grid-template-columns: repeat(auto-fill, minmax(176px, 1fr)); } }
+@media (max-width: 360px) { .colour-card, .colour-card:has(.colour-card__note) { grid-template-columns: 84px minmax(0, 1fr); } .colour-card__fill { padding: 10px; } }
+@media (pointer: coarse) { .copyable { min-height: 36px; } }
+
+/* --- Typography ----------------------------------------------------------------------------------- */
+.type-scale__phone { display: none; }
+@media (max-width: 760px) {
+  .type-scale__wide { display: none; }
+  .type-scale__phone { display: inline; }
+  .type-scale .type-scale__sample { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; padding-bottom: 0.12em; font-size: var(--sample-phone, 16px); line-height: 1.15; white-space: normal; }
+  .type-scale__meta { grid-template-columns: auto 1fr auto; gap: 10px; align-items: baseline; }
+}
+
+/* --- Patterns ------------------------------------------------------------------------------------- */
+.patterns-steps { display: none; }
+@media (max-width: 850px) {
+  .patterns-steps { display: flex; gap: 6px; margin-bottom: 14px; }
+  .patterns-steps > :first-child { margin-right: auto; }
+  .pattern-card__label strong { min-height: 0; }
+}
+
+/* --- Imagery -------------------------------------------------------------------------------------- */
+@media (max-width: 1000px) {
+  .imagery .imagery-stage { min-height: 0; padding: 10px; }
+  /* The settings follow the picture they change; the policy and rules are read after them. */
+  .imagery .imagery__controls > .imagery__guidance { order: 1; }
+}
+
+/* --- Motion --------------------------------------------------------------------------------------- */
+.motion > .notice { margin: 0; }
+.motion > .split > :only-child { grid-column: 1 / -1; }
+
+/* --- Web ------------------------------------------------------------------------------------------ */
+@media (max-width: 640px) { .astryx-setup .astryx-setup__intro { margin-bottom: 16px; } }
+
+/* --- Download kit --------------------------------------------------------------------------------- */
+@media (max-width: 600px) {
+  .kit { display: flex; flex-direction: column; gap: 18px; }
+  .kit-card { grid-template: auto auto / minmax(0, 1fr) auto; gap: 2px 12px; padding: 11px 14px; }
+  .kit-card__description { grid-column: 1 / -1; grid-row: 2; }
+  .kit-card__count { grid-column: 2; grid-row: 1; align-self: center; }
+  .kit-packs { gap: 8px; }
+  /* The one thing this page is for stays in reach whatever is being chosen above it. */
+  .kit > .kit-action { position: sticky; bottom: 0; z-index: 2; margin: 0 -16px -16px; padding: 12px 16px calc(12px + env(safe-area-inset-bottom)); border-top: 1px solid var(--line); border-radius: 0 0 var(--radius) var(--radius); background: var(--surface); }
+  /* A list inside a list traps the thumb: on a phone it runs its length. */
+  .plan-list { max-height: none; overflow: visible; }
+}

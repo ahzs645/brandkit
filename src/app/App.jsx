@@ -35,7 +35,7 @@ import { loadExtension } from '../extensions/index.js'
 import { BrandEditor } from './views/BrandEditor.jsx'
 import { NewBrand } from './views/NewBrand.jsx'
 import { ManualSources } from './views/Sources.jsx'
-import { BrandLogo, MenuLogo, Segmented } from './ui.jsx'
+import { BrandLogo, CopyStatus, MenuLogo, Segmented } from './ui.jsx'
 import './views/setup.css'
 import { SectionDirectory } from './SectionDirectory.jsx'
 import { BrandMenu, MoreMenu } from './BrandMenu.jsx'
@@ -44,6 +44,8 @@ import { isSharedView, Shared, SHARED_VIEWS, ShareDialog, SharedMark } from './s
 // The guide pulls in the manual viewer; the manual library pulls in 156 pages' worth of data.
 const Setup = lazy(() => import('./views/Setup.jsx').then(module => ({ default: module.Setup })))
 const Guide = lazy(() => import('./views/Guide.jsx').then((module) => ({ default: module.Guide })))
+const Guidebook = lazy(() => import('./views/Guidebook.jsx').then((module) => ({ default: module.Guidebook })))
+const BrandRules = lazy(() => import('./views/BrandRules.jsx').then((module) => ({ default: module.BrandRules })))
 const Manuals = lazy(() => import('./views/Manuals.jsx').then((module) => ({ default: module.Manuals })))
 const TemplatePrinter = lazy(() => import('./views/TemplatePrinter.jsx').then((module) => ({ default: module.TemplatePrinter })))
 const Documents = lazy(() => import('./views/Documents.jsx').then((module) => ({ default: module.Documents })))
@@ -74,6 +76,8 @@ const VIEWS = [
   { id: 'organization', label: 'Departments' },
   { id: 'patterns', label: 'Patterns' },
   { id: 'imagery', label: 'Imagery' },
+  // What the brand book says beyond the artwork: voice, spacing, partners, grids (brand.guidance).
+  { id: 'rules', label: 'Brand rules' },
   { id: 'templates', label: 'Templates' },
   // Documents holds the client pack too: `pack` is its second part, kept as a view of its own so a
   // link to it still opens there, and shown under the Documents tab.
@@ -90,6 +94,8 @@ const VIEWS = [
   { id: 'printer', label: 'Template Printer' },
   // A brand extension's own tab (UNBC's door signs), named by the extension.
   { id: 'extension', label: 'Extension' },
+  // The whole guide set in a layout of choice (brand.guidebook).
+  { id: 'guidebook', label: 'Guidebook' },
   { id: 'guide', label: 'Guide' },
   { id: 'motion', label: 'Motion' },
   { id: 'kit', label: 'Download kit' }
@@ -97,6 +103,9 @@ const VIEWS = [
 // The workshop's views, in the masthead's ⋯ menu rather than the tabs.
 const OTHER_VIEWS = [{ id: 'brands', label: 'Brands' }, { id: 'brand', label: 'Edit brand' }, { id: 'setup', label: 'Setup' }, { id: 'new', label: 'New brand' }, { id: 'manuals', label: 'Manual library' }]
 const ALL_VIEWS = [...VIEWS, ...OTHER_VIEWS].map((view) => view.id)
+
+// Views with a visible title of their own, which need no other.
+const SELF_TITLED = ['setup']
 
 // A shared link (see ./share.jsx) is read once, on arrival, and kept in the address from then on.
 const SHARED = isSharedView()
@@ -112,7 +121,7 @@ const hasPatterns = (brand) => { try { return patternLibrary(brand).patterns.len
 // Until the brand arrives only the tabs every brand has are shown, so the row does not fill with
 // tabs the brand turns out not to have and then lose them.
 const ALWAYS = ['overview', 'logos', 'colour', 'kit']
-const PRIMARY = [...ALWAYS, 'typography', 'templates', 'guide', 'vehicles', 'clothing', 'devices']
+const PRIMARY = [...ALWAYS, 'typography', 'templates', 'guidebook', 'guide', 'vehicles', 'clothing', 'devices']
 const offers = (view, { brand, motionLink, extensionView, hasProvider, shared = SHARED }) => {
   if (!brand) return ALWAYS.includes(view)
   switch (view) {
@@ -134,6 +143,9 @@ const offers = (view, { brand, motionLink, extensionView, hasProvider, shared = 
     case 'extension': return extensionView !== null
     // Like the brand site's Imagery section: shown when the brand says how it uses pictures.
     case 'imagery': return imageryOf(brand).given
+    // A shared view shows only what the brand has settled on.
+    case 'rules': return !shared || Object.keys(brand.guidance ?? {}).length > 0
+    case 'guidebook': return !shared || Boolean(brand.guidebook)
     case 'typography': return Object.keys(brand.fonts ?? {}).length > 0
     case 'maps': return hasMaps(brand)
     default: return true
@@ -322,7 +334,7 @@ export const App = () => {
       if (notices.length) setError(notices.join(' '))
       // On arrival the address may point into a guide or manual; a later switch of brand starts fresh.
       // A shared link drops anything it does not offer (a revision, a view of the workshop).
-      writeUrl({ brand: next.brand.id, ...(SHARED && { revision: null, view: view === 'overview' ? null : view }) }, { keep: keepView ? ['book', 'page', 'guide', 'template', 'signature', 'study', 'pattern', 'connected', 'builder', 'section', 'find', 'product'] : [] })
+      writeUrl({ brand: next.brand.id, ...(SHARED && { revision: null, view: view === 'overview' ? null : view }) }, { keep: keepView ? ['book', 'page', 'guide', 'template', 'signature', 'study', 'pattern', 'connected', 'builder', 'section', 'find', 'product', 'topic'] : [] })
       if (!SHARED) try { localStorage.setItem('brandkit:last', next.brand.id) } catch { /* fine */ }
     } catch (problem) {
       setError(problem.message)
@@ -453,7 +465,8 @@ export const App = () => {
     observer.observe(row)
     row.addEventListener('scroll', edges, { passive: true })
     return () => { observer.disconnect(); row.removeEventListener('scroll', edges) }
-  }, [view, brand?.id])
+    // motionLink: the Motion tab joins the row once the brand's motion library is known.
+  }, [view, brand?.id, motionLink])
   const providers = brandIds.filter((id) => devSession() || !offered.some((entry) => entry.id === id))
   const hasProvider = providers.some((id) => id !== brand?.id)
   const available = useMemo(() => new Set(TABS.map((entry) => entry.id).filter((id) => offers(id, { brand, motionLink, extensionView, hasProvider }))), [brand, motionLink, extensionView, hasProvider])
@@ -598,6 +611,11 @@ export const App = () => {
   const directory = SHARED ? entries : [...entries, ...OTHER_VIEWS]
   const activeSection = entries.find((entry) => entry.id === view)?.within ?? view
   const primary = directory.filter((entry) => !entry.within && (PRIMARY.includes(entry.id) || entry.id === activeSection))
+  // The page's own title, for the tab, bookmarks and history; views that head themselves keep theirs.
+  const title = directory.find((entry) => entry.id === view)?.label ?? 'Overview'
+  useEffect(() => {
+    if (brand) document.title = `${title} · ${brand.name} · ${SHARED ? 'brand centre' : 'brandkit'}`
+  }, [title, brand?.name])
   const changed = useMemo(() => base && current?.original && JSON.stringify(base) !== JSON.stringify(current.original), [base, current?.original])
 
   return (
@@ -671,6 +689,8 @@ export const App = () => {
       </p>}
       {error && <p className="notice notice--error" role="alert">{error}</p>}
 
+      <CopyStatus />
+
       <main className="main">
         {inspecting && <div className="setup-return">
           <button type="button" className="button button--quiet" onClick={() => go(inspecting.origin.view, inspecting.origin)}>← Back to {inspecting.label}</button>
@@ -679,7 +699,8 @@ export const App = () => {
         </div>}
         {!brand ? !error && !progress && <p className="muted">Loading…</p> : (
           <Suspense fallback={<p className="muted">Loading…</p>}>
-            {view === 'overview' && <Overview key={brand.id} brand={brand} base={base} fonts={fonts} source={source} revision={activeRevision} onRevision={chooseRevision} openManual={openManual}
+            {!SELF_TITLED.includes(view) && <h1 className="visually-hidden">{brand.name}: {title}</h1>}
+            {view === 'overview' && <Overview key={brand.id} brand={brand} base={base} fonts={fonts} source={source} revision={activeRevision} onRevision={chooseRevision} openManual={openManual} go={go}
               openFleet={!SHARED && available.has('vehicles') && (hasProvinceFleet(brand) || brand.id==='northwind') ? () => inspect(pickupExample) : null} />}
             {view === 'revisions' && <Revisions key={brand.id} base={base} fonts={fonts} active={activeRevision} onRevision={chooseRevision} />}
             {view === 'colour' && <Colour brand={brand} />}
@@ -721,10 +742,12 @@ export const App = () => {
             {view === 'documents' && available.has('documents') && <Documents key={brand.id} brand={brand} fonts={fonts} source={source} />}
             {view === 'pack' && available.has('pack') && <ClientPack onBrands={() => go('brands')} key={brand.id} brand={brand} fonts={fonts} brands={providers.map((id) => ({ id, name: brandName(id) }))} loadBrand={loadBrand} />}
             {view === 'guide' && <Guide entries={entries} openComponent={inspect} setup={SHARED ? null : () => openSetup()} key={brand.id} brand={brand} fonts={fonts} openManual={openManual} />}
+            {view === 'rules' && available.has('rules') && <BrandRules key={brand.id} brand={brand} fonts={fonts} onSave={saveSetup} initialTopic={params().get('topic')} onTopic={(id) => writeUrl({ topic: id })} />}
+            {view === 'guidebook' && available.has('guidebook') && <Guidebook key={brand.id} brand={brand} fonts={fonts} onSave={saveSetup} onRules={SHARED ? null : () => go('rules')} />}
             {view === 'motion' && <Motion key={brand.id} brand={brand} source={source} initialStudy={params().get('study')} onSelect={(id) => writeUrl({ study: id })} />}
             {view === 'kit' && <Kit brand={brand} fonts={fonts} source={source} />}
             {view === 'setup' && !SHARED && <Setup brand={brand} fonts={fonts} entries={entries} go={go} open={inspect} read={(book, page) => go('guide', { book, page })} saveBrand={saveSetup} />}
-            {view === 'brand' && <BrandEditor setup={() => openSetup()} brand={base} onChange={update} onSave={save} saved={Boolean(saved[brand.id]) && !changed}
+            {view === 'brand' && <BrandEditor setup={() => openSetup()} brand={base} fonts={fonts} onChange={update} onSave={save} saved={Boolean(saved[brand.id]) && !changed}
               canReset={changed} onReset={() => setCurrent((state) => ({ ...state, brand: structuredClone(state.original) }))} />}
             {view === 'new' && <NewBrand fonts={libraryFonts} existing={brandIds} onCreate={create} />}
             {view === 'manuals' && <Manuals fonts={fonts} inspect={inspect} openStudy={available.has('vehicles') ? openStudy : null} brand={brand} openBuilt={openBuilt} brandIndex={brandIndex} />}

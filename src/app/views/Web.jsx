@@ -9,7 +9,7 @@ import { hasWebPage, webComponentDocument, webComponents, webPage, webStylesheet
 import { AstryxSetup } from './AstryxSetup.jsx'
 import { download } from '../../export/render.js'
 import { readAffiliation } from '../affiliation.js'
-import { Field, Segmented, Select } from '../ui.jsx'
+import { Field, PageNav, Segmented, Select } from '../ui.jsx'
 import { DepartmentSelect } from './Signatures.jsx'
 
 const WIDTHS = { desktop: 1280, phone: 390 }
@@ -73,6 +73,10 @@ const Copy = ({ label, text }) => {
 }
 
 export const Web = (props) => <div className="view">
+  <PageNav items={[
+    { id: 'web-theme', label: 'Theme' }, { id: 'web-setup', label: 'Set up' }, { id: 'web-tokens', label: 'Tokens' }, { id: 'web-contrast', label: 'Contrast' }, { id: 'web-files', label: 'Files' },
+    hasWebPage(props.brand) && { id: 'web-components', label: 'Website components' }
+  ].filter(Boolean)} />
   <AstryxSetup brand={props.brand} />
   {hasWebPage(props.brand) && <BrandWebPage {...props} />}
 </div>
@@ -95,7 +99,7 @@ const BrandWebPage = ({ brand, fonts, source }) => {
     try { download(new Blob([make(await embedFonts(brand, source))], { type: 'text/html' }), name) } catch (problem) { setError(problem.message) } finally { setBusy('') }
   }
   return <div className="view">
-    <section className="panel">
+    <section id="web-components" className="panel panel--anchor">
       <div className="panel__head"><h2>Website components</h2></div>
       <div className="web-toolbar">
         {brand.departments?.items?.length > 0 && <DepartmentSelect brand={brand} value={preset?.id ?? ''} onChange={(id) => setDepartment(brand.departments.items.find((item) => item.id === id)?.values?.[field] ?? '')} />}

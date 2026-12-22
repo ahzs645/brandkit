@@ -6,13 +6,12 @@
 import { Suspense, lazy, useMemo, useState } from 'react'
 import { MAP_SLOTS, defaultMapTheme, mapColour, mapIconMarkup, mapIconSvg, mapIcons, mapMarkerSvg, mapPreviewSvg, mapThemeModule, mapThemes, mapTokens, themeMapStyle } from '../../engine/maps.js'
 import { download } from '../../export/render.js'
-import { Segmented } from '../ui.jsx'
+import { copyText as copy, Segmented } from '../ui.jsx'
 import './maps.css'
 
 // geo-toolkit's MapLibre map, fetched only when the live map is opened.
 const LiveMap = lazy(() => import('./LiveMap.jsx'))
 
-const copy = (text) => navigator.clipboard?.writeText(text)
 const json = (value) => `${JSON.stringify(value, null, 2)}\n`
 
 const Swatch = ({ value, label, note }) => (
@@ -52,6 +51,10 @@ export const Maps = ({ brand }) => {
     } finally { setBusy(false) }
   }
 
+  const swatches = <div className="map-swatches">
+    {MAP_SLOTS.map((slot) => <Swatch key={slot.key} value={theme.colours[slot.key]} label={slot.label} note={theme.colours[slot.key] === undefined ? 'Not set' : slot.use} />)}
+  </div>
+
   return (
     <div className="view maps-view">
       <section className="panel">
@@ -63,12 +66,7 @@ export const Maps = ({ brand }) => {
               {maps.note}
             </p>
           </div>
-          <div className="documents-actions">
-            <button type="button" className="button button--quiet" onClick={() => download(json(mapTokens({ brand })), `${brand.id}-map-themes.json`)}>↓ Themes JSON</button>
-            <button type="button" className="button button--quiet" onClick={() => download(mapThemeModule({ brand }), `${brand.id}-maplibre-theme.js`)}>↓ MapLibre module</button>
-          </div>
         </div>
-        {maps.status && <p className="notice">{maps.status}</p>}
       </section>
 
       <section className="panel" aria-labelledby="map-theme-shown">
@@ -92,13 +90,12 @@ export const Maps = ({ brand }) => {
         </div>}
         {shown === 'live' && maps.basemap?.style
           ? <Suspense fallback={<div className="map-live map-live--loading">Loading the map…</div>}><LiveMap brand={brand} themeId={theme.id} /></Suspense>
-          : <>
+          : <div className="map-theme">
         {/* Drawn inline so the preview's labels are set in the brand's faces the app has loaded. */}
         <div className="map-preview" dangerouslySetInnerHTML={{ __html: svg }} />
-        </>}
-        <div className="map-swatches">
-          {MAP_SLOTS.map((slot) => <Swatch key={slot.key} value={theme.colours[slot.key]} label={slot.label} note={theme.colours[slot.key] === undefined ? 'Not set' : slot.use} />)}
-        </div>
+        {swatches}
+        </div>}
+        {shown === 'live' && maps.basemap?.style && swatches}
       </section>
 
       {icons.length > 0 && <section className="panel">
@@ -198,6 +195,15 @@ export const Maps = ({ brand }) => {
           {maps.rules.map((rule) => <div key={rule.title}><dt>{rule.title}</dt><dd>{rule.text}</dd></div>)}
         </dl>
       </section>}
+
+      <section className="panel">
+        <div className="panel__head"><h2>Every theme, for a website or a map tool</h2><p className="muted">All the themes above in one file: as plain values, or as a module that recolours a MapLibre map.</p></div>
+        <div className="documents-actions">
+          <button type="button" className="button button--quiet" onClick={() => download(json(mapTokens({ brand })), `${brand.id}-map-themes.json`)}>↓ Themes JSON</button>
+          <button type="button" className="button button--quiet" onClick={() => download(mapThemeModule({ brand }), `${brand.id}-maplibre-theme.js`)}>↓ MapLibre module</button>
+        </div>
+        {maps.status && <p className="notice">{maps.status}</p>}
+      </section>
 
       {maps.basemap?.attribution && <p className="muted footnote">Basemap: {maps.basemap.attribution}</p>}
     </div>

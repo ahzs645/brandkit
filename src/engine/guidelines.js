@@ -299,11 +299,24 @@ export const MISUSE_RULES = [
   { id: 'rotate', label: 'Don’t rotate', text: 'Keep the logo level.', demo: { transform: 'rotate(-14deg)' } }
 ]
 export const MISUSE_IDS = MISUSE_RULES.map((rule) => rule.id)
+/** More faults a brand may list in `logoMisuse`. They are not shown unless it does. */
+export const MORE_MISUSE_RULES = [
+  { id: 'outline', label: 'Don’t outline', text: 'Keep the logo solid; never draw it as an outline.' },
+  { id: 'gradient', label: 'Don’t add a gradient', text: 'Use flat brand colours, never a blend.' },
+  { id: 'low-contrast', label: 'Don’t lose contrast', text: 'Choose a ground the logo stands out from.' },
+  { id: 'busy', label: 'Don’t use busy grounds', text: 'Keep the logo off patterns and detailed pictures.' },
+  { id: 'container', label: 'Don’t box it in', text: 'Never put the logo in a shape it was not drawn with.' },
+  { id: 'flip', label: 'Don’t flip', text: 'Never mirror the logo.' },
+  { id: 'rearrange', label: 'Don’t rearrange', text: 'Keep the parts where they are, at the sizes they are.' },
+  { id: 'retype', label: 'Don’t retype', text: 'Never set the name in a typeface; use the drawn logo.' }
+]
+const EVERY_MISUSE_RULE = [...MISUSE_RULES, ...MORE_MISUSE_RULES]
+export const misuseRule = (id) => EVERY_MISUSE_RULE.find((rule) => rule.id === id)
 
 /** The misuse rules to show, in the brand's order: `brand.logoMisuse` (ids), else all of MISUSE_RULES. */
 export const misuseOf = (brand) => {
-  const ids = list(brand?.logoMisuse).filter((id, index, all) => MISUSE_IDS.includes(id) && all.indexOf(id) === index)
-  return (Array.isArray(brand?.logoMisuse) ? ids : MISUSE_IDS).map((id) => MISUSE_RULES.find((rule) => rule.id === id))
+  const ids = list(brand?.logoMisuse).filter((id, index, all) => misuseRule(id) && all.indexOf(id) === index)
+  return (Array.isArray(brand?.logoMisuse) ? ids : MISUSE_IDS).map(misuseRule)
 }
 
 // --- Type ------------------------------------------------------------------------------------------
@@ -481,7 +494,7 @@ export const guidelineProblems = (brand) => {
     need(Array.isArray(brand.logoMisuse), '`logoMisuse` must be a list of rule ids.')
     const seen = new Set()
     for (const id of list(brand.logoMisuse)) {
-      need(MISUSE_IDS.includes(id), `Logo misuse \`${id}\` is not one of ${MISUSE_IDS.join(', ')}.`)
+      need(misuseRule(id), `Logo misuse \`${id}\` is not one of ${EVERY_MISUSE_RULE.map((rule) => rule.id).join(', ')}.`)
       need(!seen.has(id), `Logo misuse \`${id}\` is listed twice.`)
       seen.add(id)
     }

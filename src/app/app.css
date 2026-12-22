@@ -5,7 +5,7 @@
   --surface: #ffffff;
   --ink: #16181c;
   --ink-muted: #545a62;
-  --ink-faint: #7d838b;
+  --ink-faint: #636971;   /* 4.5:1 on the page, a panel and a track alike */
   --hover: #eef0f2;
   --mid: #e2e5e9;
   --track: #e7e9ec;
@@ -44,7 +44,7 @@
     --surface: #181b20;
     --ink: #eceef1;
     --ink-muted: #b0b6be;
-    --ink-faint: #858c95;
+    --ink-faint: #8f969f;
     --hover: #22262c;
     --mid: #2a2f36;
     --track: #262a31;
@@ -52,6 +52,11 @@
     --segment-shadow: 0 1px 2px rgba(0, 0, 0, 0.4);
     color-scheme: dark;
   }
+}
+/* Under a finger: small buttons and chips grow, and what is typed is 16px, below which iOS Safari
+   zooms the page in on every field and leaves it there. */
+@media (pointer: coarse) {
+  :root { --control-h-sm: 36px; --control-font: 16px; }
 }
 
 * { box-sizing: border-box; }
@@ -212,6 +217,13 @@ img { max-width: 100%; }
   .documents-preview { position: static; }
   .documents-actions .button { white-space: normal; }
 }
+@media (max-width: 640px) {
+  /* A document's main download is the full width at the top of its actions; the rest share a row. */
+  .documents-head { display: grid; gap: 12px; }
+  .documents-head .documents-actions > * { flex: 1 1 auto; }
+  .documents-head .documents-actions > .button:not(.button--quiet) { order: -1; flex-basis: 100%; min-height: var(--control-h-lg); }
+  .documents-head .ui-menu > .button { width: 100%; }
+}
 .field--inline { grid-template-columns: 90px 1fr; align-items: center; }
 .chips { display: flex; gap: 6px; flex-wrap: wrap; }
 .chip { width: var(--control-h-sm); height: var(--control-h-sm); border-radius: 50%; border: 1px solid var(--line); cursor: pointer; padding: 0; }
@@ -220,6 +232,7 @@ img { max-width: 100%; }
 .stage-panel .toolbar select { min-width: 150px; }
 .downloads { display: inline-flex; gap: 6px; flex-wrap: wrap; align-items: center; }
 .downloads__error { color: #c0362c; font-size: 12.5px; }
+.notice a { color: inherit; }
 .notice { padding: 10px 14px; border-radius: var(--radius-sm); background: var(--track); color: var(--ink); font-size: 13.5px; }
 .notice--error { background: #fde4e1; color: #7a1c13; }
 .row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
@@ -444,6 +457,9 @@ img { max-width: 100%; }
 .new-brand { grid-template-columns: minmax(300px, 420px) minmax(0, 1fr); align-items: start; }
 .new-brand__form { display: grid; gap: 14px; }
 .new-brand__form h2 { margin: 0; }
+/* A phone's form and preview take turns; the logo and a card stay above the form as it is filled in. */
+.new-brand__peek { position: sticky; top: var(--masthead-h); z-index: 4; display: flex; align-items: center; justify-content: center; gap: 16px; margin-inline: -16px; padding: 10px 16px; border: 0; border-block: 1px solid var(--line); background: var(--track); cursor: zoom-in; }
+.new-brand__peek img { min-width: 0; width: auto; height: auto; max-height: 76px; max-width: 45%; }
 .new-brand__form p { margin: 0; font-size: 13.5px; }
 .new-brand__preview { position: sticky; top: calc(var(--masthead-h, 116px) + 12px); display: grid; gap: 14px; }
 .new-brand__apps { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; align-items: start; }
@@ -790,13 +806,27 @@ a.sources__item:hover { border-color: var(--ink-faint); }
 .printer__pdf { justify-self: start; }
 @media (max-width: 900px) { .printer__layout { grid-template-columns: minmax(0, 1fr); } .printer__stage { position: static; } }
 @media (max-width: 640px) { .printer__controls > * { flex: 1 1 auto; } .printer__controls > .field { max-width: none; } .printer__faces { gap: 12px; padding: 16px 8px; } .printer__face { flex-basis: calc(50% - 6px); } .printer__pdf { justify-self: stretch; } }
+/* On a phone the cards stay under the masthead, small enough to type below, so each name is seen on
+   the card as it is filled in. */
+@media (max-width: 640px) {
+  .printer__controls > .field { flex: 1 1 100%; }
+  .printer__stage { position: sticky; top: calc(var(--masthead-h) + 6px); z-index: 4; padding: 10px; gap: 8px; box-shadow: 0 6px 18px rgba(0, 0, 0, 0.08); }
+  .printer__faces { gap: 14px; padding: 10px; flex-wrap: nowrap; }
+  .printer__face { flex: 0 1 auto; gap: 4px; }
+  .printer__card { width: auto; height: auto; max-width: 100%; }
+  .printer__face .link { padding: 6px 0 6px 12px; }
+  .printer__fill :is(input, textarea, button) { scroll-margin-top: calc(var(--masthead-h) + 260px); }
+}
 /* Departments' reference: the sizing rules, then the related brands. */
 .organization-reference * + h2 { margin-top: 18px; }
 
 /* Brands: what is built in, kept in this browser, and offered by catalogs. */
 .brand-library__list { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--track); }
 .brand-library__row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; padding: 12px 0; border-bottom: 1px solid var(--track); }
-.brand-library__row > div:first-child { min-width: 0; flex: 1 1 260px; }
+.brand-library__logo { flex: 0 0 96px; display: grid; place-items: center start; min-height: 40px; overflow: hidden; }
+.brand-library__logo .menu-logo { max-width: 100%; }
+.brand-library__logo .menu-logo__art { max-width: 100%; height: auto; width: calc(var(--logo-h) * 8); max-height: var(--logo-h); }
+.brand-library__row > :is(div:first-child, .brand-library__logo + div) { min-width: 0; flex: 1 1 260px; }
 .brand-library__row .badge { margin-left: 8px; }
 .brand-library__meta { display: block; font-size: 12.5px; margin-top: 2px; overflow-wrap: anywhere; }
 .brand-library__about { display: block; font-size: 13px; margin-top: 4px; }
@@ -816,6 +846,20 @@ a.sources__item:hover { border-color: var(--ink-faint); }
 .drop-overlay__panel strong { font-size: 18px; }
 .brand-library__dropzone { display: grid; gap: 4px; justify-items: start; margin: 10px 0 6px; padding: 18px 20px; border: 2px dashed var(--track); border-radius: 12px; }
 .brand-library__dropzone p { margin: 0; }
+.brand-library__head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 24px; }
+.brand-library__head :is(h2, p) { margin: 0; }
+.brand-library__head h2 { margin-bottom: 6px; }
+.brand-library__usage .link { text-align: left; }
+/* Nothing can be dragged onto a phone. */
+@media (hover: none) and (pointer: coarse) { .brand-library__drag { display: none; } }
+@media (max-width: 600px) {
+  .brand-library__head .button, .brand-library__form .button { width: 100%; }
+  .brand-library__form input { flex: 1 1 100%; }
+  .brand-library__row { flex-wrap: nowrap; align-items: flex-start; }
+  .brand-library__row > :is(div:first-child, .brand-library__logo + div) { flex-basis: 0; }
+  .brand-library__logo { flex-basis: 64px; }
+  .brand-library__actions { flex-direction: column; align-items: stretch; flex: none; }
+}
 
 /* A linked name in running text takes the text's ink, not the browser's blue. */
 .related-marks { margin: 0; }
@@ -950,6 +994,15 @@ a.sources__item:hover { border-color: var(--ink-faint); }
 .documents-gallery__head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; margin: 0 0 10px; }
 .documents-gallery__head h3 { margin: 0; }
 .documents-gallery__list { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 176px)); gap: 12px; }
+/* With only the few standard documents, each is a small page beside its words, so the document
+   itself starts on the first screen. */
+@media (min-width: 851px) {
+  .documents-gallery__list--rows { grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); }
+  .documents-gallery__list--rows .documents-gallery__item { grid-template: 'thumb label' auto 'thumb description' 1fr / 64px minmax(0, 1fr); gap: 2px 12px; }
+  .documents-gallery__list--rows .pdf-thumb { grid-area: thumb; }
+  .documents-gallery__list--rows .documents-gallery__label { grid-area: label; }
+  .documents-gallery__list--rows .documents-gallery__description { grid-area: description; -webkit-line-clamp: 4; }
+}
 .documents-gallery__item { display: grid; grid-template-rows: auto auto 1fr; align-content: start; gap: 6px; min-width: 0; padding: 8px; border: 0; border-radius: 10px; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
 .documents-gallery__item:hover:not(:disabled) { background: var(--hover, #eef0f2); }
 .documents-gallery__item[aria-pressed='true'] { background: var(--track, #e8eaed); }
@@ -995,6 +1048,20 @@ a.sources__item:hover { border-color: var(--ink-faint); }
 .editor-sections label { display: flex; align-items: center; min-height: 44px; gap: 10px; padding: 8px 12px; border-radius: var(--radius-sm); border: 1px solid var(--line); cursor: pointer; }
 .editor-sections label:has(:checked) { background: var(--page); }
 .editor-sections input { width: 17px; height: 17px; }
+/* The colours as they look in use: a row of the brand's own designs above the swatches, which on a
+   phone stays under the masthead while the swatches scroll beneath it. */
+.editor-sample { display: flex; align-items: center; gap: 12px; margin: 0 0 14px; padding: 14px; overflow: hidden; border-radius: var(--radius-sm); background: var(--track); }
+.editor-sample img { flex: 0 1 auto; min-width: 0; width: auto; height: auto; max-width: 260px; max-height: 150px; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.14); }
+.editor-save { position: sticky; bottom: calc(10px + env(safe-area-inset-bottom)); z-index: 5; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; padding: 10px 10px 10px 18px; border: 1px solid var(--line); border-radius: var(--radius); background: color-mix(in srgb, var(--surface) 92%, transparent); backdrop-filter: blur(12px); box-shadow: 0 10px 30px rgba(0, 0, 0, 0.14); font-size: 13.5px; }
+.editor-save .row { margin: 0; }
+@media (max-width: 760px) {
+  .editor-sample { position: sticky; top: calc(var(--masthead-h) + 6px); z-index: 4; gap: 8px; padding: 10px; }
+  .editor-sample img { max-width: 34%; max-height: 92px; }
+  .editor-save { padding: 10px; }
+  .editor-save > span { flex: 1 1 100%; padding-inline: 4px; }
+  .editor-save .row { width: 100%; flex-wrap: nowrap; }
+  .editor-save .button { flex: 1 1 auto; }
+}
 @media (max-width: 600px) {
   .sections-row .tabs button:not([aria-current]) { display: none; }
   .sections-row .tabs:not(:has([aria-current])) button:first-child { display: block; }
