@@ -3,6 +3,7 @@ import { apparelDesigns } from '../mockups/apparel-design.js'
 import { brandMockups } from '../mockups/device-project.js'
 import { apparelExamples, vehicleExamples, deviceExamples } from '../mockups/examples.js'
 import { VEHICLE_MODELS, vehicleModel } from '../mockups/vehicle-models.js'
+import { vehicleModels } from '../mockups/brand-vehicles.js'
 import { hasProvinceFleet } from '../engine/workspace-sections.js'
 import { FREIGHT } from '../mockups/freight.js'
 import { provinceFleet } from '../mockups/province-fleet.js'
@@ -53,6 +54,19 @@ export const guideExamples = (brand, fonts, entries) => {
         detail: design.description || model?.label || design.preset,
         task: 'configure'
       })
+    }
+    // The brand's own vehicles, unmarked, unless a design already shows one.
+    if (view === 'vehicles') {
+      for (const spec of vehicleModels(brand)) {
+        const model = vehicleModel(spec.id)
+        if (!model?.own || supplied.some((design) => design.model === spec.id)) continue
+        const picture = brand.assets?.[spec.thumbnail]
+        examples.push({
+          view, group, id: 'vehicle-' + spec.id, label: spec.label, detail: spec.note || `${brand.name}’s own vehicle`, task: 'configure',
+          design: { id: 'vehicle-' + spec.id, label: spec.label, model: spec.id, paint: spec.colour },
+          preview: picture ? `data:image/${/\.png$/i.test(spec.thumbnail) ? 'png' : /\.jpe?g$/i.test(spec.thumbnail) ? 'jpeg' : 'webp'};base64,${picture}` : model.thumbnail
+        })
+      }
     }
     // The Province's fleet carries its own markings, so no other brand lists it.
     if (view === 'vehicles' && hasProvinceFleet(brand)) {

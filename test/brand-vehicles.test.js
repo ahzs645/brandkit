@@ -12,6 +12,7 @@ import { VEHICLE_MODELS, lengthOf, vehicleModel } from '../src/mockups/vehicle-m
 import { liveryProblems } from '../src/mockups/vehicle-livery.js'
 import { guessMaterials, readGlb } from '../src/mockups/glb-file.js'
 import { HITCH_LIMIT, RIG_VIEWS, matchRigView, otherSide, partTurns, pivotX, poseRig, rigCorners, turnPart, wrapAngle } from '../src/mockups/rig-pose.js'
+import { liveryProject } from '../src/mockups/vehicle-livery.js'
 import { planKit } from '../src/engine/kit.js'
 import { sectionEnabled } from '../src/engine/workspace-sections.js'
 import { validateBrand } from '../src/engine/brand.js'
@@ -119,6 +120,15 @@ test('a design can use the brand’s own vehicle, which then cannot be removed',
   assert.deepEqual(liveryProblems(brand), [])
   assert.match(liveryProblems({ ...northwind, vehicles: { liveries: [livery] } }).join(' '), /neither brandkit’s nor the brand’s own/)
   assert.throws(() => withoutBrandVehicle(brand, 'depot-van'), /Depot design/)
+})
+
+test('a design on a vehicle without a left panel opens on one it has', () => {
+  const box = { ...tram, id: 'box', areas: { rear: { label: 'Doors', x: 0, y: 1.2, width: 1.6, height: 1.4 } } }
+  const brand = brandWith(box)
+  openVehiclesOf(brand)
+  const { area, placements } = liveryProject(brand, { id: 'x', label: 'X', model: 'box' })
+  assert.equal(area, 'rear')
+  assert.deepEqual(Object.keys(placements), ['rear'])
 })
 
 test('vehicles are added, changed and removed with their files', () => {

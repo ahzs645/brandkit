@@ -130,11 +130,13 @@ try {
   await page.getByRole('button', { name: '2D views', exact: true }).click()
   await page.getByRole('group', { name: 'Garment view' }).getByRole('button', { name: 'Front', exact: true }).click()
   await settled()
-  const frontPixels = await page.locator('.apparel-stage canvas').evaluate((canvas) => canvas.toDataURL())
+  // As shown: a WebGL canvas reads back blank once its frame has been drawn.
+  const pixels = async () => (await page.locator('.apparel-stage canvas').screenshot()).toString('base64')
+  const frontPixels = await pixels()
   await page.screenshot({ path: `${screenshotDir}/apparel-orthographic-front.png`, fullPage: true })
   await page.getByRole('group', { name: 'Garment view' }).getByRole('button', { name: 'Back', exact: true }).click()
   await settled()
-  assert.notEqual(await page.locator('.apparel-stage canvas').evaluate((canvas) => canvas.toDataURL()), frontPixels, 'front and back use different views of the mesh')
+  assert.ok(await pixels() !== frontPixels, 'front and back use different views of the mesh')
   await page.screenshot({ path: `${screenshotDir}/apparel-orthographic-back.png`, fullPage: true })
 
   await page.getByRole('button', { name: '3D', exact: true }).click()

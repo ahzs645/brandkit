@@ -138,7 +138,7 @@ export const liveryProject = (brand, livery, { logos = [], fleet = { tagline: ''
   } : base
   const placements = {}
   for (const [area, { u, v, width, rotation }] of Object.entries(livery.placements ?? {})) if (Object.hasOwn(areas, area)) placements[area] = { u, v, width, rotation }
-  const area = livery.area ?? Object.keys(placements)[0] ?? 'left'
+  const area = livery.area ?? Object.keys(placements)[0] ?? (Object.hasOwn(areas, 'left') ? 'left' : Object.keys(areas)[0])
   placements[area] ??= clampPlacement({ u: 0, v: 0, width: 1.1, rotation: 0 }, area, 3, areas)
   return {
     schema: SCHEMA, model: livery.model, paint: resolve(brand, livery.paint ?? '#ffffff') ?? '#ffffff', area,

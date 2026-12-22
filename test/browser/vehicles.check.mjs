@@ -28,7 +28,9 @@ if (only) for (const id of only) {
 }
 const models = Object.keys(VEHICLE_MODELS).filter((id) => !VEHICLE_MODELS[id].legacy && (!only || only.includes(id)))
 assert.ok(models.length, 'VEHICLES must select at least one known model')
-let server, browser, context, page
+let server
+const browsers = []
+let lastPage
 const failures = []
 const errors = []
 const checked = []
@@ -38,34 +40,36 @@ try {
   const base = process.env.BASE_URL ?? server.resolvedUrls.local[0]
   const url = new URL(base)
   url.searchParams.set('brand', 'northwind'); url.searchParams.set('view', 'vehicles')
-  browser = process.env.CDP_URL
-    ? await chromium.connectOverCDP(process.env.CDP_URL)
-    : await chromium.launch({ ...(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {}), args })
-  context = await browser.newContext({ viewport: { width: 1440, height: 1000 } })
-  context.setDefaultTimeout(90000)
-  page = await context.newPage()
-  page.on('pageerror', (error) => errors.push(error.message))
-  await page.goto(url.href)
-  const stage = page.locator('.vehicle-stage')
-  const ready = async () => { await page.waitForFunction(() => {
-    const save = [...document.querySelectorAll('.vehicles__files button')].find((button) => button.textContent === 'Save mockup')
-    const element = document.querySelector('.vehicle-stage')
-    return Boolean(element?.dataset.preview === 'model' && ['webgl', 'software3d'].includes(element.dataset.renderer) && element.querySelector('canvas') && save && !save.disabled)
-  }, null, { timeout: 180000 }); await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))) }
-  const choose = async (label, option) => {
-    const combobox = page.getByRole('combobox', { name: label, exact: true })
-    if (await combobox.count()) {
-      await combobox.click()
-      await page.getByRole('option', { name: option, exact: true }).click()
-    } else await page.getByRole('group', { name: label, exact: true }).getByRole('button', { name: option, exact: true }).click()
-  }
-  const task = (id) => page.locator(`#vehicle-tab-${id}`).click()
-  const waitLanded = (area) => page.waitForFunction((id) => document.querySelector('.vehicle-stage')?.dataset.activeArea === id, area, { timeout: 60000 })
-  await ready()
-  const renderer = await stage.getAttribute('data-renderer')
-  if (expectedRenderer) assert.equal(renderer, expectedRenderer)
-  await page.getByText('Vehicle library', { exact: true }).click()
-  for (const id of models) {
+  const launch = () => process.env.CDP_URL
+    ? chromium.connectOverCDP(process.env.CDP_URL)
+    : chromium.launch({ ...(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {}), args })
+  // One mockup per vehicle: it holds 32 artwork layers, fewer than all these vehicles need together.
+  const check = async (browser, id) => {
+    const context = await browser.newContext({ viewport: { width: 1440, height: 1000 } })
+    context.setDefaultTimeout(90000)
+    const page = await context.newPage()
+    lastPage = page
+    page.on('pageerror', (error) => errors.push(error.message))
+    await page.goto(url.href)
+    const stage = page.locator('.vehicle-stage')
+    const ready = async () => { await page.waitForFunction(() => {
+      const save = [...document.querySelectorAll('.vehicles__files button')].find((button) => button.textContent === 'Save mockup')
+      const element = document.querySelector('.vehicle-stage')
+      return Boolean(element?.dataset.preview === 'model' && ['webgl', 'software3d'].includes(element.dataset.renderer) && element.querySelector('canvas') && save && !save.disabled)
+    }, null, { timeout: 180000 }); await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))) }
+    const choose = async (label, option) => {
+      const combobox = page.getByRole('combobox', { name: label, exact: true })
+      if (await combobox.count()) {
+        await combobox.click()
+        await page.getByRole('option', { name: option, exact: true }).click()
+      } else await page.getByRole('group', { name: label, exact: true }).getByRole('button', { name: option, exact: true }).click()
+    }
+    const task = (id) => page.locator(`#vehicle-tab-${id}`).click()
+    const waitLanded = (area) => page.waitForFunction((id) => document.querySelector('.vehicle-stage')?.dataset.activeArea === id, area, { timeout: 20000 })
+    await ready()
+    const renderer = await stage.getAttribute('data-renderer')
+    if (expectedRenderer) assert.equal(renderer, expectedRenderer)
+    await page.getByText('Vehicle library', { exact: true }).click()
     const label = VEHICLE_MODELS[id].label
     await task('product')
     await page.getByRole('button', { name: `Choose ${label}`, exact: true }).click()
@@ -83,7 +87,7 @@ try {
       try { await waitLanded(area) } catch { failures.push(`${id}: ${area} found no painted body`) }
       const landed = (await stage.getAttribute('data-active-area')) === area
       surfaces.push({ area, label: spec.label, landed })
-      console.log(`${id}: ${landed ? 'PASS' : 'FAIL'} ${area}`)
+      console.log(`${id}: ${landed ? 'PASS' : 'FAIL'} ${area}${landed ? '' : ` — ${await page.locator('.vehicle-stage__status').textContent({ timeout: 1000 }).catch(() => 'no status')}`}`)
     }
     await task('configure')
     const wraps = []
@@ -100,17 +104,24 @@ try {
     await choose('Wrap coverage', 'None')
     await page.waitForFunction(() => Number(document.querySelector('.vehicle-stage')?.dataset.wraps) === 0)
     checked.push({ model: id, renderer: await stage.getAttribute('data-renderer'), source: VEHICLE_MODELS[id].source, sha256: VEHICLE_MODELS[id].sha256, surfaces, wraps })
+    await context.close()
   }
+  const waiting = [...models]
+  await Promise.all(Array.from({ length: Number(process.env.WORKERS ?? 3) }, async () => {
+    // Its own browser each: pages in one browser share a single graphics process.
+    const browser = await launch()
+    browsers.push(browser)
+    while (waiting.length) await check(browser, waiting.shift())
+  }))
   assert.deepEqual(errors, [], `page errors: ${errors.join(' | ')}`)
   assert.deepEqual(failures, [], failures.join('\n'))
   console.log(`Vehicles: ${models.length} checked. Screenshots in ${screenshotDir}`)
 } catch (error) {
   failures.push(error.message)
-  if (page) await page.screenshot({ path: resolve(screenshotDir, 'failure.png'), fullPage: true }).catch(() => {})
+  if (lastPage && !lastPage.isClosed()) await lastPage.screenshot({ path: resolve(screenshotDir, 'failure.png'), fullPage: true }).catch(() => {})
   throw error
 } finally {
   writeFileSync(resolve(screenshotDir, 'results.json'), JSON.stringify({ expectedRenderer, qualification: 'UI source-model checks; software3d results do not establish WebGL lighting or GPU performance', checked, failures, pageErrors: errors }, null, 2))
-  await context?.close()
-  await browser?.close()
+  await Promise.all(browsers.map((browser) => browser.close()))
   if (server) await new Promise((done) => server.httpServer.close(done))
 }
