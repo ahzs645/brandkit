@@ -130,3 +130,24 @@ export const apparelPlacement = (project, layer) => {
   return { surface: area.surface, x: area.x + layer.xMm, y: area.y + layer.yMm, width: layer.widthMm, height: layer.widthMm / layer.aspect, rotation: layer.rotation }
 }
 export const copyApparelLayer = (layer) => ({ ...layer, id: apparelLayerId(), name: `${layer.name.slice(0, 70)} copy`, locked: false })
+
+/** The four sides as they are drawn flat: out of the paper, along it and up it. */
+export const APPAREL_SIDES = Object.freeze({
+  front: { n: [0, 0, 1], u: [1, 0, 0], v: [0, 1, 0] },
+  back: { n: [0, 0, -1], u: [-1, 0, 0], v: [0, 1, 0] },
+  left: { n: [1, 0, 0], u: [0, 0, -1], v: [0, 1, 0] },
+  right: { n: [-1, 0, 0], u: [0, 0, 1], v: [0, 1, 0] }
+})
+
+// --- The same places in the vector stage's terms: metres, turned the usual way ------------------
+
+export const apparelPlacementOf = (layer) => ({ u: layer.xMm / 1000, v: -layer.yMm / 1000, width: layer.widthMm / 1000, rotation: -layer.rotation })
+export const apparelLayerFrom = ({ u, v, width, rotation }) => ({ xMm: u * 1000, yMm: -v * 1000, widthMm: width * 1000, rotation: -rotation })
+
+/** Each decoration area as a flat frame on the garment, like the vehicles' panels. */
+export const apparelFrames = (project, { scale } = APPAREL_SIZES[project.size]) => Object.fromEntries(Object.entries(apparelAreas(project.product)).map(([id, area]) => {
+  const { n, u, v } = APPAREL_SIDES[area.surface.split('-')[0]]
+  const height = APPAREL_PRODUCTS[project.product].asset.height * scale / 1000
+  const across = area.x / 1000
+  return [id, { label: area.label, origin: [u[0] * across, height - area.y / 1000, u[2] * across + (area.surface.endsWith('sleeve') ? 0.02 * scale : 0)], uAxis: u, vAxis: v, normal: n, width: area.width / 1000, height: area.height / 1000 }]
+}))

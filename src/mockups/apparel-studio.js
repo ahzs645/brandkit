@@ -2,6 +2,8 @@ import * as THREE from 'three'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
 import { loadApparelGarment, configureApparelGarment, projectApparelDecal, disposeApparelGarment } from './apparel-garment.js'
+import { noMotion, playSwing, swingPose } from './vector-view.js'
+import { boxPoints, distanceFor } from './camera-views.js'
 import { APPAREL_PRODUCTS, apparelLayerStatus, apparelViewFor } from './apparel-layout.js'
 import { apparelReviewSvg } from './apparel-review-sheet.js'
 import { createModelPreviewRenderer } from './model-preview.js'
@@ -23,6 +25,7 @@ const logoImage = async (svg) => {
 /** Demand-rendered 3D and orthographic cameras share one imported garment and the
  * same projected logo meshes. The software renderer uses that exact scene too. */
 export const createApparelStudio = ({ container, onStatus, onReady, backdropFor }) => {
+  let entries = [], endSwing = null
   let disposed = false, renderFrame = 0, token = 0, current = null, garment = null, lastView = '', ready = false, exporting = false
   let renderer, environment
   const images = new Map(), decals = new THREE.Group()
@@ -105,6 +108,7 @@ export const createApparelStudio = ({ container, onStatus, onReady, backdropFor 
     camera.updateMatrixWorld(true)
   }
   const setView = (view = current?.view ?? 'angle', mode = current?.mode ?? '3d') => {
+    endSwing?.()
     // ResizeObserver may fire while the GLB is still loading. Never cache a
     // camera position until the selected garment has bounds to frame.
     if (!garment) return
@@ -175,6 +179,7 @@ export const createApparelStudio = ({ container, onStatus, onReady, backdropFor 
   const update = async (project, logos) => {
     if (exporting || disposed) return
     const request = ++token
+    entries = logos
     current = project; ready = false; container.dataset.ready = 'false'; onReady?.(false)
     applyBackdrop(project.backdrop)
     try {
@@ -246,11 +251,54 @@ export const createApparelStudio = ({ container, onStatus, onReady, backdropFor 
     }
     return apparelReviewSvg(current, { brandName, views })
   }
+  /** The flat vector drawing: see apparel-drawing.js. */
+  const drawing = async (brand) => {
+    const { garmentDrawing } = await import('./apparel-drawing.js')
+    if (!garment || !ready || disposed) throw new Error('Wait for the imported garment and artwork to finish loading.')
+    const urls = new Map(entries.map((entry) => [entry.id, entry]))
+    return garmentDrawing({ garment, project: current, brand, artworkUrl: (layer) => `data:image/svg+xml;charset=utf-8,${encodeURIComponent(urls.get(layer.logo).make())}` })
+  }
+  // The hand-off between the drawing and the garment: as in vehicle-studio.js.
+  const FACING = { front: 0, back: 180, left: 90, right: -90 }
+  const swing = async (side, { open = false, size = 0.86, duration = 620, cover } = {}) => {
+    endSwing?.()
+    if (!garment || !ready || disposed || camera !== perspective || renderer.isModelPreviewRenderer || noMotion()) { await cover?.(); return }
+    const pose = ({ target, position, fov }) => {
+      const sphere = new THREE.Spherical().setFromVector3(position.clone().sub(target))
+      return { x: target.x, y: target.y, z: target.z, distance: sphere.radius, azimuth: THREE.MathUtils.radToDeg(sphere.theta), elevation: 90 - THREE.MathUtils.radToDeg(sphere.phi), fov, aspect: perspective.aspect }
+    }
+    const home = pose({ target: controls.target, position: perspective.position, fov: perspective.fov })
+    const box = new THREE.Box3().setFromObject(garment), centre = box.getCenter(new THREE.Vector3())
+    const flat = { ...home, elevation: 0, azimuth: FACING[side], x: centre.x, y: centre.y, z: centre.z, fov: 10 }
+    // Its outline is about halfway between the front and the back, so that is what has to fit.
+    const out = side === 'front' || side === 'back' ? 'z' : 'x'
+    box.min[out] = box.max[out] = centre[out]
+    flat.distance = distanceFor(flat, boxPoints({ min: box.min.toArray(), max: box.max.toArray() }), size)
+    const look = ({ x, y, z, azimuth, elevation, distance, fov }) => {
+      const target = new THREE.Vector3(x, y, z)
+      perspective.fov = fov; perspective.updateProjectionMatrix()
+      perspective.position.setFromSphericalCoords(distance, THREE.MathUtils.degToRad(90 - elevation), THREE.MathUtils.degToRad(azimuth)).add(target)
+      perspective.lookAt(target); perspective.updateMatrixWorld(true)
+      invalidate()
+    }
+    const at = open ? swingPose(flat, home) : swingPose(home, flat)
+    controls.enabled = false
+    const { over, end } = playSwing({ duration, cover, move: (t) => look(at(t)), done: () => {
+      endSwing = null
+      if (disposed) return
+      look(home)
+      controls.enabled = camera === perspective && !exporting
+      if (controls.enabled) controls.update()
+    } })
+    endSwing = end
+    await over
+  }
   setView('angle', '3d'); resize()
   return {
+    drawing, swing,
     update, setView, exportPng: () => capture(), exportReview,
     dispose () {
-      disposed = true; token++; cancelAnimationFrame(renderFrame); observer.disconnect(); controls.dispose()
+      disposed = true; token++; endSwing?.(); cancelAnimationFrame(renderFrame); observer.disconnect(); controls.dispose()
       clearDecals(); disposeApparelGarment(garment); environment?.dispose(); scene.background?.dispose?.(); images.clear(); renderer.dispose(); renderer.domElement.remove()
     }
   }

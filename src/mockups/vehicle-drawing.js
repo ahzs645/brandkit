@@ -1,6 +1,7 @@
 // Shared freight profiles give exact arcs and lines. For other vehicles a
 // material-ID depth pass resolves occlusion on the configured mesh.
 // The artwork uses its original paths and placement, never a traced render.
+import { facesSide, markBox } from './vector-view.js'
 import * as THREE from 'three'
 import { rasterizeModelScene } from './model-preview.js'
 import { freightDrawing, manualPerspective } from './freight-drawing.js'
@@ -8,7 +9,7 @@ import { freightSpec } from './freight.js'
 import { vehicleModel } from './vehicle-models.js'
 import { wrapWindow } from './vehicle-layout.js'
 
-const number = (v) => Math.round(v * 1000) / 1000
+export const number = (v) => Math.round(v * 1000) / 1000
 const escape = (str) => String(str).replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;')
 
 // Reduce a pixel boundary to line segments within one sample of the original.
@@ -177,7 +178,7 @@ const flatModel = (root, info) => {
 // content to drawing elements and local references, and scope IDs per use.
 // Images and complex SVGs (e.g. embedded stylesheets) remain isolated images.
 const drawingElements = new Set('svg title desc g defs path rect ellipse circle polygon polyline line use symbol text tspan clipPath linearGradient radialGradient stop mask pattern'.split(' '))
-const artwork = (url, prefix, width, height) => {
+export const artwork = (url, prefix, width, height) => {
   const size = `width="${number(width)}" height="${number(height)}"`
   if (!/^data:image\/(?:png|jpeg|webp|svg\+xml)[;,]/i.test(url)) throw new Error('The source artwork is missing.')
   const isolated = () => `<image ${size} href="${escape(url)}"/>`
@@ -211,7 +212,7 @@ const artwork = (url, prefix, width, height) => {
 const vec = (p) => new THREE.Vector3(...p)
 const titles = { left: 'Left side', right: 'Right side', front: 'Front', rear: 'Rear', top: 'Above' }
 
-const elevation = ({ name, model, bounds, face, extent, project, areas, layers, wrap, density, split }) => {
+const elevation = ({ name, model, contours, bounds, face, extent, project, areas, layers, wrap, density, split }) => {
   const u = vec(face.u), v = vec(face.v), n = vec(face.n)
   const size = bounds.getSize(new THREE.Vector3()), centre = bounds.getCenter(new THREE.Vector3())
   const width = Math.ceil(Math.abs(size.dot(u)) * density) + 20
@@ -223,19 +224,18 @@ const elevation = ({ name, model, bounds, face, extent, project, areas, layers, 
   camera.up.copy(v)
   camera.position.copy(centre).addScaledVector(n, 10)
   camera.lookAt(centre)
-  for (const mesh of model.children) {
-    if (mesh.userData.doorMirror) mesh.visible = !(name === 'rear' && project.manualView)
-  }
-  const paths = analytic ? new Map() : materialContours({
-    ...rasterizeModelScene(model, camera, { width, height, clearColor: '#000000' }),
+  const paths = analytic ? new Map() : contours(name, () => materialContours({
+    ...rasterizeModelScene(model(), camera, { width, height, clearColor: '#000000' }),
     silhouette: vehicleModel(project.model).fidelity === 'reference'
-  })
+  }))
   const pathsByRole = roles.map((role, index) => [role, paths.get(index + 1)]).filter(([, d]) => d)
   const colour = { ...drawingPalette(vehicleModel(project.model),project.paint), paint: project.paint, cargo: project.configuration?.cargoPaint ?? project.paint, canopy: project.configuration?.canopyPaint ?? project.paint }
   const paintPaths = pathsByRole.filter(([role]) => ['paint', 'canopy', 'cargo'].includes(role))
   const body = analytic?.body ?? pathsByRole.map(([role, d]) =>
     `<path id="${name}-${role}" ${role==='panel' && vehicleModel(project.model).fidelity==='reference'?'stroke="#fffef6" ':''}fill="${colour[role]}" d="${d}"/>`).join('')
   const outline = paths.get(0) ? `<path id="${name}-outline" d="${paths.get(0)}" fill="none" stroke="#191c20" stroke-width="${Math.max(width, height) / 500}"/>` : ''
+  const side = { name, width, height, density, u: face.u, v: face.v, n: face.n, centre: [centre.dot(u), centre.dot(v)] }
+  const marks = []
   const placed = []
   if (wrap && (project.wrap.coverage === 'full' || ['left', 'right'].includes(name))) {
     let [u0, u1] = extent.u
@@ -255,36 +255,62 @@ const elevation = ({ name, model, bounds, face, extent, project, areas, layers, 
   }
   for (const [index, layer] of layers.entries()) {
     const area = areas[layer.area]
-    if (!area || vec(area.normal).dot(n) < 0.99) continue
-    const { u: offsetU, v: offsetV, width: metres, rotation } = layer.placement
-    const axis = vec(area.uAxis)
-    const position = vec(area.origin).addScaledVector(axis, offsetU).addScaledVector(vec(area.vAxis), offsetV)
-    const angle = -rotation - Math.atan2(axis.dot(v), axis.dot(u)) * 180 / Math.PI
-    const w = metres * density, h = w / layer.aspect
+    if (!area || !facesSide(side, area)) continue
+    const metres = layer.placement.width
+    const { x: markX, y: markY, width: w, height: h, angle } = markBox(side, area, layer.placement, layer.aspect)
     const id = name + '-mark-' + (index + 1)
-    placed.push(`<g id="${id}" transform="translate(${x(position.dot(u))} ${y(position.dot(v))}) rotate(${number(angle)}) translate(${number(-w / 2)} ${number(-h / 2)})"><title>${escape(layer.name)} · ${Math.round(metres * 1000)} mm</title>${artwork(layer.url, id, w, h)}</g>`)
+    marks.push({ id, layer: layer.id, aspect: layer.aspect })
+    placed.push(`<g id="${id}" transform="translate(${number(markX)} ${number(markY)}) rotate(${number(angle)}) translate(${number(-w / 2)} ${number(-h / 2)})"><title>${escape(layer.name)} · ${Math.round(metres * 1000)} mm</title>${artwork(layer.url, id, w, h)}</g>`)
   }
   const mask = analytic?.mask ?? paintPaths.map(([, d]) => `<path clip-rule="evenodd" d="${d}"/>`).join('')
   const art = placed.length ? `<clipPath id="${name}-panels">${mask}</clipPath><g id="${name}-artwork" clip-path="url(#${name}-panels)">${placed.join('')}</g>` : ''
   const content = `<g id="${name}" fill="#000"><title>${titles[name]}</title><g id="${name}-vehicle" fill-rule="evenodd" stroke-linejoin="round" stroke="#242d32" stroke-width="1.45">${body}${outline}</g>${art}${analytic?.detail ?? ''}</g>`
-  return { name, width, height, content }
+  return { ...side, marks, content }
+}
+
+// The outlines traced from each loaded model, for as long as it is loaded.
+const traced = new WeakMap()
+// Everything visible, whichever of its meshes are drawn: as flatModel() copies it.
+const boundsOf = (root) => {
+  const bounds = new THREE.Box3()
+  root.traverseVisible((mesh) => {
+    if (!mesh.isMesh) return
+    if (!mesh.geometry.boundingBox) mesh.geometry.computeBoundingBox()
+    bounds.union(new THREE.Box3().copy(mesh.geometry.boundingBox).applyMatrix4(mesh.matrixWorld))
+  })
+  return bounds
 }
 
 // Each view has the same scale. A single elevation has a clear background
 // for use in a manual, and the complete sheet includes the placement key.
 export const vehicleDrawing = ({ root, project, info, faces, faceBounds, areas, layers, wrap, split, brand }) => {
-  const spec = freightSpec(project.model)
-  const { model, dispose } = spec ? { model: root, dispose: () => {} } : flatModel(root, info)
-  model.updateMatrixWorld(true)
-  const bounds = new THREE.Box3().setFromObject(model)
+  // Tracing the body is the slow part, and only the vehicle's shape changes it: paint and artwork
+  // are drawn again around the same contours, so the drawing keeps up with editing.
+  const { cargoPaint, canopyPaint, ...shape } = project.configuration ?? {}
+  if (!traced.has(root)) traced.set(root, new Map())
+  const known = traced.get(root)
+  const contours = (name, trace) => {
+    const key = JSON.stringify([name, project.model, shape, name === 'rear' && Boolean(project.manualView)])
+    if (!known.has(key)) known.set(key, trace())
+    return known.get(key)
+  }
+  let flat = null
+  const model = (name) => {
+    flat ??= flatModel(root, info)
+    for (const mesh of flat.model.children) if (mesh.userData.doorMirror) mesh.visible = !(name === 'rear' && project.manualView)
+    flat.model.updateMatrixWorld(true)
+    return flat.model
+  }
+  root.updateMatrixWorld(true)
+  const bounds = boundsOf(root)
   const size = bounds.getSize(new THREE.Vector3())
   const density = Math.max(1800 / size.x, 546 / size.z)
   const views = {}
   try {
     for (const name of Object.keys(titles)) views[name] = elevation({
-      name, model, bounds, face: faces[name], extent: faceBounds[name], project, areas, layers, wrap, density, split
+      name, model: () => model(name), contours, bounds, face: faces[name], extent: faceBounds[name], project, areas, layers, wrap, density, split
     })
-  } finally { dispose() }
+  } finally { flat?.dispose() }
   const { left, right, rear, front, top } = views
   const width = left.width + rear.width + 240
   const gap = 96
@@ -311,11 +337,15 @@ export const vehicleDrawing = ({ root, project, info, faces, faceBounds, areas, 
     <title>${escape(brand)} · ${escape(info.label)}</title>
     <desc>Placement reference. Verify dimensions before production. ${escape(info.source ?? '')}</desc>
     ${content}${credit ? `<g font-family="Arial" fill="#263e4c" font-size="11"><rect y="${h}" width="100%" height="60" fill="white"/><text x="10" y="${h + 15}">${escape(credit)}</text><text x="10" y="${h + 32}">${escape(info.source)}</text><text x="10" y="${h + 48}">${escape(info.licenceUrl)}</text></g>` : ''}</svg>`
+  // `views` says where each side is in the drawing, for editing it on screen.
+  const at = ({ content, ...side }, x = 0, y = 0) => ({ ...side, x, y })
   return [
-    { value: 'sheet', label: 'All five views', svg: svg(width, height, sheet) },
+    { value: 'sheet', label: 'All five views', svg: svg(width, height, sheet), views: [
+      at(left, 64, 202), at(rear, rightX, 202), at(right, 64, 202 + row), at(front, rightX, 202 + row), at(top, 64, 202 + row * 2)
+    ] },
     ...(project.model === 'semi' && !wrap ? [{ value: 'manual', label: 'Trailer in perspective', svg: svg(2220, 1182, manualPerspective({ project, layers, areas, artwork })) }] : []),
     ...(project.model === 'box-truck' ? [{ value: 'manual', label: 'Rear and side', svg: svg(rear.width+right.width+120, right.height+40,
       `<g transform="translate(20 20)">${rear.content}</g><g transform="translate(${100+rear.width} 20)">${right.content}</g>`) }] : []),
-    ...Object.values(views).map((view) => ({ value: view.name, label: titles[view.name], svg: svg(view.width, view.height, view.content) }))
+    ...Object.values(views).map((view) => ({ value: view.name, label: titles[view.name], svg: svg(view.width, view.height, view.content), views: [at(view)] }))
   ]
 }

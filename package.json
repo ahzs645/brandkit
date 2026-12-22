@@ -114,6 +114,7 @@
     "test:examples:browser": "node test/browser/mockup-examples.check.mjs",
     "test:vehicles:browser": "node test/browser/vehicles.check.mjs",
     "test:viewpoint:browser": "node test/browser/viewpoint.check.mjs",
+    "test:vector:browser": "node test/browser/vector.check.mjs",
     "test:vehicle-layers:browser": "node test/browser/vehicle-layers.check.mjs",
     "test:apparel:browser": "node test/browser/apparel.check.mjs",
     "test:devices:browser": "node test/browser/devices.check.mjs",

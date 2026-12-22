@@ -25,7 +25,8 @@ import { configureImportedPickup } from './imported-pickup.js'
 import { gradientTexture } from './stage-backdrop.js'
 import { createStageSetting, lightStage } from './stage-scene.js'
 import { isSetting } from './stage-settings.js'
-import { aimCamera, boxPoints, distanceRange, lensReach, viewFor } from './camera-views.js'
+import { aimCamera, boxPoints, distanceFor, distanceRange, lensReach, viewFor } from './camera-views.js'
+import { SIDE_CAMERA, noMotion, playSwing, swingPose } from './vector-view.js'
 
 const SVG_NS = 'http://www.w3.org/2000/svg'
 const HISTORY_LIMIT = 30
@@ -844,6 +845,7 @@ export const createVehicleStudio = ({ container, project: initial, fallback, art
 
   const setProjection = (next) => {
     if (!['perspective', 'orthographic'].includes(next) || projection === next || disposed || busy) return
+    endSwing?.()
     cancelGesture()
     projection = next
     controls.enabled = mode === 'view' && projection === 'perspective'
@@ -923,6 +925,37 @@ export const createVehicleStudio = ({ container, project: initial, fallback, art
     const next = aimCamera(cameraSettings(), patch, outline())
     view = viewFor(next)
     adjustCamera(next, { reach: true })
+  }
+  /**
+   * How the flat drawing becomes the vehicle. `open` starts looking straight at one side through a
+   * long lens, as the drawing shows it, and swings round to the camera as it was. Otherwise it goes
+   * the other way, calls `cover` to put the drawing on top, and then puts the camera back behind
+   * it. `size` is the share of the stage the drawing takes up. Not where moving is unwanted or the
+   * model is drawn without WebGL, which is too slow for it.
+   */
+  let endSwing = null
+  const swing = async (side, { open = false, size = 0.86, duration = 620, cover } = {}) => {
+    endSwing?.()
+    if (!ready || busy || disposed || projection !== 'perspective' || renderer.isModelPreviewRenderer || noMotion()) { await cover?.(); return }
+    const home = { ...cameraSettings(), hitch }
+    const centre = modelBounds.getCenter(new THREE.Vector3())
+    const flat = { ...home, ...SIDE_CAMERA[side], x: centre.x, y: centre.y, z: centre.z, fov: 10, aspect: viewportAspect, hitch: 0 }
+    hitch = 0
+    flat.distance = distanceFor(flat, outline(), size)
+    hitch = home.hitch
+    const pose = open ? swingPose(flat, home) : swingPose(home, flat)
+    controls.enabled = false
+    const { over, end } = playSwing({ duration, cover,
+      move: (t) => adjustCamera(pose(t), { live: true, reach: true }),
+      done: () => {
+        endSwing = null
+        if (disposed) return
+        adjustCamera(home, { reach: true })
+        controls.enabled = mode === 'view' && projection === 'perspective'
+      }
+    })
+    endSwing = end
+    await over
   }
   const restoreCamera = (pose) => {
     if (!pose) return
@@ -1557,6 +1590,7 @@ export const createVehicleStudio = ({ container, project: initial, fallback, art
       changed()
     },
     aim,
+    swing,
     restoreCamera,
     useManualView(id) {
       const plate = MANUAL_VIEWS[state.model]?.find(view=>view.id===id)
@@ -1856,16 +1890,20 @@ export const createVehicleStudio = ({ container, project: initial, fallback, art
       })
       return posed(() => cameraDrawing({ root, camera: current, brand, info: vehicleModel(state.model), artwork }))
     },
-    async drawing (brand) {
+    /** The flat vector drawing. `live` is for editing it: a mark that is not ready yet is left out. */
+    async drawing (brand, { live = false } = {}) {
       const { vehicleDrawing } = await import('./vehicle-drawing.js')
       if (!root || !ready || busy || disposed) throw new Error('Wait for the vehicle to load and try again.')
       if (dirty) { dirty = false; rebuildDecals() }
       const layers = state.layers.filter((layer) => layer.visible && !layer.unplaced && layer.artwork.kind !== 'none').map((layer) => {
         const record = layerTextures.get(layer.id)
-        if (!frames.has(layer.id) || !record?.preview || record.key !== JSON.stringify(layer.artwork)) throw new Error('Check the placement and artwork for ' + layer.name + ' before exporting.')
+        if (!frames.has(layer.id) || !record?.preview || record.key !== JSON.stringify(layer.artwork)) {
+          if (live) return null
+          throw new Error('Check the placement and artwork for ' + layer.name + ' before exporting.')
+        }
         return { ...layer, url: record.preview }
-      })
-      const wrap = state.wrap.coverage === 'none' ? null : { url: wrapPreview, aspect: wrapAspect }
+      }).filter(Boolean)
+      const wrap = state.wrap.coverage === 'none' || (live && !wrapPreview) ? null : { url: wrapPreview, aspect: wrapAspect }
       return vehicleDrawing({ root, brand, project: state, info: vehicleModel(state.model), faces: FACES, faceBounds,
         areas: areas(), layers, wrap, split: vehicleLayout(state.model).rearHalf })
     },

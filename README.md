@@ -6,7 +6,7 @@ Brand kits from one `brand.json`, made in the browser.
 open **Edit brand → Sections** and save in this browser. See [workspace visibility](docs/brand-schema.md#workspace-visibility).
 Vehicles and Clothing share **Configure → Background** with colour and transparency controls.
 In Vehicles, rotate and zoom the model, then select [Convert to SVG](docs/vehicles.md#convert-the-current-camera-view-to-svg) for an editable drawing from that viewpoint.
-Use [Flat SVG](docs/vehicles.md#from-the-3d-design-to-a-manual-illustration) for fixed elevations and historical manual layouts.
+In Vehicles and Clothing, [Vector](docs/vehicles.md#the-vector-drawing) shows the same mockup as a flat vector drawing: move artwork on it and it moves in 3D.
 
 [Explore the BC government fleet](https://projects.ahmadjalil.com/brandkit/?brand=bc-province-1977&view=vehicles).
 Its examples appear only while that brand is selected. The [1977 fleet guide](docs/vehicles.md#province-of-british-columbia-fleet-example)
@@ -143,7 +143,7 @@ brandkit draws the whole kit from it:
 - **Clothing**: three imported MakeHuman garments (zip hoodie, polo and T-shirt)
   with the brand’s logos projected as independent layers. Try chest, back, sleeve and
   T-shirt centre placements sized in millimetres, print, DTF, embroidery and patch previews, colour and preview
-  size, 3D and 2D views of the same mesh, named browser projects, JSON, PNG and a review sheet
+  size, 3D, 2D and vector views of the same mesh, named browser projects, JSON, PNG and a review sheet
   with front, back and decorated sleeve views. A brand can carry its own designs in `apparel.designs`; see
   [docs/apparel.md](docs/apparel.md). [Compare 12 Northwind mockups](docs/examples.md)
   across Vehicles, Clothing and Devices. Choose **All sections** to find a tool by task.

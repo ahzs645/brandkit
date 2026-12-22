@@ -22,6 +22,20 @@ try {
   })
   page.setDefaultTimeout(45000)
   const button = (name) => page.getByRole('button', { name, exact: true })
+  // The vector drawing is a mode of the stage: open it, and choose what it shows.
+  const vectors = page.locator('.vector-stage')
+  const openVectors = async () => {
+    await button('Vector').click()
+    await page.locator('.vector-stage[data-shown=true]').waitFor()
+  }
+  const showVectors = async (key, label) => {
+    await vectors.getByRole('group', { name: 'Drawing view' }).getByRole('button', { name: label, exact: true }).click()
+    await page.locator(`.vector-stage[data-view=${key}]`).waitFor()
+  }
+  const closeVectors = async () => {
+    await button('3D').click()
+    await vectors.waitFor({ state: 'detached' })
+  }
   const download = async (name, file) => {
     const waiting = page.waitForEvent('download')
     await button(name).click()
@@ -49,23 +63,16 @@ try {
     console.log('3D', id, saved.layers.length)
     if (id === 'semi') await page.screenshot({ path: dest + '/desktop.jpg' })
     if (id === 'trailer') await page.setViewportSize({ width: 390, height: 844 })
-    await button('Flat SVG').click()
-    const dialog = page.locator('.vehicle-drawing')
-    await dialog.locator('img,[role=alert]').first().waitFor()
-    assert.equal(await dialog.locator('[role=alert]').count(), 0, await dialog.innerText())
+    await openVectors()
     for (const [key, label] of Object.entries({
-      sheet: 'All five views',
-      right: 'Right side',
-      left: 'Left side',
+      sheet: 'All views',
+      right: 'Right',
+      left: 'Left',
       front: 'Front',
       rear: 'Rear',
       top: 'Above'
     })) {
-      if (key !== 'sheet') {
-        await page.getByRole('combobox', { name: 'Drawing view' }).click()
-        await page.getByRole('option', { name: label, exact: true }).click()
-      }
-      await dialog.locator('img').evaluate((img) => img.decode())
+      await showVectors(key, label)
       const svg = (await download('Download SVG', id + '-' + key + '.svg')).toString()
       assert.doesNotMatch(svg, /<image |NaN|undefined|Infinity/)
       if (key === 'sheet') {
@@ -74,22 +81,20 @@ try {
         assert.match(svg, /<circle /)
       }
       if (key === 'right' || key === 'sheet')
-        await dialog.locator('img').screenshot({ path: dest + '/' + id + '-' + key + '.png' })
+        await vectors.screenshot({ path: dest + '/' + id + '-' + key + '.png' })
       if (id === 'trailer' && key === 'right') {
         assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
         await page.screenshot({ path: dest + '/mobile.jpg' })
       }
     }
     if (id === 'semi' || id === 'box-truck') {
-      await page.getByRole('combobox', { name: 'Drawing view' }).click()
-      await page.getByRole('option', { name: id === 'semi' ? 'Trailer in perspective' : 'Rear and side' }).click()
-      await dialog.locator('img').evaluate((img) => img.decode())
+      await showVectors('manual', id === 'semi' ? 'Trailer in perspective' : 'Rear and side')
       const svg = (await download('Download SVG', id + '-manual.svg')).toString()
       assert.doesNotMatch(svg, /<image |NaN|undefined|Infinity/)
       assert.equal(svg.match(/id="\w+-mark-\d+"/g).length, 6)
-      await dialog.locator('img').screenshot({ path: dest + '/' + id + '-manual.png' })
+      await vectors.screenshot({ path: dest + '/' + id + '-manual.png' })
     }
-    await button('Close drawing').click()
+    await closeVectors()
     await page.setViewportSize({ width: 1440, height: 960 })
     console.log('SVG', id, 'sheet and five elevations')
   }
@@ -117,14 +122,13 @@ try {
   assert.equal(edit.layers[5].artwork.tagline, 'NW-042')
   assert.equal(edit.layers[6].visible, false)
   await open('edit.json')
-  await button('Flat SVG').click()
-  const dialog = page.locator('.vehicle-drawing')
-  await dialog.locator('img').evaluate((img) => img.decode())
-  const sheet = await dialog.locator('img').evaluate((img) => decodeURIComponent(img.src.split(',')[1]))
+  await openVectors()
+  await showVectors('sheet', 'All views')
+  const sheet = (await download('Download SVG', 'edit-sheet.svg')).toString()
   assert.match(sheet, /#4b4f56/)
   assert.match(sheet, /#16181c/)
   assert.equal(sheet.match(/id="\w+-mark-\d+"/g).length, 11)
-  await button('Close drawing').click()
+  await closeVectors()
   await page.locator('#vehicle-tab-product').click()
   console.log('PASS edited paints, hidden layer and unit number, saved and reopened')
   assert.equal(await page.getByText(/1977 manuals|BC Hydro|Province pickups/).count(), 0, 'northwind lists no Province reference')

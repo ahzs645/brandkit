@@ -1,0 +1,40 @@
+/* The flat vector drawing over the 3D stage (VectorStage.jsx). Paper stays white in either theme:
+   it is what the downloaded file looks like. */
+.vector-stage { position: absolute; z-index: 3; inset: 0; color: #16181c; opacity: 0; transition: opacity .18s ease-out; }
+.vector-stage[data-shown='true'] { opacity: 1; }
+.vector-stage__wait { position: absolute; z-index: 3; left: 50%; bottom: 14px; margin: 0; padding: 8px 14px; border-radius: 999px; background: #16181cd9; color: #fff; font-size: 13px; transform: translateX(-50%); white-space: nowrap; }
+.vector-stage__paper { position: absolute; inset: 0; overflow: hidden; background: #fff; cursor: grab; touch-action: none; user-select: none; }
+.vector-stage__paper:active { cursor: grabbing; }
+.vector-stage__paper:focus-visible { outline: 3px solid var(--focus); outline-offset: -3px; }
+.vector-stage__paper > svg { display: block; width: 100%; height: 100%; }
+.vector-stage__drawing { pointer-events: none; }
+/* Outlines: the paths themselves, whatever they are filled with. */
+.vector-stage[data-outlines='true'] .vector-stage__drawing :is(path, rect, circle, ellipse, polygon, polyline, line, use) { fill: none !important; stroke: #1d4fb8 !important; stroke-width: 1px !important; stroke-dasharray: none !important; vector-effect: non-scaling-stroke; opacity: 1 !important; }
+.vector-stage[data-outlines='true'] .vector-stage__drawing :is([id$='-artwork'], [id*='-mark-']) :is(path, rect, circle, ellipse, polygon, polyline, line, use) { stroke: #c4246b !important; }
+.vector-stage[data-outlines='true'] .vector-stage__drawing rect[fill='white'] { stroke: none !important; }
+.vector-stage[data-outlines='true'] .vector-stage__drawing image { opacity: .45; }
+.vector-stage__box { fill: transparent; stroke: transparent; stroke-width: 1.5; vector-effect: non-scaling-stroke; cursor: move; outline: none; }
+.vector-stage__box:hover, .vector-stage__box:focus-visible { stroke: #2f6fde; }
+.vector-stage__mark[data-chosen='true'] .vector-stage__box { fill: rgb(47 111 222 / 6%); stroke: #2f6fde; stroke-dasharray: 6 4; }
+.vector-stage__area { fill: none; stroke: #3eaf96; stroke-width: 1; stroke-dasharray: 3 4; vector-effect: non-scaling-stroke; pointer-events: none; }
+.vector-stage__handle { touch-action: none; }
+@media (pointer: coarse) { .vector-stage__handle { stroke-width: 3; } }
+.vector-stage__stem { stroke: #2f6fde; stroke-width: 1.5; vector-effect: non-scaling-stroke; }
+.vector-stage__handle { fill: #fff; stroke: #2f6fde; stroke-width: 2; vector-effect: non-scaling-stroke; cursor: nwse-resize; }
+.vector-stage__handle--turn { fill: #2f6fde; stroke: #fff; cursor: grab; }
+.vector-stage .mockup__views button:not([aria-pressed='true']), .vector-stage__tools button { background: #fffffff0; color: #16181c; box-shadow: 0 0 0 1px #16181c24; }
+.vector-stage__tools { position: absolute; z-index: 1; right: 10px; bottom: 10px; display: flex; gap: 8px; }
+.vector-stage__tools span { display: flex; border-radius: 999px; box-shadow: 0 0 0 1px #16181c24; background: #fffffff0; }
+.vector-stage__tools button { min-width: 38px; min-height: 36px; padding: 4px 12px; border: 0; border-radius: 999px; font: inherit; font-size: var(--button-font-sm); line-height: 1.25; cursor: pointer; }
+.vector-stage__tools span button { box-shadow: none; background: transparent; }
+.vector-stage__tools button:hover { background: #eceef1; }
+.vector-stage__tools button[aria-pressed='true'] { background: #16181c; color: #fff; }
+.mockup[data-peek] .vector-stage__tools { visibility: hidden; }
+/* The 3D stage's own controls belong to its camera. */
+.mockup__stage3d:has(.vector-stage:is([data-shown='true'], [data-leaving='true'])) > :is(.view-cube, .mockup__views, .button) { visibility: hidden; }
+@media (max-width: 600px) {
+  .vector-stage { display: flex; flex-direction: column; background: #fff; }
+  .vector-stage__tools { left: 10px; justify-content: space-between; }
+  .vector-stage__paper { position: relative; order: 1; flex: 1; min-height: 0; }
+}
+@media (prefers-reduced-motion: reduce) { .vector-stage { transition: none; } }

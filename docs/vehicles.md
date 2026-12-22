@@ -41,10 +41,10 @@ evidence needed for a named vehicle and fitted accessory.
 | **Brand designs** | Current imported-model liveries can start a new design. Existing `brand.vehicles.liveries` definitions remain compatible, and shared lettering migrates into independently editable layers, one per saved placement. Legacy procedural liveries are excluded from the new-design picker. |
 | **Viewpoint** | Drag the [view cube](#choosing-the-viewpoint) on the 3D stage, or press one of its faces, edges or corners. **Configure → Viewpoint** combines a direction, a height and a lens. |
 | **Setting** | **Configure → Setting** stands the vehicle in a [photo studio, showroom, road, depot yard or evening scene](#choosing-the-setting) with its own ground and light. |
-| **Scene and interaction** | Choose **Configure → Background** for Studio, Dark, Brand, Outdoor, Transparent or a custom hex colour. The checkerboard indicates transparency in PNGs. Choose **3D** for perspective/orbit or **2D views** for parallel left, right, front, rear and above views of the same model. Drag artwork, use resize/rotation handles, nudge with arrow keys or enter numbers. |
+| **Scene and interaction** | Choose **Configure → Background** for Studio, Dark, Brand, Outdoor, Transparent or a custom hex colour. The checkerboard indicates transparency in PNGs. Choose **3D** for perspective/orbit or **2D views** for parallel left, right, front, rear and above views of the same model, or [**Vector**](#the-vector-drawing) for the flat drawing. Drag artwork, use resize/rotation handles, nudge with arrow keys or enter numbers. |
 | **Renderer fallback** | WebGL and the software 3D renderer share the loaded scene, camera, mesh transforms, depth, texture coordinates and decals. The software renderer uses simpler lighting without environment reflections or shadow maps. |
 | **Saved projects** | Named projects in the browser, explicit **Save as new** and **Update saved**, revision checks against stale updates, undo/redo, per-brand draft recovery, and portable JSON import/export. |
-| **[Flat SVG](#from-the-3d-design-to-a-manual-illustration)** | Download a five-view vector sheet or a single transparent illustration. The drawing includes only visible, placed artwork. |\n| **Review exports** | A 2400 × 1500 PNG without editor guides, or an SVG sheet containing four rendered PNGs and layer dimensions. Left, right and rear are always included. For hood or roof artwork the fourth view is from above. Otherwise it shows perspective in 3D or the front in 2D. Required model credit remains in exported renders. |
+| **[Vector](#the-vector-drawing)** | The flat drawing of the same mockup, as real vector paths. Move artwork on it and it moves in 3D. Download a five-view sheet or a single transparent illustration with the visible, placed artwork. |\n| **Review exports** | A 2400 × 1500 PNG without editor guides, or an SVG sheet containing four rendered PNGs and layer dimensions. Left, right and rear are always included. For hood or roof artwork the fourth view is from above. Otherwise it shows perspective in 3D or the front in 2D. Required model credit remains in exported renders. |
 | **Artwork handling** | SVG, PNG, JPEG and WebP uploads. SVGs are checked for scripts, event handlers and external references before image loading. Brand files must be declared by the open brand. |
 
 Dimensions describe the source model at its declared display length. They help judge proportion
@@ -146,7 +146,7 @@ drawn by brandkit, with no photographs or other downloaded files.
 ## Saving a vehicle guide
 
 1. Open **All sections → Setup → Vehicles**. Choose a card to inspect a copy. The **Artwork** and **Exports** shortcuts go straight to those tasks. You can also start from your current Vehicles draft.
-2. Use **Product** to pick the model and **Configure** to set compatible components, colours, wrap and background. In **3D**, choose a [viewpoint](#choosing-the-viewpoint), or expand **Camera angle and zoom** to enter a turn, elevation, distance and target. In **2D views**, select an elevation.
+2. Use **Product** to pick the model and **Configure** to set compatible components, colours, wrap and background. In **3D**, choose a [viewpoint](#choosing-the-viewpoint), or expand **Camera angle and zoom** to enter a turn, elevation, distance and target. In **2D views**, select an elevation. In [**Vector**](#the-vector-drawing), place artwork on the flat drawing.
 3. Use **Artwork** for independent logos, unit numbers, text and uploads. **Body area** selects a panel or copies artwork to an empty one. **Move this layer to** relocates the selected layer. Enter width in millimetres, rotation in degrees and offsets in metres. Press Enter or leave the field to apply.
 4. Under **Review → Vehicle guides**, enter a name and optional description and press **Save to guides**. The new example appears in **Setup → Vehicles** and **Product → Brand designs**. Choose **Update vehicle guide** to keep existing links when revising it.
 5. In Setup, expand **Link components** on a guide page. Pick your design and press **Add link**. It will appear beneath the page. The illustrated manual pages, including G16 and G17, also let you open independent vehicle studies directly from their drawings.
@@ -208,19 +208,43 @@ The exporter reads the live model and camera. It samples material boundaries at 
 
 For editable lettering, use filled SVG outlines. The exporter projects those paths through the same texture coordinates used by the 3D model, including on curved panels. Raster images and complex SVGs such as live text, strokes, gradients or masks stay as embedded images. The preview flags these. Save the mockup to keep the original source files, text and placements editable in the studio.
 
-Choose **Flat SVG** for five straight elevations. A camera export uses one physical viewpoint, even for the articulated truck.
+Choose **Vector** for five straight elevations. A camera export uses one physical viewpoint, even for the articulated truck.
 
 To verify camera alignment, run `node --test test/camera-drawing.test.js` and, after `npm run build`, `npm run test:camera:browser`. The browser check compares the rendered silhouettes after orbiting and zooming, checks a projected asymmetric logo and verifies the downloaded file against the preview.
+
+## The vector drawing
+
+**3D**, **2D views** and **Vector** above the stage are three views of one mockup. **2D views** are
+renders of the model from straight ahead. **Vector** is the drawing: closed paths for the body,
+glass, tyres and trim, with the logos and lettering as vector groups on top.
+
+- **Opening it** turns the vehicle square to the side you were looking at and lays the drawing
+  over it; going back does the reverse, to the camera you left. This is skipped when the system
+  asks for reduced motion, and in the software renderer.
+- **Moving artwork** on the drawing moves it on the vehicle: drag it, pull a corner to resize it or
+  the round handle to turn it (Shift: 15° steps), or nudge it a centimetre with the arrow keys
+  (Shift: 10 cm). The green outline is the panel it stays on. Each drag is one step of undo, and
+  Escape puts it back. Choosing a layer in **Artwork** shows the side it is on.
+- **Looking around**: drag the paper to pan, scroll or pinch to zoom, **Fit** or `0` to see it all.
+  **All views** has the five sides and the artwork sizes on one sheet.
+- **Outlines** shows the paths without their fills: the body in blue, artwork in red.
+- **Download SVG** saves the view on screen.
+
+The drawing and the model read the same placement, in metres on a panel, so neither is a copy of
+the other. `vehicle-drawing.js` returns each side's scale and axes with its SVG, and
+`vector-view.js` turns a drag on paper into metres on the vehicle. The body is traced once for each
+shape of the vehicle; paint and artwork are drawn again around it as they change. Clothing has the
+same mode, drawn by `apparel-drawing.js`.
 
 ## From the 3D design to a manual illustration
 
 1. Set up the vehicle, paint, wrap and lettering. In **Artwork**, check layer visibility and resolve any unplaced marks you want included.
-2. Select **Flat SVG** beside **2D views**, or **Review → Preview flat drawing**. In the Province’s brand, compare the result with the manual under **Product → Fleet references**.
-3. Choose **All five views** for a white sheet with dimensions, or a single elevation for a transparent illustration. Select **Download SVG**. The drawing leaves the camera, current project and undo history unchanged.
+2. Select **Vector** beside **2D views**, or **Review → Open the vector drawing**. In the Province’s brand, compare the result with the manual under **Product → Fleet references**.
+3. Choose **All views** for a white sheet with dimensions, or a single elevation for a transparent illustration. Select **Download SVG**. Opening the drawing leaves the camera, current project and undo history unchanged.
 
 For vehicles without authored profiles, the exporter projects the configured mesh along each axis, resolves which materials are visible and simplifies their boundaries into closed SVG paths. Each view groups its body, glazing, tyres and trim separately. A second group clips the wrap and visible lettering to painted panels. Marks stay readable on opposite doors. The wrap follows the same scale, offset and mirroring as the 3D design. Each face shows the artwork assigned to it, so check **Above** for hood and roof markings.
 
-Ordinary SVG logos retain their vector shapes. Raster uploads and SVGs that need unsupported features such as stylesheets remain embedded images. The preview flags embedded artwork. A render with required attribution retains the credit. The **Export review sheet** action still produces a separate document with four PNG views.
+Ordinary SVG logos retain their vector shapes. Raster uploads and SVGs that need unsupported features such as stylesheets remain embedded images. A message after the download says when artwork is embedded. A render with required attribution retains the credit. The **Export review sheet** action still produces a separate document with four PNG views.
 
 The flat drawing is an elevation for brand manuals and sign-off. A curved panel needs a measured template, material allowances and installer review before fabrication.
 
@@ -659,6 +683,7 @@ resolution pass. This cache is bounded by entry count, not a measured memory bud
 | [`src/mockups/model-preview.js`](../src/mockups/model-preview.js) | Software 3D rasterizer for the same scene when WebGL is unavailable |
 | [`src/mockups/camera-drawing.js`](../src/mockups/camera-drawing.js), [`camera-artwork.js`](../src/mockups/camera-artwork.js) | Camera projection, visible material contours and perspective artwork |
 | [`src/mockups/vehicle-drawing.js`](../src/mockups/vehicle-drawing.js) | Flat SVG elevations, artwork transforms and the five-view sheet |
+| [`src/mockups/VectorStage.jsx`](../src/mockups/VectorStage.jsx), [`vector-view.js`](../src/mockups/vector-view.js) | The vector drawing as a mode of the stage, shared with Clothing: editing, zoom, and the swing to and from 3D |
 | [`src/mockups/vehicle-layout.js`](../src/mockups/vehicle-layout.js) | Vehicles' areas and lengths, placement math, wrap window, mockup validation |
 | [`src/mockups/vehicle-models.js`](../src/mockups/vehicle-models.js) | Imported assets, source renders, material names, credits and version/checksum pins; legacy records for recovery |
 | [`src/mockups/brand-vehicles.js`](../src/mockups/brand-vehicles.js), [`vehicle-registry.js`](../src/mockups/vehicle-registry.js) | A brand's own vehicles: checks, areas, saving; and the open brand's, by id |
@@ -688,6 +713,7 @@ resolution pass. This cache is bounded by entry count, not a measured memory bud
 | [`test/browser/vehicles.check.mjs`](../test/browser/vehicles.check.mjs) | Browser check of the imported catalogue's areas and wraps, with source and renderer evidence |
 | [`test/camera-views.test.js`](../test/camera-views.test.js), [`test/stage-settings.test.js`](../test/stage-settings.test.js) | Framing against three.js's camera, the cube and its keys; settings, their light and the unchanged plain backgrounds |
 | [`test/browser/viewpoint.check.mjs`](../test/browser/viewpoint.check.mjs) | View cube, presets, settings and PNG transparency in a browser |
+| [`test/vector-view.test.js`](../test/vector-view.test.js), [`test/browser/vector.check.mjs`](../test/browser/vector.check.mjs) | Paper to metres and back; editing on the drawing by mouse, keyboard and touch, in Vehicles and Clothing |
 | [`test/browser/vehicle-layers.check.mjs`](../test/browser/vehicle-layers.check.mjs) | Source cover/elevation workflow, layer preservation, real project conflicts, exports and explicit legacy JSON recovery |
 
 ## Province of British Columbia fleet example

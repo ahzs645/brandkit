@@ -5,7 +5,8 @@ import { download } from '../../export/render.js'
 import { BackgroundPicker, backgroundLabel } from '../../mockups/BackgroundPicker.jsx'
 import { backdrop, vehicleLogos, svgAspect, brandColours } from '../../mockups/vehicle-artwork.js'
 import { stageStyle } from '../../mockups/stage-backdrop.js'
-import { apparelViewFor, apparelAreaLabel, changeGarment, APPAREL_PRODUCTS, APPAREL_SIZES, APPAREL_METHODS, APPAREL_VIEWS, apparelAreas, apparelLayerStatus, copyApparelLayer, createApparelLayer, createApparelProject, fitApparelLayer, validateApparelProject } from '../../mockups/apparel-layout.js'
+import { apparelFrames, apparelLayerFrom, apparelPlacementOf, apparelViewFor, apparelAreaLabel, changeGarment, APPAREL_PRODUCTS, APPAREL_SIZES, APPAREL_METHODS, APPAREL_VIEWS, apparelAreas, apparelLayerStatus, copyApparelLayer, createApparelLayer, createApparelProject, fitApparelLayer, validateApparelProject } from '../../mockups/apparel-layout.js'
+import { VectorStage } from '../../mockups/VectorStage.jsx'
 import { MockupProjects } from '../../mockups/MockupProjects.jsx'
 import { ModelCatalog } from '../../mockups/ModelCatalog.jsx'
 import { apparelExamples } from '../../mockups/examples.js'
@@ -87,7 +88,14 @@ export const Clothing = ({ openManual, brand, fonts, example }) => {
     })
     return () => { live = false; instance?.dispose(); editor.current = null }
   }, [])
-  useEffect(() => { if (previewReady) editor.current?.update(project, logos) }, [project, logos, previewReady])
+  // The vector drawing over the 3D stage: false, true, or 'leaving' while it hands back. Artwork
+  // dragged there is put on the model once, when it is let go.
+  const [vector, setVector] = useState(false)
+  const [held, setHeld] = useState(false)
+  const holding = useRef(false), vectorView = useRef('sheet')
+  const frames = useMemo(() => apparelFrames(project), [project.product, project.size])
+  const flatLayers = useMemo(() => project.layers.map((layer) => ({ ...layer, visible: layer.visible && Boolean(layer.logo), unplaced: !apparelLayerStatus(project, layer).placed, placement: apparelPlacementOf(layer) })), [project])
+  useEffect(() => { if (previewReady && !held) editor.current?.update(project, logos) }, [project, logos, previewReady, held])
   useEffect(() => {
     if (!restored.storageKey) return
     try { localStorage.setItem(restored.storageKey, JSON.stringify(project)) } catch { status('The browser could not save this draft. Download JSON to keep a copy.', true) }
@@ -108,6 +116,38 @@ export const Clothing = ({ openManual, brand, fonts, example }) => {
     const known = new Set(SWATCHES.map(([hex]) => hex))
     return [...SWATCHES, ...brandColours(brand).filter((hex) => !known.has(hex)).slice(0, 4).map((hex) => [hex, `Brand ${hex}`])]
   }, [brand])
+  const chooseMode = (mode) => {
+    if (mode === 'vector') {
+      setVector(true)
+      if (matchMedia('(max-width: 760px)').matches) stage.current?.closest('.mockup__stage-panel').scrollIntoView({ block: 'start' })
+      return
+    }
+    change((next) => ({ ...next, mode, view: mode === 'flat' && next.view === 'angle' ? 'front' : next.view }), false)
+    if (vector) setVector('leaving')
+  }
+  const release = () => { holding.current = false; setHeld(false) }
+  const vectorEdit = {
+    select: (id) => { change((next) => ({ ...next, selectedLayerId: id }), false); setSection('artwork') },
+    place: (placement) => {
+      change((next) => ({ ...next, layers: next.layers.map((layer) => layer.id === next.selectedLayerId && !layer.locked ? fitApparelLayer({ ...layer, ...apparelLayerFrom(placement) }, next.product) : layer) }), !holding.current)
+      holding.current = true
+      setHeld(true)
+    },
+    commit: release,
+    // Put back as it was, without a step to undo.
+    cancel: () => {
+      if (holding.current && history.current.undo.length) { projectRef.current = history.current.undo.pop(); setProject(projectRef.current); setHistoryVersion((value) => value + 1) }
+      release()
+    }
+  }
+  const exportVector = async () => {
+    try {
+      const options = await editor.current.drawing(brand.name)
+      const { svg, value, label } = options.find((item) => item.value === vectorView.current) ?? options[0]
+      download(svg, `${brand.id}-${project.product}-${value}.svg`, 'image/svg+xml')
+      status(`${label} downloaded. The garment and artwork are separate groups, two pixels to the millimetre.`)
+    } catch (error) { status(error.message, true) }
+  }
   const updateLayer = (changes, fit = false) => {
     if (!selected || selected.locked) return
     change((next) => ({ ...next, layers: next.layers.map((layer) => layer.id !== selected.id ? layer : fit ? fitApparelLayer({ ...layer, ...changes }, next.product) : { ...layer, ...changes }) }))
@@ -185,15 +225,17 @@ export const Clothing = ({ openManual, brand, fonts, example }) => {
         <div className="mockup__actions apparel__files">
           <button type="button" className="button button--quiet" disabled={exporting} onClick={() => fileInput.current?.click()}>Open…</button>
           <button type="button" className="button button--quiet" disabled={exporting} onClick={() => { download(JSON.stringify(project, null, 2), `${brand.id}-${project.product}-mockup.json`, 'application/json'); status('Mockup saved. Open it again here to keep editing.') }}>Save mockup</button>
-          <button type="button" className="button" disabled={exporting || !modelReady} onClick={exportPng}>{exporting ? 'Exporting…' : 'Export PNG'}</button>
+          {vector ? <button type="button" className="button" disabled={exporting || !modelReady} onClick={exportVector}>Download SVG</button>
+            : <button type="button" className="button" disabled={exporting || !modelReady} onClick={exportPng}>{exporting ? 'Exporting…' : 'Export PNG'}</button>}
         </div>
       </div>
       <div className="mockup__tools">
-        <fieldset disabled={exporting || Boolean(renderError)}><Segmented label="Model projection" value={project.mode} onChange={(mode) => change((next) => ({ ...next, mode, view: mode === 'flat' && next.view === 'angle' ? 'front' : next.view }), false)} options={[
+        <fieldset disabled={exporting || Boolean(renderError)}><Segmented label="Model projection" value={vector === true ? 'vector' : project.mode} onChange={chooseMode} options={[
           { value: '3d', label: '3D', title: 'Rotate the imported three-dimensional garment' },
-          { value: 'flat', label: '2D views', title: 'Parallel views of the same 3D garment and artwork' }
+          { value: 'flat', label: '2D views', title: 'Parallel views of the same 3D garment and artwork' },
+          { value: 'vector', label: 'Vector', title: 'The flat drawing as editable vector paths: move artwork here and it moves in 3D' }
         ]} /></fieldset>
-        <span className="mockup__tools-note">{project.mode === 'flat' ? 'Same model · parallel views' : 'Drag to turn the garment'}</span>
+        <span className="mockup__tools-note">{vector ? 'Drag artwork to move it here and in 3D' : project.mode === 'flat' ? 'Same model · parallel views' : 'Drag to turn the garment'}</span>
         <div className="mockup__history">
           <button type="button" className="button button--quiet" aria-label="Undo" onClick={() => travel('undo')} disabled={exporting || !history.current.undo.length}>Undo</button>
           <button type="button" className="button button--quiet" aria-label="Redo" onClick={() => travel('redo')} disabled={exporting || !history.current.redo.length}>Redo</button>
@@ -203,11 +245,14 @@ export const Clothing = ({ openManual, brand, fonts, example }) => {
       <StagePeek><div className="mockup__stage3d apparel__preview" data-backdrop={project.backdrop} style={stageStyle(backdrop(project.backdrop, brand))}>
         <div ref={stage} className="apparel-stage" />
         {!renderError && <div className="mockup__views" role="group" aria-label="Garment view">{views.map(([id, label]) => <button key={id} type="button" disabled={exporting} aria-pressed={project.view === id || (project.mode === 'flat' && project.view === 'angle' && id === 'front')} onClick={() => change((next) => ({ ...next, view: id, mode: id === 'angle' ? '3d' : next.mode }), false)}>{label}</button>)}</div>}
+        {vector && !renderError && <VectorStage name={brand.name} draw={() => editor.current.drawing(brand.name)} swing={(...args) => editor.current?.swing(...args)} waiting="Drawing the four sides…"
+          version={project} ready={modelReady && !held} layers={flatLayers} areas={frames} selectedId={project.selectedLayerId} edit={vectorEdit} side={project.view === 'angle' ? 'front' : project.view}
+          disabled={exporting} leaving={vector === 'leaving'} onView={(value) => { vectorView.current = value }} onError={(error) => { setVector(false); status(error.message, true) }} onLeft={() => setVector((now) => now === 'leaving' ? false : now)} />}
         {renderError && <div className="apparel__fallback"><p>{renderError}</p><p>The garment asset must load before a preview or image export is available.</p></div>}
       </div></StagePeek>
       <p role={message.error ? 'alert' : 'status'} className={`mockup__status${message.error ? ' mockup__status--error' : ''}`}>{message.text}</p>
       <div className="mockup__footer">
-        <span className="mockup__hint">{project.mode === 'flat' ? 'Parallel views from the same 3D model · choose a view above' : 'Drag to turn the garment · scroll or pinch to zoom'}</span>
+        <span className="mockup__hint">{vector ? 'Drag artwork to move it · drag the paper to pan · scroll or pinch to zoom' : project.mode === 'flat' ? 'Parallel views from the same 3D model · choose a view above' : 'Drag to turn the garment · scroll or pinch to zoom'}</span>
         <span className="mockup__credits"><span>Model: <a href={asset.source} target="_blank" rel="noopener noreferrer">{asset.title}</a>, {asset.author} · {asset.license}</span></span>
       </div>
     </section>

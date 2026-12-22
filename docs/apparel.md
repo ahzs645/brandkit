@@ -40,6 +40,7 @@ beside it.
 | **Brand designs** | A brand's own designs in `apparel.designs` are listed under **Brand designs**; a new draft opens on the first. |
 | **Background** | Under **Configure**, choose Studio, Dark, Brand, Outdoor, Transparent or Custom. Enter a hex colour or use the colour picker. The preview and PNG share the same background. Transparent areas show a checkerboard in the editor. |
 | **Views** | **3D** (perspective, orbit) or **2D views** (parallel front, back, left and right sleeve) of the same mesh. |
+| **Vector** | The same garment as a flat drawing: its outline, folds and seams traced from the mesh and its texture, with artwork as vector groups, two pixels to the millimetre. Move, resize or turn artwork on it and the model follows. **Download SVG** saves one side or all four. See [the vector drawing](vehicles.md#the-vector-drawing). |
 | **Keeping work** | A draft in the browser per brand, undo/redo, named projects in the browser with revision checks (shared with Vehicles), **Save mockup** and **Open…** as JSON. |
 | **Exports** | **Export PNG** of the current camera; **Export review sheet**: an SVG with front, back and any decorated sleeve views. Each layer lists its dimensions, method and status. For a single decorated sleeve, the fourth panel diagrams placement and any patch border. |
 
@@ -180,6 +181,7 @@ The review sheet (`apparel-review-sheet.js`) composes front, back and decorated 
 | [`src/mockups/apparel-layout.js`](../src/mockups/apparel-layout.js) | Garments, sizes, areas, methods, placement math and mockup validation |
 | [`src/mockups/apparel-design.js`](../src/mockups/apparel-design.js) | Brand designs: checks (run by `validateBrand`) and design → mockup |
 | [`src/mockups/apparel-review-sheet.js`](../src/mockups/apparel-review-sheet.js) | Front, back and sleeve renders with layer sizes in an SVG sheet |
+| [`src/mockups/apparel-drawing.js`](../src/mockups/apparel-drawing.js) | The garment as flat vector sides, for the shared vector stage |
 | [`src/mockups/ModelCatalog.jsx`](../src/mockups/ModelCatalog.jsx) | The library shared with Vehicles |
 | [`src/mockups/StudioChrome.jsx`](../src/mockups/StudioChrome.jsx), [`mockup-studio.css`](../src/mockups/mockup-studio.css) | Task tabs, swatches and the stage frame shared by Devices, Vehicles and Clothing |
 | [`src/mockups/MockupProjects.jsx`](../src/mockups/MockupProjects.jsx) | Named-project library shared with Vehicles |

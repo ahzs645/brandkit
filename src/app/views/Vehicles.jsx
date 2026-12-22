@@ -31,6 +31,8 @@ import { BrandVehicleForm } from '../../mockups/BrandVehicleForm.jsx'
 import { RigTurner } from '../../mockups/RigTurner.jsx'
 import { CameraControls, VehicleGuideForm, ExactValue } from '../../mockups/VehicleSetup.jsx'
 import { VehicleDrawing } from '../../mockups/VehicleDrawing.jsx'
+import { VectorStage } from '../../mockups/VectorStage.jsx'
+import { sideSeen } from '../../mockups/vector-view.js'
 import { VehicleCatalog } from '../../mockups/VehicleCatalog.jsx'
 import { stageStyle } from '../../mockups/stage-backdrop.js'
 import { ViewCube } from '../../mockups/ViewCube.jsx'
@@ -149,7 +151,9 @@ export const Vehicles = ({ openManual, brand, fonts, source, requestedStudy, onS
   const [message, setMessage] = useState({ text: 'Preparing the vehicle…', error: false })
   const [failed, setFailed] = useState(null)
   const [panel, setPanel] = useState(example?.task ?? 'product')
-  useEffect(() => { studio.current?.setMode(panel === 'artwork' ? 'edit' : 'view') }, [panel])
+  // The vector drawing over the 3D stage: false, true, or 'leaving' while it hands back to 3D.
+  const [vector, setVector] = useState(false)
+  useEffect(() => { studio.current?.setMode(panel === 'artwork' && !vector ? 'edit' : 'view') }, [panel, vector])
   const province = hasProvinceFleet(brand)
   const [compare, setCompare] = useState(false)
   const [pendingStudy, setPendingStudy] = useState(false)
@@ -292,7 +296,7 @@ export const Vehicles = ({ openManual, brand, fonts, source, requestedStudy, onS
   const placement = project?.placements[project.area]
   const editable = Boolean(snap?.ready && !snap.busy && !reviewBusy && !pendingStudy)
   const applyStudy = async (id, useBrand = false) => {
-    const message = vehicleModel(id).label + ' applied. Choose Flat SVG for the elevation sheet.'
+    const message = vehicleModel(id).label + ' applied. Choose Vector for the elevation sheet.'
     const plate = plateFor(id, id === project?.model ? plateId : null)
     if (province && plate && !useBrand) {
       await openPeriod(provinceFleet.find((item) => item.model === id))
@@ -443,6 +447,32 @@ export const Vehicles = ({ openManual, brand, fonts, source, requestedStudy, onS
       setMessage({ text: 'Four-view review sheet exported with artwork dimensions.', error: false })
     } catch (error) { setMessage({ text: error.message, error: true }) } finally { studio.current?.restoreCamera(originalCamera); setReviewBusy(false) }
   }
+  // --- 3D, its parallel views, or the drawing ---
+  const vectorView = useRef('sheet')
+  const vectorEdit = {
+    select: (id) => { if (snap?.selectedLayer?.id !== id) run('selectLayer')(id, { keepCamera: true }); setPanel('artwork') },
+    place: (placement) => run('setPlacement')(placement, { live: true }),
+    commit: run('commit'),
+    cancel: (placement) => { run('setPlacement')(placement, { live: true }); run('commit')() }
+  }
+  const chooseProjection = (value) => {
+    if (value === 'vector') {
+      setCompare(false)
+      setVector(true)
+      if (matchMedia('(max-width: 760px)').matches) stage.current?.closest('.mockup__stage-panel').scrollIntoView({ block: 'start' })
+      return
+    }
+    run('setProjection')(value)
+    if (vector) setVector('leaving')
+  }
+  const exportVector = async () => {
+    try {
+      const options = await studio.current.drawing(brand.name)
+      const { svg, value, label } = options.find((item) => item.value === vectorView.current) ?? options[0]
+      download(svg, `${brand.id}-${project.model}-${value}.svg`, 'image/svg+xml')
+      setMessage({ text: `${label} downloaded. The body and markings are separate groups.${svg.includes('<image ') ? ' Some artwork is embedded as an image, apart from the vehicle’s paths.' : ''} Verify dimensions on the vehicle before production.`, error: false })
+    } catch (error) { setMessage({ text: error.message, error: true }) }
+  }
   const save = () => {
     if (!studio.current) return
     download(studio.current.saveProject(), `${brand.id}-vehicle-mockup.json`, 'application/json')
@@ -460,7 +490,7 @@ export const Vehicles = ({ openManual, brand, fonts, source, requestedStudy, onS
     <div className="view mockup vehicles">
       {form && <BrandVehicleForm brand={brand} initial={form.id} startFrom={shapeOf(project?.model)} onSave={vehicleSaved} onClose={() => setForm(null)} />}
       {drawing === 'manual' && <ManualDrawing label={snap.model.label} model={project.model} initial={plateId} onCamera={matchCamera} onApply={applyPeriod} onClose={() => setDrawing(false)}/>}
-      {drawing && drawing !== 'manual' && <VehicleDrawing parallel={snap?.projection==='orthographic'} current={drawing === 'camera'} brand={brand} studio={studio} model={project.model} onClose={() => setDrawing(false)} />}
+      {drawing && drawing !== 'manual' && <VehicleDrawing parallel={snap?.projection==='orthographic'} brand={brand} studio={studio} model={project.model} onClose={() => setDrawing(false)} />}
       <section className="panel mockup__stage-panel" aria-label="Vehicle mockup">
         <div className="mockup__toolbar">
           <div className="mockup__title"><strong>{project ? vehicleModel(project.model)?.label : 'Vehicle'}</strong><span>{project ? `${configurationSummary(project.model, project.configuration) || project.paint.toUpperCase()} · ${project.layers?.length ?? 0} artwork ${project.layers?.length === 1 ? 'layer' : 'layers'}${vehicleModel(project.model)?.legacy ? ' · legacy asset' : ''}` : 'Preparing the vehicle…'}</span></div>
@@ -471,22 +501,23 @@ export const Vehicles = ({ openManual, brand, fonts, source, requestedStudy, onS
               if (await studio.current?.openProject(await file.text())) setProjectsResetKey((key) => key + 1)
             })} />
             <button type="button" className="button button--quiet" onClick={save} disabled={!editable}>Save mockup</button>
-            <button type="button" className="button" onClick={exportImage} disabled={!editable}>Export PNG</button>
+            {vector ? <button type="button" className="button" onClick={exportVector} disabled={!editable}>Download SVG</button>
+              : <button type="button" className="button" onClick={exportImage} disabled={!editable}>Export PNG</button>}
           </div>
         </div>
         <div className="mockup__tools">
-          <fieldset disabled={!editable}><Segmented label="Model projection" value={snap?.projection ?? 'perspective'} onChange={run('setProjection')} options={[
+          <fieldset disabled={!editable}><Segmented label="Model projection" value={vector === true ? 'vector' : snap?.projection ?? 'perspective'} onChange={chooseProjection} options={[
             { value: 'perspective', label: '3D', title: 'Rotate the imported three-dimensional model' },
-            { value: 'orthographic', label: '2D views', title: 'Parallel elevations of the same 3D geometry and artwork' }
+            { value: 'orthographic', label: '2D views', title: 'Parallel elevations of the same 3D geometry and artwork' },
+            { value: 'vector', label: 'Vector', title: 'The flat drawing as editable vector paths: move artwork here and it moves in 3D' }
           ]} /></fieldset>
-          <button type="button" className="button button--quiet" disabled={!editable} onClick={() => setDrawing(true)}>Flat SVG</button>
           {reference && <button type="button" className="button button--quiet" disabled={!editable} onClick={() => setDrawing('manual')}>Manual artwork</button>}
           {reference && project?.model === featuredPickup && <button type="button" className="button button--quiet vehicles__compare-toggle" aria-pressed={compare}
             disabled={!editable} onClick={() => {
               if(!compare) studio.current?.restoreCamera(initialComparison.camera)
               setCompare(!compare)
             }}>Compare models</button>}
-          {panel === 'artwork' && snap?.projection !== 'orthographic' && <fieldset className="vehicles__drag-mode" disabled={!editable}><Segmented label="What dragging does" value={snap?.mode ?? 'edit'} onChange={run('setMode')} options={[
+          {panel === 'artwork' && !vector && snap?.projection !== 'orthographic' && <fieldset className="vehicles__drag-mode" disabled={!editable}><Segmented label="What dragging does" value={snap?.mode ?? 'edit'} onChange={run('setMode')} options={[
             { value: 'edit', label: 'Edit artwork', title: 'Drag the logo; corners resize it, the round handle turns it' },
             { value: 'view', label: 'Rotate', title: 'Drag to turn the vehicle; scroll or pinch to zoom' }
           ]} /></fieldset>}
@@ -510,11 +541,15 @@ export const Vehicles = ({ openManual, brand, fonts, source, requestedStudy, onS
           <div className="mockup__views vehicle-stage__views" role="group" aria-label="Camera">
             {VIEWS.filter(([id]) => snap?.projection !== 'orthographic' || id !== 'angle').map(([id, label]) => <button key={id} type="button" disabled={!editable} aria-pressed={snap?.view === id} onClick={() => run('cameraView')(id, null, { keepTurn: true })}>{label}</button>)}
           </div>
+          {vector && project && <VectorStage name={brand.name} draw={() => studio.current.drawing(brand.name, { live: true })} swing={run('swing')} waiting="Drawing the five sides…"
+            version={project} ready={snap.ready && !snap.busy} layers={project.layers} areas={areas} selectedId={snap.selectedLayer?.id} edit={vectorEdit}
+            side={snap.projection === 'orthographic' ? snap.view : sideSeen(snap.camera)} disabled={!editable} leaving={vector === 'leaving'} onView={(value) => { vectorView.current = value }}
+            onError={(error) => { setVector(false); setMessage({ text: error.message, error: true }) }} onLeft={() => setVector((now) => now === 'leaving' ? false : now)} />}
         </div>
         </div></StagePeek>
         <p className={`mockup__status vehicle-stage__status${message.error ? ' mockup__status--error vehicle-stage__status--error' : ''}`} role={message.error ? 'alert' : 'status'}>{message.text}</p>
         <div className="mockup__footer">
-          <span className="mockup__hint">{snap?.projection === 'orthographic' ? 'Parallel views · select a mark to edit it' : snap?.mode === 'view' ? 'Select a mark to edit · drag to turn · scroll or pinch to zoom' : 'Drag the logo · corners resize · the round handle turns it (Shift: 15° steps) · arrow keys nudge'}</span>
+          <span className="mockup__hint">{vector ? 'Drag a mark to move it here and in 3D · drag the paper to pan · scroll or pinch to zoom' : snap?.projection === 'orthographic' ? 'Parallel views · select a mark to edit it' : snap?.mode === 'view' ? 'Select a mark to edit · drag to turn · scroll or pinch to zoom' : 'Drag the logo · corners resize · the round handle turns it (Shift: 15° steps) · arrow keys nudge'}</span>
           {snap?.model && <span className="mockup__credits">{snap.model.fidelity === 'reference'
             ? reference && openManual ? <span>Brandkit study · <button type="button" className="link" onClick={()=>openManual(bookFor(reference.page),reference.page)}>BC {reference.page.startsWith('V')?'Vehicle':'General'} Manual · {reference.page}</button></span>
             : snap.model.manualPage ? <span>{snap.model.own ? `${brand.name}’s own vehicle, on a brandkit study` : 'Brandkit study'}</span>
@@ -598,6 +633,7 @@ export const Vehicles = ({ openManual, brand, fonts, source, requestedStudy, onS
           <VehicleReferences key={project.model} model={project.model} disabled={!editable} onAngle={usePhotoAngle} />
         </section>}
         {isArticulated(project?.model) && <RigTurner camera={snap?.camera} disabled={!editable} onTurn={run('turnRig')} onPose={run('poseCamera')} onPerspective={() => run('setProjection')('perspective')} />}
+        {vector === true && <p className="notice">The viewpoint is for 3D. <button type="button" className="link" onClick={() => chooseProjection('perspective')}>Back to 3D</button></p>}
         <CameraPresets camera={snap?.camera} onAim={run('aim')} />
         <CameraControls camera={snap?.camera} model={project?.model} onChange={run('adjustCamera')} reset={() => run('cameraView')('angle')} />
         <SettingPicker value={project?.backdrop} onChange={run('setBackdrop')} />
@@ -786,8 +822,8 @@ export const Vehicles = ({ openManual, brand, fonts, source, requestedStudy, onS
             <button type="button" className="button button--quiet" onClick={() => setDrawing('camera')}>Preview current view as SVG</button>
           </>}
           <h3>Flat drawing</h3>
-          <p className="field__hint">Get all five elevations or a single view with editable vector outlines and markings.</p>
-          <button type="button" className="button" disabled={!editable} onClick={() => setDrawing(true)}>Preview flat drawing</button>
+          <p className="field__hint">All five elevations or a single view, with the body and markings as editable vector paths.{isArticulated(project?.model) && wrap?.coverage !== 'none' && ' The trailer in perspective is drawn when Wrap coverage is None.'}</p>
+          <button type="button" className="button" disabled={!editable || vector === true} onClick={() => chooseProjection('vector')}>Open the vector drawing</button>
           {snap?.model?.fidelity === 'reference' && <>
             <h3>3D model</h3>
             <p className="field__hint">The GLB includes paint and visible artwork as textures. Save the mockup separately to edit placements in Brandkit.</p>

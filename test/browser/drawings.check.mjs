@@ -13,6 +13,20 @@ try {
   const errors = []
   page.on('pageerror', (e) => { console.error(e.message); errors.push(e.message) })
   const button = (name) => page.getByRole('button', { name, exact: true })
+  // The vector drawing is a mode of the stage: open it, and choose what it shows.
+  const vectors = page.locator('.vector-stage')
+  const openVectors = async () => {
+    await button('Vector').click()
+    await page.locator('.vector-stage[data-shown=true]').waitFor()
+  }
+  const showVectors = async (key, label) => {
+    await vectors.getByRole('group', { name: 'Drawing view' }).getByRole('button', { name: label, exact: true }).click()
+    await page.locator(`.vector-stage[data-view=${key}]`).waitFor()
+  }
+  const closeVectors = async () => {
+    await button('3D').click()
+    await vectors.waitFor({ state: 'detached' })
+  }
   const download = async (name, file) => {
     const pending = page.waitForEvent('download')
     await button(name).click()
@@ -42,17 +56,9 @@ try {
       await page.locator(`[data-design="${name}"][aria-pressed=true]`).waitFor()
       await ready()
       if (name === 'site-crew' || name === 'client-visits') await capture(name)
-      await button('Flat SVG').click()
-      const dialog = page.locator('.vehicle-drawing')
-      await dialog.locator('img, [role=alert]').first().waitFor()
-      assert.equal(await dialog.locator('[role=alert]').count(), 0, await dialog.innerText())
-      const view = page.getByRole('combobox', { name: 'Drawing view' })
-      for (const [key, label] of Object.entries({ sheet: 'All five views', left: 'Left side', right: 'Right side', rear: 'Rear', front: 'Front', top: 'Above' })) {
-        if (key !== 'sheet') {
-          await view.click()
-          await page.getByRole('option', { name: label, exact: true }).click()
-        }
-        await dialog.locator('img').evaluate((img) => img.decode())
+      await openVectors()
+      for (const [key, label] of Object.entries({ sheet: 'All views', left: 'Left', right: 'Right', rear: 'Rear', front: 'Front', top: 'Above' })) {
+        await showVectors(key, label)
         const svg = (await download('Download SVG', `${out}/${name}-${key}.svg`)).toString()
         assert.match(svg, /<path id=".*?-paint"/)
         assert.doesNotMatch(svg, /<image |NaN|undefined|Infinity/)
@@ -69,20 +75,19 @@ try {
           if (name === 'site-crew') assert.match(svg, /id="top-mark-/)
           if (name === 'field-service') assert.match(svg, /id="right-wrap"/)
         }
-        await dialog.locator('img').screenshot({ path: `${out}/${name}-${key}.png` })
+        await vectors.screenshot({ path: `${out}/${name}-${key}.png` })
       }
-      await button('Close drawing').click()
+      await closeVectors()
       if (name === 'site-crew') {
         await page.setViewportSize({ width: 390, height: 844 })
         await page.locator('#vehicle-tab-artwork').click()
         await page.getByRole('checkbox', { name: 'Visible', exact: true }).uncheck()
-        await button('Flat SVG').click()
-        await dialog.locator('img').evaluate((img) => img.decode())
-        const sheet = await dialog.locator('img').evaluate((img) => decodeURIComponent(img.src.split(',')[1]))
+        await openVectors()
+        await showVectors('sheet', 'All views')
+        const sheet = (await download('Download SVG', `${out}/${name}-hidden.svg`)).toString()
         assert.equal(sheet.match(/id="\w+-mark-\d+"/g)?.length, 3)
         assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
-        await page.keyboard.press('Escape')
-        await dialog.waitFor({ state: 'hidden' })
+        await closeVectors()
         await page.getByRole('checkbox', { name: 'Visible', exact: true }).check()
         await page.locator('#vehicle-tab-product').click()
         await page.setViewportSize({ width: 1440, height: 960 })
