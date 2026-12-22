@@ -3,6 +3,9 @@
 // the same way as the camera's: 0° shows that part's left side, −90° its front, 90° its rear and
 // 180° its right side. No Three.js, so Node's tests can check the arithmetic.
 
+import { wrapAngle } from './camera-views.js'
+export { wrapAngle }
+
 /** How far the trailer can fold either way, in degrees. */
 export const HITCH_LIMIT = 65
 /** The coupling, in metres behind the tractor's front bumper on a rig 15.18 m long. */
@@ -10,11 +13,6 @@ export const KINGPIN = 4.07
 export const RIG_LENGTH = 15.18
 
 const rad = (degrees) => degrees * Math.PI / 180
-/** The same direction, within (−180, 180]. */
-export const wrapAngle = (degrees) => {
-  const turn = ((degrees % 360) + 360) % 360
-  return turn > 180 ? turn - 360 : turn
-}
 const limit = (value) => Math.max(-HITCH_LIMIT, Math.min(HITCH_LIMIT, value))
 /** Where the coupling is in the studio, whose vehicles are centred on their length. */
 export const pivotX = (length = RIG_LENGTH) => (KINGPIN - RIG_LENGTH / 2) * (length / RIG_LENGTH)

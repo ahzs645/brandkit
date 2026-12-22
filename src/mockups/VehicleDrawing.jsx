@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { download } from '../export/render.js'
+import { hasProvinceFleet } from '../engine/workspace-sections.js'
 import { Select } from '../ui/Select.jsx'
 
 // Take a single snapshot while the modal prevents further edits, then allow
@@ -36,8 +37,8 @@ export const VehicleDrawing = ({ studio, brand, model, current, parallel, onClos
       </div>
       <img src={`data:image/svg+xml;charset=utf-8,${encodeURIComponent(selected.svg)}`} alt={`${brand.name} vehicle drawing · ${selected.label}`} />
       <p className="field__hint">{current ? 'This drawing keeps the current angle and zoom. Edit the vehicle and visible markings in separate groups. The background is transparent.' : 'Edit the body and markings as separate groups. Choose one view for a clear background. Verify dimensions on the vehicle before production.'}</p>
-      {view === 'manual' && model === 'semi' && <p className="field__hint">G16 combines a side-on tractor with a trailer in perspective. Use the elevations to check both sides and the rear doors.</p>}
-      {!current && model === 'semi' && !choices.some(option => option.value === 'manual') && <p className="field__hint">The G16 illustration is available with Wrap coverage set to None. All five elevations include your wrap.</p>}
+      {view === 'manual' && model === 'semi' && <p className="field__hint">{hasProvinceFleet(brand) ? 'Like G16, this' : 'This'} combines a side-on tractor with a trailer in perspective. Use the elevations to check both sides and the rear doors.</p>}
+      {!current && model === 'semi' && !choices.some(option => option.value === 'manual') && <p className="field__hint">The trailer in perspective is available with Wrap coverage set to None. All five elevations include your wrap.</p>}
       {selected.svg.includes('<image ') && <p className="field__hint">This drawing contains embedded artwork. Raster images and complex SVGs stay separate from the vehicle paths.</p>}
     </>}
   </dialog>

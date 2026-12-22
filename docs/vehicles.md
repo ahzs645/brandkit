@@ -39,6 +39,8 @@ evidence needed for a named vehicle and fitted accessory.
 | **Artwork recovery** | Layers retain their original model, component configuration and placement. Changing vehicle or removing a legacy surface moves affected layers into **Unplaced artwork**. Restoring the same surface restores them; explicit remapping places them on a different surface. Open/tonneau uses the same six painted pickup areas. |
 | **Wrap** | **Sides**, **Rear half** or **Full body** coverage, using brand graphics, patterns, brand files or uploads. Scale, offsets and mirroring remain separate from the independent lettering layers. |
 | **Brand designs** | Current imported-model liveries can start a new design. Existing `brand.vehicles.liveries` definitions remain compatible, and shared lettering migrates into independently editable layers, one per saved placement. Legacy procedural liveries are excluded from the new-design picker. |
+| **Viewpoint** | Drag the [view cube](#choosing-the-viewpoint) on the 3D stage, or press one of its faces, edges or corners. **Configure → Viewpoint** combines a direction, a height and a lens. |
+| **Setting** | **Configure → Setting** stands the vehicle in a [photo studio, showroom, road, depot yard or evening scene](#choosing-the-setting) with its own ground and light. |
 | **Scene and interaction** | Choose **Configure → Background** for Studio, Dark, Brand, Outdoor, Transparent or a custom hex colour. The checkerboard indicates transparency in PNGs. Choose **3D** for perspective/orbit or **2D views** for parallel left, right, front, rear and above views of the same model. Drag artwork, use resize/rotation handles, nudge with arrow keys or enter numbers. |
 | **Renderer fallback** | WebGL and the software 3D renderer share the loaded scene, camera, mesh transforms, depth, texture coordinates and decals. The software renderer uses simpler lighting without environment reflections or shadow maps. |
 | **Saved projects** | Named projects in the browser, explicit **Save as new** and **Update saved**, revision checks against stale updates, undo/redo, per-brand draft recovery, and portable JSON import/export. |
@@ -73,7 +75,7 @@ the product adapter.
    pickup with an open bed and fleet lettering. Favourites and recently used vehicles help find
    it again. Use **3D** or **2D views** above the stage to choose the projection.
 2. **Configure:** choose **Open bed** or **Tonneau cover** for the pickup, then set body paint,
-   any wrap and the backdrop (the same backdrops as Clothing). Both cover choices use the same
+   the viewpoint, any wrap, and a setting or a plain background (the same backgrounds as Clothing). Both cover choices use the same
    source asset; its existing bed floor, walls and tailgate stay in place. Choose **Product → Configurable work trucks** to try canopy sides, racks and separate component paint.
 3. **Artwork:** choose a layer or select **Add layer**. Set its source, name, visibility and lock;
    choose its surface and adjust the placement. A layer can use a brand logo, the fleet layout,
@@ -95,10 +97,56 @@ The saved-project list is local to the browser. Download JSON to move work to an
 device. A named project is opened only by an explicit action; it is not automatically reopened
 on the next page load in place of the current draft.
 
+## Choosing the viewpoint
+
+The **view cube** on the 3D stage turns with the vehicle and names its sides: **Front**, **Rear**,
+**Left**, **Right** and **Above**. Left and right are the vehicle's own, as seen from the driver's
+seat.
+
+- **Drag the cube** to orbit. It also works while editing artwork, when dragging the stage moves
+  the logo.
+- **Press a face** to look at that side at eye level, an upright edge for a corner of the vehicle, or
+  the top edges and corners to look from high up. The top face looks straight down.
+- **From the keyboard**, Tab to the cube. The left and right arrows go round the vehicle; up and
+  down move between eye level, high and above.
+
+**Configure → Viewpoint** sets the same thing in three independent choices:
+
+| Choice | Options |
+| --- | --- |
+| **Direction** | Eight directions, laid out around a vehicle facing left as seen from above, and **Above** in the middle |
+| **Height** | **Eye level** (4°), **Raised** (18°), **High** (40°) |
+| **Lens** | 24, 35, 50, 85 and 135 mm, as on a full-frame camera. 24 mm exaggerates depth from close by; 135 mm is almost parallel, like a photo taken from far away |
+
+Changing one keeps the other two. The vehicle keeps its size in the picture: the camera moves back
+for a longer lens and closer for a wider one. If you have zoomed in past the vehicle's edges, the
+detail in the middle keeps its size instead. The camera target, trailer angle and artwork do not
+change. For any other angle, expand **Camera angle and zoom** and enter exact values. The
+**Perspective**, **Left**, **Right**, **Front**, **Rear** and **Above** buttons on the stage start
+again: they also reset the lens and target. A turned trailer stays turned; **Straighten** undoes it.
+
+## Choosing the setting
+
+**Configure → Setting** stands the vehicle somewhere it would really be photographed:
+
+| Setting | What it shows |
+| --- | --- |
+| **Photo studio** | A white cyclorama: floor and wall meet in a soft curve |
+| **Showroom** | A tiled floor and a wall of tall windows |
+| **Road** | A two-lane road through open country, in sun |
+| **Depot yard** | Concrete slabs in front of warehouses with dock doors, under cloud |
+| **Evening** | An empty car park at dusk, with low, slightly warm light |
+
+The ground and horizon follow the camera, the lens and the exported PNG. Both sides of the vehicle
+stay well lit and the light is tinted only slightly, so brand colours stay close to their values; use
+**Background → Studio** to compare them. **2D views** and Clothing show a setting as a plain
+gradient. Choose **Transparent** under **Background** for a PNG without a scene. Every setting is
+drawn by brandkit, with no photographs or other downloaded files.
+
 ## Saving a vehicle guide
 
 1. Open **All sections → Setup → Vehicles**. Choose a card to inspect a copy. The **Artwork** and **Exports** shortcuts go straight to those tasks. You can also start from your current Vehicles draft.
-2. Use **Product** to pick the model and **Configure** to set compatible components, colours, wrap and background. In **3D**, expand **Camera angle and zoom** to enter a turn, elevation, distance and target. In **2D views**, select an elevation.
+2. Use **Product** to pick the model and **Configure** to set compatible components, colours, wrap and background. In **3D**, choose a [viewpoint](#choosing-the-viewpoint), or expand **Camera angle and zoom** to enter a turn, elevation, distance and target. In **2D views**, select an elevation.
 3. Use **Artwork** for independent logos, unit numbers, text and uploads. **Body area** selects a panel or copies artwork to an empty one. **Move this layer to** relocates the selected layer. Enter width in millimetres, rotation in degrees and offsets in metres. Press Enter or leave the field to apply.
 4. Under **Review → Vehicle guides**, enter a name and optional description and press **Save to guides**. The new example appears in **Setup → Vehicles** and **Product → Brand designs**. Choose **Update vehicle guide** to keep existing links when revising it.
 5. In Setup, expand **Link components** on a guide page. Pick your design and press **Add link**. It will appear beneath the page. The illustrated manual pages, including G16 and G17, also let you open independent vehicle studies directly from their drawings.
@@ -499,6 +547,22 @@ PNG export available. Lighting is simpler, without environment reflections or sh
 performance depends on geometry and output size. The prior SVG schematic implementation is
 an internal legacy path and is not used by the current vehicle tab.
 
+**Viewpoints.** [`camera-views.js`](../src/mockups/camera-views.js) holds the directions, heights,
+lenses and framing as plain maths over the camera's own values. `studio.aim({ azimuth, elevation,
+fov })` measures the vehicle in the picture, as it is posed, and moves the camera so it is the same
+size after the change. The view cube is an SVG drawn from the camera's angles. Ready-made gizmos
+([three's `ViewHelper`](https://threejs.org/docs/#ViewHelper),
+[three-viewport-gizmo](https://github.com/Fennec-hub/three-viewport-gizmo), drei's `GizmoViewcube`)
+draw into a WebGL viewport, which the software renderer does not have.
+
+**Settings.** [`stage-settings.js`](../src/mockups/stage-settings.js) describes each place in
+colours, metres and light; [`stage-scene.js`](../src/mockups/stage-scene.js) draws it as flat
+geometry and one sky picture, which both renderers show. Nothing in it writes depth, so it is always
+behind the vehicle. To add a setting, add an entry there: it becomes a valid `backdrop`.
+`test/stage-settings.test.js` limits how far its light may be tinted. WebGL adds a grain to the ground
+and the vehicle's shadow; the software renderer shows its soft contact shadow and fewer ground
+lines, and dims or brightens its light without tinting it.
+
 **Lettering** is a decal: the artwork is projected along the area's normal onto the painted meshes
 (three.js `DecalGeometry`), keeping only triangles that face out of the area, so it follows curves
 and never wraps onto the far side. Dragging intersects the pointer with the plane through the
@@ -588,6 +652,10 @@ resolution pass. This cache is bounded by entry count, not a measured memory bud
 | --- | --- |
 | [`src/app/views/Vehicles.jsx`](../src/app/views/Vehicles.jsx) | The tab: controls, brand designs, reading brand files |
 | [`src/mockups/vehicle-studio.js`](../src/mockups/vehicle-studio.js) | Shared scene, perspective/orthographic cameras, decals, wraps, gestures, undo and export |
+| [`src/mockups/camera-views.js`](../src/mockups/camera-views.js) | Directions, heights, lenses, framing and the view cube's geometry, as pure functions |
+| [`src/mockups/ViewCube.jsx`](../src/mockups/ViewCube.jsx), [`CameraPresets.jsx`](../src/mockups/CameraPresets.jsx) | The cube on the stage and the viewpoint choices in Configure |
+| [`src/mockups/stage-settings.js`](../src/mockups/stage-settings.js), [`stage-scene.js`](../src/mockups/stage-scene.js) | The settings as data, and their ground, sky and light in the scene |
+| [`src/mockups/SettingPicker.jsx`](../src/mockups/SettingPicker.jsx) | The settings in Configure |
 | [`src/mockups/model-preview.js`](../src/mockups/model-preview.js) | Software 3D rasterizer for the same scene when WebGL is unavailable |
 | [`src/mockups/camera-drawing.js`](../src/mockups/camera-drawing.js), [`camera-artwork.js`](../src/mockups/camera-artwork.js) | Camera projection, visible material contours and perspective artwork |
 | [`src/mockups/vehicle-drawing.js`](../src/mockups/vehicle-drawing.js) | Flat SVG elevations, artwork transforms and the five-view sheet |
@@ -618,6 +686,8 @@ resolution pass. This cache is bounded by entry count, not a measured memory bud
 | [`test/mockup-project-store.test.js`](../test/mockup-project-store.test.js) | Metadata and failure handling; real persistence is exercised in browser acceptance |
 | [`docs/vehicle-asset-intake.md`](vehicle-asset-intake.md) | Preparation and acceptance requirements for an actual vehicle asset |
 | [`test/browser/vehicles.check.mjs`](../test/browser/vehicles.check.mjs) | Browser check of the imported catalogue's areas and wraps, with source and renderer evidence |
+| [`test/camera-views.test.js`](../test/camera-views.test.js), [`test/stage-settings.test.js`](../test/stage-settings.test.js) | Framing against three.js's camera, the cube and its keys; settings, their light and the unchanged plain backgrounds |
+| [`test/browser/viewpoint.check.mjs`](../test/browser/viewpoint.check.mjs) | View cube, presets, settings and PNG transparency in a browser |
 | [`test/browser/vehicle-layers.check.mjs`](../test/browser/vehicle-layers.check.mjs) | Source cover/elevation workflow, layer preservation, real project conflicts, exports and explicit legacy JSON recovery |
 
 ## Province of British Columbia fleet example

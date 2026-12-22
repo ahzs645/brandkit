@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { lengthOf } from './vehicle-models.js'
 import { isArticulated } from './vehicle-configuration.js'
 import { withVehicleGuide } from './vehicle-livery.js'
+import { distanceRange } from './camera-views.js'
 import { Select } from '../ui/Select.jsx'
 
 // A text buffer lets a user type a minus sign or decimal point without
@@ -40,7 +41,7 @@ export const ExactValue = ({ label, value, min, max, onChange, step = 0.001, uni
 
 export const CameraControls = ({ camera, model, onChange, reset }) => {
   if (!camera || camera.projection !== 'perspective') return null
-  const k = lengthOf(model) / 4.7
+  const range = distanceRange(camera.fov ?? 33, lengthOf(model) / 4.7)
   const field = (key, label, unit, min, max, step) => (
     <ExactValue
       label={label}
@@ -63,7 +64,7 @@ export const CameraControls = ({ camera, model, onChange, reset }) => {
           {field('azimuth', 'Turn', '°', -180, 180, 1)}
           {field('elevation', 'Elevation', '°', 0, 90, 1)}
         </div>
-        {field('distance', 'Camera distance', 'm', 4.5 * k, 14 * k, 0.1)}
+        {field('distance', 'Camera distance', 'm', range.min, range.max, 0.1)}
         {field('fov', 'Field of view', '°', 10, 80, 0.1)}
         {isArticulated(model) && <>
           {field('hitch', 'Trailer angle', '°', -65, 65, 0.1)}

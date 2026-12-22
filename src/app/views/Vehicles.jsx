@@ -33,6 +33,9 @@ import { CameraControls, VehicleGuideForm, ExactValue } from '../../mockups/Vehi
 import { VehicleDrawing } from '../../mockups/VehicleDrawing.jsx'
 import { VehicleCatalog } from '../../mockups/VehicleCatalog.jsx'
 import { stageStyle } from '../../mockups/stage-backdrop.js'
+import { ViewCube } from '../../mockups/ViewCube.jsx'
+import { CameraPresets } from '../../mockups/CameraPresets.jsx'
+import { SettingPicker } from '../../mockups/SettingPicker.jsx'
 import { vehicleExamples } from '../../mockups/examples.js'
 import { DesignLibrary, ReviewSummary, StagePeek, StudioTabs, Swatches } from '../../mockups/StudioChrome.jsx'
 import { MockupProjects } from '../../mockups/MockupProjects.jsx'
@@ -137,6 +140,7 @@ export const Vehicles = ({ openManual, brand, fonts, source, requestedStudy, onS
   const stage = useRef(null)
   const controls = useRef(null)
   const studio = useRef(null)
+  const turned = useRef(null)
   const draw = useRef(null)
   const openInput = useRef(null)
   const uploadInput = useRef(null)
@@ -221,6 +225,7 @@ export const Vehicles = ({ openManual, brand, fonts, source, requestedStudy, onS
             })
           },
           onChange: setSnap,
+          onTurn: (camera) => turned.current?.(camera),
           onStatus: (text, error) => setMessage({ text, error })
         }
         editor = createVehicleStudio(options)
@@ -501,6 +506,7 @@ export const Vehicles = ({ openManual, brand, fonts, source, requestedStudy, onS
             </svg>
             Convert to SVG
           </button>}
+          <ViewCube camera={snap?.camera} turned={turned} disabled={!editable} onAim={run('aim')} onDrag={run('adjustCamera')} />
           <div className="mockup__views vehicle-stage__views" role="group" aria-label="Camera">
             {VIEWS.filter(([id]) => snap?.projection !== 'orthographic' || id !== 'angle').map(([id, label]) => <button key={id} type="button" disabled={!editable} aria-pressed={snap?.view === id} onClick={() => run('cameraView')(id, null, { keepTurn: true })}>{label}</button>)}
           </div>
@@ -592,7 +598,9 @@ export const Vehicles = ({ openManual, brand, fonts, source, requestedStudy, onS
           <VehicleReferences key={project.model} model={project.model} disabled={!editable} onAngle={usePhotoAngle} />
         </section>}
         {isArticulated(project?.model) && <RigTurner camera={snap?.camera} disabled={!editable} onTurn={run('turnRig')} onPose={run('poseCamera')} onPerspective={() => run('setProjection')('perspective')} />}
+        <CameraPresets camera={snap?.camera} onAim={run('aim')} />
         <CameraControls camera={snap?.camera} model={project?.model} onChange={run('adjustCamera')} reset={() => run('cameraView')('angle')} />
+        <SettingPicker value={project?.backdrop} onChange={run('setBackdrop')} />
         <BackgroundPicker brand={brand} value={project?.backdrop ?? 'studio'} onChange={run('setBackdrop')} />
         <section>
           <h2>Wrap</h2>

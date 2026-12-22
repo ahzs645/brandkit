@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react'
 import { BACKDROP_LABELS, backdrop } from './vehicle-artwork.js'
 import { stageStyle } from './stage-backdrop.js'
+import { SETTINGS } from './stage-settings.js'
 
-export const backgroundLabel = (id) => BACKDROP_LABELS[id] ?? id?.toUpperCase()
+export const backgroundLabel = (id) => BACKDROP_LABELS[id] ?? SETTINGS[id]?.label ?? id?.toUpperCase()
 
 export const BackgroundPicker = ({ brand, value, onChange }) => {
   const custom = value?.startsWith('#')

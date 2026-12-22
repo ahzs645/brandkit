@@ -313,8 +313,8 @@ export const vehicleDrawing = ({ root, project, info, faces, faceBounds, areas, 
     ${content}${credit ? `<g font-family="Arial" fill="#263e4c" font-size="11"><rect y="${h}" width="100%" height="60" fill="white"/><text x="10" y="${h + 15}">${escape(credit)}</text><text x="10" y="${h + 32}">${escape(info.source)}</text><text x="10" y="${h + 48}">${escape(info.licenceUrl)}</text></g>` : ''}</svg>`
   return [
     { value: 'sheet', label: 'All five views', svg: svg(width, height, sheet) },
-    ...(project.model === 'semi' && !wrap ? [{ value: 'manual', label: 'G16 perspective', svg: svg(2220, 1182, manualPerspective({ project, layers, areas, artwork })) }] : []),
-    ...(project.model === 'box-truck' ? [{ value: 'manual', label: 'G17 rear and side', svg: svg(rear.width+right.width+120, right.height+40,
+    ...(project.model === 'semi' && !wrap ? [{ value: 'manual', label: 'Trailer in perspective', svg: svg(2220, 1182, manualPerspective({ project, layers, areas, artwork })) }] : []),
+    ...(project.model === 'box-truck' ? [{ value: 'manual', label: 'Rear and side', svg: svg(rear.width+right.width+120, right.height+40,
       `<g transform="translate(20 20)">${rear.content}</g><g transform="translate(${100+rear.width} 20)">${right.content}</g>`) }] : []),
     ...Object.values(views).map((view) => ({ value: view.name, label: titles[view.name], svg: svg(view.width, view.height, view.content) }))
   ]

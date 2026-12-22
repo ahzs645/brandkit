@@ -35,6 +35,7 @@ try {
     await page.locator('#vehicle-tab-configure').click()
     await page.getByRole('group', { name: 'Background', exact: true }).getByRole('button', { name: 'Transparent' }).click()
     await page.locator('#vehicle-tab-product').click()
+    await full()
     await button('Perspective').click()
     await ready()
     await canvas.scrollIntoViewIfNeeded()

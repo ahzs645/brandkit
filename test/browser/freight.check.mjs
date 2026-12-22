@@ -82,7 +82,7 @@ try {
     }
     if (id === 'semi' || id === 'box-truck') {
       await page.getByRole('combobox', { name: 'Drawing view' }).click()
-      await page.getByRole('option', { name: id === 'semi' ? 'G16 perspective' : 'G17 rear and side' }).click()
+      await page.getByRole('option', { name: id === 'semi' ? 'Trailer in perspective' : 'Rear and side' }).click()
       await dialog.locator('img').evaluate((img) => img.decode())
       const svg = (await download('Download SVG', id + '-manual.svg')).toString()
       assert.doesNotMatch(svg, /<image |NaN|undefined|Infinity/)

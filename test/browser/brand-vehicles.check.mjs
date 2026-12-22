@@ -142,6 +142,13 @@ const turning = async () => {
   near(pose.hitch, 65, 'the coupling’s limit')
   await page.screenshot({ path: dest + 'phone.png' })
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+  // The lens is a choice of its own: an arrangement keeps it and frames the rig through it.
+  await page.getByRole('group', { name: 'Lens' }).getByRole('button', { name: '135 mm' }).click()
+  await page.locator('.rig-views button').filter({ hasText: 'Trailer doors to you' }).click()
+  assert.match(await page.locator('.camera-presets [role=status]').innerText(), /^Left, .*135 mm lens$/)
+  await page.waitForTimeout(500)
+  await page.locator('.vehicle-stage').screenshot({ path: dest + 'long-lens.png' })
+  await page.getByRole('group', { name: 'Lens' }).getByRole('button', { name: '50 mm' }).click()
   // The other side is the mirror image; a new view keeps the fold; straightening undoes it.
   await page.locator('.rig-views button').filter({ hasText: 'Front turned away' }).click()
   await button('See the right side').click()

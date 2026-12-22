@@ -23,6 +23,9 @@ import { defaultConfiguration, normalizeConfiguration } from './vehicle-configur
 import { createModelPreviewRenderer, fitModelPerspectiveCamera } from './model-preview.js'
 import { configureImportedPickup } from './imported-pickup.js'
 import { gradientTexture } from './stage-backdrop.js'
+import { createStageSetting, lightStage } from './stage-scene.js'
+import { isSetting } from './stage-settings.js'
+import { aimCamera, boxPoints, distanceRange, lensReach, viewFor } from './camera-views.js'
 
 const SVG_NS = 'http://www.w3.org/2000/svg'
 const HISTORY_LIMIT = 30
@@ -61,6 +64,19 @@ const nameMaterials = (scene, { paint, glass = [] }) => {
     }
   })
   for (const [material, name] of roles) material.name = name
+}
+/** The semi's grey roof sheet lies level with its painted roof, and the two flicker: set it below. */
+const settleRoof = (scene) => {
+  scene.traverse(({ isMesh, material, geometry }) => {
+    if (!isMesh || material.name !== 'seam') return
+    const { position } = geometry.attributes
+    let top = -Infinity
+    for (let i = 0; i < position.count; i++) top = Math.max(top, position.getY(i))
+    if (top < 4.4) return
+    for (let i = 0; i < position.count; i++) if (position.getY(i) > top - 0.001) position.setY(i, top - 0.012)
+    position.needsUpdate = true
+    geometry.computeBoundingBox()
+  })
 }
 const ASSET_REFERENCES = new Proxy({}, { get: (_, id) => (typeof id === 'string' ? assetReference(id) : undefined) })
 
@@ -205,8 +221,9 @@ const groundTexture = (colour) => {
  * - `logos`, `patterns`: the ids the brand offers, for checking saved mockups.
  * - `storageKey`: where this browser keeps the draft, or null.
  * - `onChange(snapshot)`, `onStatus(message, isError)`.
+ * - `onTurn(camera)`: the 3D camera, on every frame drawn while it moves.
  */
-export const createVehicleStudio = ({ container, project: initial, fallback, artworkUrl, wrapUrl, backdropFor, logos, patterns, files, readModel, storageKey, onChange, onStatus, onRecovery, onPickArtwork }) => {
+export const createVehicleStudio = ({ container, project: initial, fallback, artworkUrl, wrapUrl, backdropFor, logos, patterns, files, readModel, storageKey, onChange, onStatus, onRecovery, onPickArtwork, onTurn }) => {
   let state = validateProject(initial ?? fallback, { logos, patterns, files, assets: ASSET_REFERENCES })
   let mode = 'view'
   let view = 'angle'
@@ -220,6 +237,7 @@ export const createVehicleStudio = ({ container, project: initial, fallback, art
   let disposed = false
   let root = null
   let modelBounds = null
+  let setting = null
   let body = []
   let faceBounds = null
   let texture = null
@@ -307,6 +325,10 @@ export const createVehicleStudio = ({ container, project: initial, fallback, art
       // Keep a desktop composition in frame on a narrower phone without
       // moving the camera or changing the vanishing points of the drawing.
       camera.zoom = savedAspect ? Math.min(1, nextAspect / savedAspect) : 1
+      // A long lens stands far back, and a setting reaches further than the vehicle does.
+      const reach = Math.max(1, lensReach(camera.fov))
+      camera.near = 0.05 * reach
+      camera.far = setting ? 1000 : 200 * reach
     } else {
       const size = vehicleModel(state.model).fidelity === 'reference' && modelBounds?.getSize(new THREE.Vector3())
       const end = view === 'front' || view === 'rear'
@@ -319,6 +341,8 @@ export const createVehicleStudio = ({ container, project: initial, fallback, art
       camera.top = height / 2
       camera.bottom = -height / 2
     }
+    // Parallel rays all meet the horizon at one point: 2D views show the plain gradient.
+    if (setting) setting.group.visible = camera.isPerspectiveCamera
     camera.updateProjectionMatrix()
   }
   const controls = new OrbitControls(camera, canvas)
@@ -398,6 +422,11 @@ export const createVehicleStudio = ({ container, project: initial, fallback, art
     const look = backdropFor(state.backdrop)
     scene.background?.dispose?.()
     scene.background = gradientTexture(look.top, look.bottom)
+    setting?.dispose()
+    setting = look.setting ? createStageSetting(look.setting, { software: Boolean(renderer.isModelPreviewRenderer) }) : null
+    if (setting) scene.add(setting.group)
+    lightStage({ sun, fill, hemisphere }, look.lights)
+    updateProjection()
     shadowFloor.material.opacity = look.shadow
     contact.visible = Boolean(renderer.isModelPreviewRenderer && look.shadow)
     contact.material.opacity = Math.min(0.42, look.shadow * 1.45)
@@ -760,6 +789,7 @@ export const createVehicleStudio = ({ container, project: initial, fallback, art
       if (dirty) { dirty = false; rebuildDecals() }
       posed(() => renderer.render(scene, camera))
       updateOverlay()
+      if (projection === 'perspective') onTurn?.(cameraSettings())
     })
   }
   const changed = () => { dirty = true; emit(); requestRender() }
@@ -772,7 +802,7 @@ export const createVehicleStudio = ({ container, project: initial, fallback, art
     const { x: length, y: height, z: width } = modelBounds.getSize(new THREE.Vector3())
     return rigCorners({ length, width, height }, hitch)
   }
-  const cameraView = (next, frame=null, { keepTurn = false } = {}) => {
+  const cameraView = (next, frame=null, { keepTurn = false, fov = 33 } = {}) => {
     cancelGesture()
     detailFrame = frame
     view = CAMERA_VIEWS[next] ? next : 'angle'
@@ -783,7 +813,7 @@ export const createVehicleStudio = ({ container, project: initial, fallback, art
     camera.up.set(0, overhead ? 0 : 1, overhead ? -1 : 0)
     savedAspect = null
     if (!keepTurn) hitch = 0
-    if (camera.isPerspectiveCamera) camera.fov = 33
+    if (camera.isPerspectiveCamera) camera.fov = fov
     camera.zoom = 1
     updateProjection()
     controls.target.set(0, 0.8 * k, 0)
@@ -796,8 +826,9 @@ export const createVehicleStudio = ({ container, project: initial, fallback, art
       controls.target.copy(centre)
     }
     controls.maxPolarAngle = projection === 'orthographic' ? Math.PI : Math.PI / 2
-    controls.minDistance = 4.5 * k
-    controls.maxDistance = 14 * k
+    const range = distanceRange(fov, k)
+    controls.minDistance = range.min
+    controls.maxDistance = range.max
     if (projection === 'orthographic') {
       // Fixed elevations do not pass through OrbitControls' polar-angle epsilon. In particular,
       // Above looks exactly down Y, with -Z as screen-up instead of a parallel up vector.
@@ -834,17 +865,23 @@ export const createVehicleStudio = ({ container, project: initial, fallback, art
       azimuth: THREE.MathUtils.radToDeg(sphere.theta),
       elevation: 90 - THREE.MathUtils.radToDeg(sphere.phi) }
   }
-  const adjustCamera = (patch) => {
+  // `live` leaves the page's controls alone while a drag is under way; `reach` accepts a distance
+  // worked out to frame the vehicle even when it is outside the usual range, as does a change
+  // that leaves the distance alone.
+  const adjustCamera = (patch, { live = false, reach = patch.distance == null } = {}) => {
     if (!ready || busy || projection !== 'perspective') return
     const { x, y, z, azimuth, elevation, distance, fov } = { ...cameraSettings(), ...patch }
     if (isArticulated(state.model) && patch.hitch != null) hitch = patch.hitch
     camera.fov = fov
     updateProjection()
+    const range = distanceRange(fov, scale())
+    controls.minDistance = reach ? Math.min(range.min, distance) : range.min
+    controls.maxDistance = reach ? Math.max(range.max, distance) : range.max
     controls.target.set(x, y, z)
     camera.position.setFromSphericalCoords(distance, toRadians(90 - elevation), toRadians(azimuth)).add(controls.target)
     controls.update()
     camera.updateMatrixWorld(true)
-    emit()
+    if (!live) emit()
     requestRender()
   }
   /** Turns the tractor or the trailer and leaves the other part where it is on screen. */
@@ -858,11 +895,34 @@ export const createVehicleStudio = ({ container, project: initial, fallback, art
     if (projection !== 'perspective') setProjection('perspective')
     const pose = poseRig({ front, trailer })
     hitch = pose.hitch
-    cameraView('angle', null, { keepTurn: true })
+    // The lens is a choice of its own, made under Viewpoint.
+    cameraView('angle', null, { keepTurn: true, fov: camera.fov })
     adjustCamera({ ...pose, elevation })
     fitCamera()
+    const distance = camera.position.distanceTo(controls.target)
+    controls.minDistance = Math.min(controls.minDistance, distance)
+    controls.maxDistance = Math.max(controls.maxDistance, distance)
     emit()
     requestRender()
+  }
+  /** The corners of every part of the vehicle as it is posed, to measure it in the picture. */
+  const outline = () => posed(() => {
+    const points = []
+    root.updateMatrixWorld(true)
+    root.traverseVisible(({ isMesh, geometry, matrixWorld }) => {
+      if (!isMesh) return
+      if (!geometry.boundingBox) geometry.computeBoundingBox()
+      const { min, max } = geometry.boundingBox
+      for (const corner of boxPoints({ min: min.toArray(), max: max.toArray() })) points.push(vec(corner).applyMatrix4(matrixWorld).toArray())
+    })
+    return points
+  })
+  /** Changes the direction, height or lens and keeps the vehicle its size in the picture. */
+  const aim = (patch) => {
+    if (!ready || busy || projection !== 'perspective') return
+    const next = aimCamera(cameraSettings(), patch, outline())
+    view = viewFor(next)
+    adjustCamera(next, { reach: true })
   }
   const restoreCamera = (pose) => {
     if (!pose) return
@@ -951,6 +1011,7 @@ export const createVehicleStudio = ({ container, project: initial, fallback, art
       next.userData.originalMaterials = []
       next.add(loaded)
       if (info.materials) nameMaterials(loaded, info.materials)
+      if (isArticulated(state.model)) settleRoof(loaded)
       loaded.rotation.y += info.rotation
       loaded.updateMatrixWorld(true)
       // A downloaded model is shown at its length, standing on the floor, centred. One drawn
@@ -1438,7 +1499,7 @@ export const createVehicleStudio = ({ container, project: initial, fallback, art
       context.drawImage(canvas, 0, 0)
       const info = vehicleModel(state.model)
       if (info.creditRequired) {
-        if (state.backdrop === 'transparent' || state.backdrop.startsWith('#')) {
+        if (state.backdrop === 'transparent' || state.backdrop.startsWith('#') || isSetting(state.backdrop)) {
           context.fillStyle = '#ffffffed'
           context.fillRect(18, 1392, 1420, 103)
         }
@@ -1495,6 +1556,7 @@ export const createVehicleStudio = ({ container, project: initial, fallback, art
       persist()
       changed()
     },
+    aim,
     restoreCamera,
     useManualView(id) {
       const plate = MANUAL_VIEWS[state.model]?.find(view=>view.id===id)
@@ -1860,6 +1922,7 @@ export const createVehicleStudio = ({ container, project: initial, fallback, art
       layerTextures.clear()
       wrapTexture?.dispose()
       disposeModel(root)
+      setting?.dispose()
       for (const mesh of [shadowFloor, ground, contact]) { mesh.geometry.dispose(); mesh.material.map?.dispose(); mesh.material.dispose() }
       scene.background?.dispose?.()
       environment?.texture.dispose()
