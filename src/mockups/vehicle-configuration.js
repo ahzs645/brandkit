@@ -2,6 +2,8 @@
 // describe the visual preview, not manufacturer fitment. This module deliberately
 // has no Three.js, model-loader or layout dependency so projects can be checked before loading.
 
+import { shapeOf } from './vehicle-registry.js'
+
 export const CONFIGURATION_VERSION = 'generic-work-truck/1'
 export const COVER_OPTIONS = Object.freeze([
   { value: 'open', label: 'Open bed' },
@@ -15,14 +17,16 @@ export const SIDE_OPTIONS = Object.freeze([
   { value: 'windows', label: 'Side windows' },
   { value: 'hatches', label: 'Access hatches' }
 ].map(Object.freeze))
-export const coverOptionsFor = (model) => model === 'pickup'
+export const coverOptionsFor = (model) => shapeOf(model) === 'pickup'
   ? COVER_OPTIONS.filter(({ value }) => value === 'open' || value === 'tonneau') : COVER_OPTIONS
 
-export const isConfigurable = (model) => ['pickup', 'truck-canopy', 'truck-service'].includes(model)
+export const isConfigurable = (model) => ['pickup', 'truck-canopy', 'truck-service'].includes(shapeOf(model))
 export const hasCanopy = (configuration) => ['cab-high', 'raised', 'commercial'].includes(configuration?.cover)
 
-export const hasCargoPaint = (model) => model === 'semi' || model === 'box-truck' || model === 'g17-box'
-export const defaultConfiguration = (model) => hasCargoPaint(model)
+export const hasCargoPaint = (model) => ['semi', 'box-truck', 'g17-box'].includes(shapeOf(model))
+/** A tractor and trailer: the trailer turns on its coupling. */
+export const isArticulated = (model) => shapeOf(model) === 'semi'
+export const defaultConfiguration = (id, model = shapeOf(id)) => hasCargoPaint(model)
   ? { cargoPaint: '#fffdf3' }
   : model === 'pickup'
   ? { cover: 'open', sides: 'solid', rack: false, canopyPaint: null }
@@ -31,7 +35,8 @@ export const defaultConfiguration = (model) => hasCargoPaint(model)
   : model === 'truck-service' ? { cover: 'service', sides: 'solid', rack: true, canopyPaint: null } : null
 
 /** Reject malformed choices, but normalize options that do not exist on the selected body. */
-export const normalizeConfiguration = (model, input) => {
+export const normalizeConfiguration = (id, input) => {
+  const model = shapeOf(id)
   const defaults = defaultConfiguration(model)
   if (!defaults) return null
   if (input == null) return defaults
@@ -76,7 +81,8 @@ export const canopyTop = (configuration) => configuration?.cover === 'cab-high' 
  * are deliberately conservative rectangles that avoid glass, frames and handles. Legacy raised
  * solid sides keep their original placement frame and dimensions.
  */
-export const configuredAreas = (model, baseAreas, input) => {
+export const configuredAreas = (id, baseAreas, input) => {
+  const model = shapeOf(id)
   if (!isConfigurable(model)) return baseAreas
   const configuration = normalizeConfiguration(model, input)
   if (model === 'truck-service' || model === 'pickup') return baseAreas
@@ -111,7 +117,8 @@ export const configuredAreas = (model, baseAreas, input) => {
   return areas
 }
 
-export const componentForArea = (model, area) => {
+export const componentForArea = (id, area) => {
+  const model = shapeOf(id)
   if (model === 'trailer' || (hasCargoPaint(model) && (area.endsWith('-body') || area === 'rear'))) return 'cargo'
   if (model === 'pickup' && (area.endsWith('-bed') || area === 'rear')) return 'bed'
   if (model === 'truck-service' && ['left-body', 'right-body', 'rear'].includes(area)) return 'service'

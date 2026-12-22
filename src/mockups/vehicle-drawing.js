@@ -5,7 +5,7 @@ import * as THREE from 'three'
 import { rasterizeModelScene } from './model-preview.js'
 import { freightDrawing, manualPerspective } from './freight-drawing.js'
 import { freightSpec } from './freight.js'
-import { VEHICLE_MODELS } from './vehicle-models.js'
+import { vehicleModel } from './vehicle-models.js'
 import { wrapWindow } from './vehicle-layout.js'
 
 const number = (v) => Math.round(v * 1000) / 1000
@@ -228,13 +228,13 @@ const elevation = ({ name, model, bounds, face, extent, project, areas, layers, 
   }
   const paths = analytic ? new Map() : materialContours({
     ...rasterizeModelScene(model, camera, { width, height, clearColor: '#000000' }),
-    silhouette: VEHICLE_MODELS[project.model].fidelity === 'reference'
+    silhouette: vehicleModel(project.model).fidelity === 'reference'
   })
   const pathsByRole = roles.map((role, index) => [role, paths.get(index + 1)]).filter(([, d]) => d)
-  const colour = { ...drawingPalette(VEHICLE_MODELS[project.model],project.paint), paint: project.paint, cargo: project.configuration?.cargoPaint ?? project.paint, canopy: project.configuration?.canopyPaint ?? project.paint }
+  const colour = { ...drawingPalette(vehicleModel(project.model),project.paint), paint: project.paint, cargo: project.configuration?.cargoPaint ?? project.paint, canopy: project.configuration?.canopyPaint ?? project.paint }
   const paintPaths = pathsByRole.filter(([role]) => ['paint', 'canopy', 'cargo'].includes(role))
   const body = analytic?.body ?? pathsByRole.map(([role, d]) =>
-    `<path id="${name}-${role}" ${role==='panel' && VEHICLE_MODELS[project.model].fidelity==='reference'?'stroke="#fffef6" ':''}fill="${colour[role]}" d="${d}"/>`).join('')
+    `<path id="${name}-${role}" ${role==='panel' && vehicleModel(project.model).fidelity==='reference'?'stroke="#fffef6" ':''}fill="${colour[role]}" d="${d}"/>`).join('')
   const outline = paths.get(0) ? `<path id="${name}-outline" d="${paths.get(0)}" fill="none" stroke="#191c20" stroke-width="${Math.max(width, height) / 500}"/>` : ''
   const placed = []
   if (wrap && (project.wrap.coverage === 'full' || ['left', 'right'].includes(name))) {

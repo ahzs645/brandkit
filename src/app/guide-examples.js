@@ -2,7 +2,7 @@ import { vehicleLogos } from '../mockups/vehicle-artwork.js'
 import { apparelDesigns } from '../mockups/apparel-design.js'
 import { brandMockups } from '../mockups/device-project.js'
 import { apparelExamples, vehicleExamples, deviceExamples } from '../mockups/examples.js'
-import { VEHICLE_MODELS } from '../mockups/vehicle-models.js'
+import { VEHICLE_MODELS, vehicleModel } from '../mockups/vehicle-models.js'
 import { hasProvinceFleet } from '../engine/workspace-sections.js'
 import { FREIGHT } from '../mockups/freight.js'
 import { provinceFleet } from '../mockups/province-fleet.js'
@@ -21,7 +21,7 @@ export const guideExamples = (brand, fonts, entries) => {
     if (!['vehicles', 'clothing', 'devices'].includes(view)) continue
     const supplied =
       view === 'vehicles'
-        ? (brand.vehicles?.liveries ?? []).filter((d) => !VEHICLE_MODELS[d.model]?.legacy || d.project)
+        ? (brand.vehicles?.liveries ?? []).filter((d) => !vehicleModel(d.model)?.legacy || d.project)
         : view === 'clothing'
           ? apparelDesigns(brand)
           : brandMockups(brand)
@@ -37,7 +37,7 @@ export const guideExamples = (brand, fonts, entries) => {
     for (const design of designs) {
       const model =
         view === 'vehicles'
-          ? VEHICLE_MODELS[design.model]
+          ? vehicleModel(design.model)
           : view === 'clothing'
             ? APPAREL_PRODUCTS[design.product]
             : null

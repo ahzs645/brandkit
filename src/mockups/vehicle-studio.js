@@ -9,10 +9,14 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { DecalGeometry } from 'three/addons/geometries/DecalGeometry.js'
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
-import { MAX_UPLOAD_BYTES, OPPOSITE, SCHEMA, UPLOAD_TYPES, VEHICLES, areasFor, clampPlacement, copyProject, createPlacement, mirrorPlacement, validBackdrop, validAspect, validateProject, wrapWindow, createVehicleLayer, reconcileLayers, selectedLayer, canEditLayer, MAX_LAYERS } from './vehicle-layout.js'
+import { keepPanels, MAX_UPLOAD_BYTES, OPPOSITE, SCHEMA, UPLOAD_TYPES, areasFor, clampPlacement, copyProject, createPlacement, mirrorPlacement, validBackdrop, validAspect, validateProject, vehicleLayout, wrapWindow, createVehicleLayer, reconcileLayers, selectedLayer, canEditLayer, MAX_LAYERS } from './vehicle-layout.js'
 import { manualPaint } from './manual-project.js'
 import { MANUAL_VIEWS } from './manual-fleet.js'
-import { VEHICLE_MODELS, lengthOf } from './vehicle-models.js'
+import { vehicleModel, lengthOf } from './vehicle-models.js'
+import { isArticulated } from './vehicle-configuration.js'
+import { KINGPIN, pivotX, poseRig, rigCorners, rigFootprints, turnPart } from './rig-pose.js'
+import { shapeOf } from './vehicle-registry.js'
+import { readGlb } from './glb-file.js'
 import { readMockupDraft } from './mockup-draft.js'
 import { buildWorkTruck } from './work-truck.js'
 import { defaultConfiguration, normalizeConfiguration } from './vehicle-configuration.js'
@@ -43,7 +47,22 @@ const COVERAGE_FACES = { sides: ['left', 'right'], rear: ['left', 'right'], full
 // not download them again.
 const modelBytes = new Map()
 const MODEL_CACHE_LIMIT = 3
-const ASSET_REFERENCES = Object.fromEntries(Object.entries(VEHICLE_MODELS).map(([id, model]) => [id, { assetVersion: model.assetVersion, surfaceVersion: model.surfaceVersion, sha256: model.sha256 ?? null }]))
+// Looked up as each is asked for, so the open brand's own vehicles have one too.
+const assetReference = (id) => {
+  const model = vehicleModel(id)
+  return model ? { assetVersion: model.assetVersion, surfaceVersion: model.surfaceVersion, sha256: model.sha256 ?? null } : undefined
+}
+/** A brand's 3D file names its own body and glass; the rest of the studio knows them by role. */
+const nameMaterials = (scene, { paint, glass = [] }) => {
+  const roles = new Map()
+  scene.traverse((node) => {
+    for (const material of [node.material].flat().filter(Boolean)) {
+      if (!roles.has(material)) roles.set(material, paint.includes(material.name) ? 'paint' : glass.includes(material.name) ? 'glass' : ['paint', 'glass'].includes(material.name) ? 'part' : material.name)
+    }
+  })
+  for (const [material, name] of roles) material.name = name
+}
+const ASSET_REFERENCES = new Proxy({}, { get: (_, id) => (typeof id === 'string' ? assetReference(id) : undefined) })
 
 const vec = (values) => new THREE.Vector3(...values)
 const toRadians = (degrees) => degrees * Math.PI / 180
@@ -187,7 +206,7 @@ const groundTexture = (colour) => {
  * - `storageKey`: where this browser keeps the draft, or null.
  * - `onChange(snapshot)`, `onStatus(message, isError)`.
  */
-export const createVehicleStudio = ({ container, project: initial, fallback, artworkUrl, wrapUrl, backdropFor, logos, patterns, files, storageKey, onChange, onStatus, onRecovery, onPickArtwork }) => {
+export const createVehicleStudio = ({ container, project: initial, fallback, artworkUrl, wrapUrl, backdropFor, logos, patterns, files, readModel, storageKey, onChange, onStatus, onRecovery, onPickArtwork }) => {
   let state = validateProject(initial ?? fallback, { logos, patterns, files, assets: ASSET_REFERENCES })
   let mode = 'view'
   let view = 'angle'
@@ -252,7 +271,7 @@ export const createVehicleStudio = ({ container, project: initial, fallback, art
       camera: ready ? cameraSettings() : null,
       selectedLayer: selection() ? { ...selection() } : null, unplacedCount: state.layers.filter((layer) => layer.unplaced).length,
       project: copyProject(state), mode, view, ready, busy, aspect, preview, wrapPreview,
-      canUndo: history.undo.length > 0, canRedo: history.redo.length > 0, model: VEHICLE_MODELS[state.model]
+      canUndo: history.undo.length > 0, canRedo: history.redo.length > 0, model: vehicleModel(state.model)
     })
   }
 
@@ -289,7 +308,7 @@ export const createVehicleStudio = ({ container, project: initial, fallback, art
       // moving the camera or changing the vanishing points of the drawing.
       camera.zoom = savedAspect ? Math.min(1, nextAspect / savedAspect) : 1
     } else {
-      const size = VEHICLE_MODELS[state.model].fidelity === 'reference' && modelBounds?.getSize(new THREE.Vector3())
+      const size = vehicleModel(state.model).fidelity === 'reference' && modelBounds?.getSize(new THREE.Vector3())
       const end = view === 'front' || view === 'rear'
       const height = detailFrame ? Math.max(detailFrame.height, detailFrame.width/nextAspect)
         : !size ? Math.max(3.2 * scale(), lengthOf(state.model) * 1.28 / nextAspect)
@@ -365,6 +384,10 @@ export const createVehicleStudio = ({ container, project: initial, fallback, art
   contact.position.y = -0.006
   contact.renderOrder = 1
   scene.add(contact)
+  // A folded rig stands on two patches of ground: `contact` goes under the trailer then.
+  const contactFront = contact.clone()
+  contactFront.visible = false
+  scene.add(contactFront)
   const wraps = new THREE.Group()
   const decals = new THREE.Group()
   const guide = new THREE.Group()
@@ -618,7 +641,7 @@ export const createVehicleStudio = ({ container, project: initial, fallback, art
     container.dataset.wraps = '0'
     wrapDirty = false
     if (!ready || !wrapTexture || state.wrap.coverage === 'none' || !faceBounds) return
-    const split = VEHICLES[state.model]?.rearHalf ?? 0
+    const split = vehicleLayout(state.model)?.rearHalf ?? 0
     for (const name of COVERAGE_FACES[state.wrap.coverage]) {
       const face = FACES[name]
       const extent = faceBounds[name]
@@ -694,7 +717,7 @@ export const createVehicleStudio = ({ container, project: initial, fallback, art
         try { return render() } finally { mirrors.visible = true }
       }
     }
-    if (!hitch || state.model !== 'semi' || !root || mode === 'edit') return render()
+    if (!hitch || !isArticulated(state.model) || !root || mode === 'edit') return render()
     const changed = []
     const rotate = (node,x) => {
       if (!node) return
@@ -706,14 +729,24 @@ export const createVehicleStudio = ({ container, project: initial, fallback, art
     }
     try {
       root.traverse(node => {
-        if (/^(Cargo[ _]body|Axle[ _](12930|14080))$/.test(node.name)) rotate(node,4.07)
+        if (/^(Cargo[ _]body|Axle[ _](12930|14080))$/.test(node.name)) rotate(node,KINGPIN)
       })
-      for (const item of [...decals.children,...wraps.children]) if (item.userData.cargo) rotate(item,4.07 - 15.18/2)
+      for (const item of [...decals.children,...wraps.children]) if (item.userData.cargo) rotate(item,pivotX(lengthOf(state.model)))
+      const feet = rigFootprints(lengthOf(state.model), hitch)
+      changed.push([contact,contact.position.clone(),contact.quaternion.clone(),contact.scale.clone()])
+      for (const [shadow, foot] of [[contact, feet.trailer], [contactFront, feet.tractor]]) {
+        shadow.position.set(foot.x, contact.position.y, foot.z)
+        shadow.rotation.set(-Math.PI / 2, 0, toRadians(foot.turn))
+        shadow.scale.set(foot.length * 1.3, contact.scale.y, 1)
+      }
+      contactFront.visible = contact.visible
       return render()
     } finally {
-      for (const [node,pos,q] of changed) {
+      contactFront.visible = false
+      for (const [node,pos,q,size] of changed) {
         node.position.copy(pos)
         node.quaternion.copy(q)
+        if (size) node.scale.copy(size)
         node.updateWorldMatrix(true,true)
       }
     }
@@ -732,7 +765,14 @@ export const createVehicleStudio = ({ container, project: initial, fallback, art
   const changed = () => { dirty = true; emit(); requestRender() }
   const setBusy = (value) => { busy = value; emit(); requestRender() }
 
-  const cameraView = (next, frame=null) => {
+  /** Moves the camera back or forward until the vehicle, folded as it is, fills the stage. */
+  const fitCamera = () => fitModelPerspectiveCamera(camera, modelBounds, controls.target, undefined, posedCorners())
+  const posedCorners = () => {
+    if (!hitch || !modelBounds || !isArticulated(state.model)) return null
+    const { x: length, y: height, z: width } = modelBounds.getSize(new THREE.Vector3())
+    return rigCorners({ length, width, height }, hitch)
+  }
+  const cameraView = (next, frame=null, { keepTurn = false } = {}) => {
     cancelGesture()
     detailFrame = frame
     view = CAMERA_VIEWS[next] ? next : 'angle'
@@ -742,7 +782,7 @@ export const createVehicleStudio = ({ container, project: initial, fallback, art
     const overhead = projection === 'orthographic' && view === 'hood'
     camera.up.set(0, overhead ? 0 : 1, overhead ? -1 : 0)
     savedAspect = null
-    hitch = 0
+    if (!keepTurn) hitch = 0
     if (camera.isPerspectiveCamera) camera.fov = 33
     camera.zoom = 1
     updateProjection()
@@ -750,6 +790,8 @@ export const createVehicleStudio = ({ container, project: initial, fallback, art
     if (modelBounds) {
       const centre = modelBounds.getCenter(new THREE.Vector3())
       if (detailFrame) centre.set(detailFrame.x,detailFrame.y,0)
+      const corners = projection === 'perspective' && posedCorners()
+      if (corners) new THREE.Box3().setFromPoints(corners.map(vec)).getCenter(centre)
       camera.position.add(centre.clone().sub(controls.target))
       controls.target.copy(centre)
     }
@@ -763,7 +805,7 @@ export const createVehicleStudio = ({ container, project: initial, fallback, art
       camera.updateMatrixWorld(true)
     } else {
       controls.update()
-      fitModelPerspectiveCamera(camera, modelBounds, controls.target)
+      fitCamera()
     }
     emit()
     requestRender()
@@ -795,13 +837,30 @@ export const createVehicleStudio = ({ container, project: initial, fallback, art
   const adjustCamera = (patch) => {
     if (!ready || busy || projection !== 'perspective') return
     const { x, y, z, azimuth, elevation, distance, fov } = { ...cameraSettings(), ...patch }
-    if (state.model === 'semi' && patch.hitch != null) hitch = patch.hitch
+    if (isArticulated(state.model) && patch.hitch != null) hitch = patch.hitch
     camera.fov = fov
     updateProjection()
     controls.target.set(x, y, z)
     camera.position.setFromSphericalCoords(distance, toRadians(90 - elevation), toRadians(azimuth)).add(controls.target)
     controls.update()
     camera.updateMatrixWorld(true)
+    emit()
+    requestRender()
+  }
+  /** Turns the tractor or the trailer and leaves the other part where it is on screen. */
+  const turnRig = (part, angle) => {
+    if (!isArticulated(state.model) || projection !== 'perspective') return
+    adjustCamera(turnPart(cameraSettings(), part, angle, lengthOf(state.model)))
+  }
+  /** Both parts at once, then framed: the arrangements in rig-pose.js. */
+  const poseCamera = ({ front, trailer, elevation }) => {
+    if (!ready || busy || !isArticulated(state.model)) return
+    if (projection !== 'perspective') setProjection('perspective')
+    const pose = poseRig({ front, trailer })
+    hitch = pose.hitch
+    cameraView('angle', null, { keepTurn: true })
+    adjustCamera({ ...pose, elevation })
+    fitCamera()
     emit()
     requestRender()
   }
@@ -842,8 +901,12 @@ export const createVehicleStudio = ({ container, project: initial, fallback, art
     if (info.build) return buildWorkTruck({ ...info.build, configuration: state.configuration })
     const modelId = state.model
     const configuration = state.configuration
-    let bytes = modelBytes.get(info.url)
-    if (!bytes) {
+    // A brand's own 3D file is read through the brand, and checked: it comes from its pack.
+    let bytes = info.file ? null : modelBytes.get(info.url)
+    if (info.file) {
+      try { bytes = await readModel(info.file) } catch { throw new Error(`The brand does not have this vehicle’s 3D file (${info.file}).`) }
+      readGlb(bytes)
+    } else if (!bytes) {
       const response = await fetch(info.url, { signal: fetchController.signal })
       if (!response.ok) throw new Error('The vehicle could not be downloaded. Try again.')
       bytes = await response.arrayBuffer()
@@ -853,7 +916,7 @@ export const createVehicleStudio = ({ container, project: initial, fallback, art
     if (token !== modelToken) return null
     const loaded = (await new GLTFLoader().parseAsync(bytes, '')).scene
     try {
-      if (modelId === 'pickup') configureImportedPickup(loaded, configuration)
+      if (shapeOf(modelId) === 'pickup') configureImportedPickup(loaded, configuration)
     } catch (error) {
       disposeModel(loaded)
       throw error
@@ -876,7 +939,7 @@ export const createVehicleStudio = ({ container, project: initial, fallback, art
     fetchController?.abort()
     fetchController = new AbortController()
     ready = false
-    const info = VEHICLE_MODELS[state.model]
+    const info = vehicleModel(state.model)
     setBusy(true)
     status(`Loading the ${info.label.toLowerCase()}…`)
     let next = null
@@ -887,6 +950,7 @@ export const createVehicleStudio = ({ container, project: initial, fallback, art
       next = new THREE.Group()
       next.userData.originalMaterials = []
       next.add(loaded)
+      if (info.materials) nameMaterials(loaded, info.materials)
       loaded.rotation.y += info.rotation
       loaded.updateMatrixWorld(true)
       // A downloaded model is shown at its length, standing on the floor, centred. One drawn
@@ -900,6 +964,14 @@ export const createVehicleStudio = ({ container, project: initial, fallback, art
         loaded.position.x -= centre.x
         loaded.position.z -= centre.z
         loaded.position.y -= bounds.min.y
+        // A brand's own size can change a shape's proportions; a frame around it carries that.
+        const { x: along, y: up, z: across } = info.stretch ?? { x: 1, y: 1, z: 1 }
+        if (Math.abs(up / along - 1) > 1e-6 || Math.abs(across / along - 1) > 1e-6) {
+          const frame = new THREE.Group()
+          frame.scale.set(1, up / along, across / along)
+          frame.add(loaded)
+          next.add(frame)
+        }
       }
       next.updateMatrixWorld(true)
       const paintable = []
@@ -1244,7 +1316,7 @@ export const createVehicleStudio = ({ container, project: initial, fallback, art
     if (!width || !height) return
     renderer.setSize(width, height, false)
     updateProjection(width / height)
-    if (!savedAspect) fitModelPerspectiveCamera(camera, modelBounds, controls.target)
+    if (!savedAspect) fitCamera()
     if (ready) emit()
     requestRender()
   })
@@ -1357,14 +1429,14 @@ export const createVehicleStudio = ({ container, project: initial, fallback, art
       renderer.setPixelRatio(1)
       renderer.setSize(EXPORT_SIZE.width, EXPORT_SIZE.height, false)
       updateProjection(EXPORT_SIZE.width / EXPORT_SIZE.height)
-      if (!savedAspect) fitModelPerspectiveCamera(camera, modelBounds, controls.target)
+      if (!savedAspect) fitCamera()
       posed(() => renderer.render(scene, camera, { quality: 'export' }))
       const out = document.createElement('canvas')
       out.width = EXPORT_SIZE.width
       out.height = EXPORT_SIZE.height
       const context = out.getContext('2d')
       context.drawImage(canvas, 0, 0)
-      const info = VEHICLE_MODELS[state.model]
+      const info = vehicleModel(state.model)
       if (info.creditRequired) {
         if (state.backdrop === 'transparent' || state.backdrop.startsWith('#')) {
           context.fillStyle = '#ffffffed'
@@ -1400,6 +1472,29 @@ export const createVehicleStudio = ({ container, project: initial, fallback, art
     setMode,
     cameraView,
     adjustCamera,
+    turnRig,
+    poseCamera,
+    /** Shows the vehicle again after its definition changed. */
+    async reloadModel () {
+      if (busy) return false
+      state = keepPanels(state)
+      for (const list of [history.undo, history.redo]) list.forEach(keepPanels)
+      const shown = await loadModel()
+      persist()
+      return shown
+    },
+    /** Lets go of a vehicle the brand no longer has, and of the layers made on it. */
+    forgetModel (id) {
+      const without = (project) => {
+        project.layers = project.layers.filter((layer) => layer.model !== id)
+        delete project.assetReferences?.[id]
+        return reconcileLayers(project)
+      }
+      for (const key of ['undo', 'redo']) history[key] = history[key].filter((project) => project.model !== id).map(without)
+      state = without(state)
+      persist()
+      changed()
+    },
     restoreCamera,
     useManualView(id) {
       const plate = MANUAL_VIEWS[state.model]?.find(view=>view.id===id)
@@ -1532,13 +1627,15 @@ export const createVehicleStudio = ({ container, project: initial, fallback, art
         return true
       } catch (error) { state = before; changed(); status(error.message, true); return false }
     },
-    async setModel (id) {
-      if (!VEHICLE_MODELS[id] || id === state.model || busy) return false
+    /** `paint` is the colour the vehicle starts in: a brand's own vehicle can give one. */
+    async setModel (id, { paint } = {}) {
+      if (!vehicleModel(id) || id === state.model || busy) return false
       cancelGesture()
       const before = snapshot()
       state.model = id
       delete state.manualView
       state.configuration = defaultConfiguration(id)
+      if (/^#[0-9a-f]{6}$/i.test(paint ?? '')) state.paint = paint.toLowerCase()
       syncSelection()
       if (await loadModel() === false) {
         state = before
@@ -1669,7 +1766,7 @@ export const createVehicleStudio = ({ container, project: initial, fallback, art
       const { vehicleGlb } = await import('./vehicle-glb.js')
       if (!root || !ready || busy || disposed) throw new Error('Wait for the vehicle to load and try again.')
       if (dirty) { dirty = false; rebuildDecals() }
-      return posed(() => vehicleGlb({ root, decals, wraps, state, info: VEHICLE_MODELS[state.model] }), true)
+      return posed(() => vehicleGlb({ root, decals, wraps, state, info: vehicleModel(state.model) }), true)
     },
     async cameraDrawing (brand) {
       // Clone immediately, before waiting for the exporter or pending textures.
@@ -1695,7 +1792,7 @@ export const createVehicleStudio = ({ container, project: initial, fallback, art
         if (!meshes.length || !record?.preview || record.key !== JSON.stringify(layer.artwork)) throw new Error('Check the placement of ' + layer.name + ' before exporting.')
         artwork.push({ id: 'layer-' + layer.id, label: layer.name, url: record.preview, meshes })
       })
-      return posed(() => cameraDrawing({ root, camera: current, brand, info: VEHICLE_MODELS[state.model], artwork }))
+      return posed(() => cameraDrawing({ root, camera: current, brand, info: vehicleModel(state.model), artwork }))
     },
     async drawing (brand) {
       const { vehicleDrawing } = await import('./vehicle-drawing.js')
@@ -1707,10 +1804,10 @@ export const createVehicleStudio = ({ container, project: initial, fallback, art
         return { ...layer, url: record.preview }
       })
       const wrap = state.wrap.coverage === 'none' ? null : { url: wrapPreview, aspect: wrapAspect }
-      return vehicleDrawing({ root, brand, project: state, info: VEHICLE_MODELS[state.model], faces: FACES, faceBounds,
-        areas: areas(), layers, wrap, split: VEHICLES[state.model].rearHalf })
+      return vehicleDrawing({ root, brand, project: state, info: vehicleModel(state.model), faces: FACES, faceBounds,
+        areas: areas(), layers, wrap, split: vehicleLayout(state.model).rearHalf })
     },
-    saveProject: () => JSON.stringify({ ...projectWithView(), ...(VEHICLE_MODELS[state.model].sha256 ? { modelSha256: VEHICLE_MODELS[state.model].sha256 } : {}) }, null, 2),
+    saveProject: () => JSON.stringify({ ...projectWithView(), ...(vehicleModel(state.model).sha256 ? { modelSha256: vehicleModel(state.model).sha256 } : {}) }, null, 2),
     async openProject (textContent) {
       if (busy || disposed) { status('Wait for the current vehicle operation to finish before opening a project.', true); return false }
       try {

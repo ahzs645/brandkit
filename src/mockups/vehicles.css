@@ -140,3 +140,54 @@
 .vehicle-ink .mockup__preview img { object-fit: contain; width: 100%; height: 100%; }
 .vehicle-ink .mockup__swatch--custom:focus-within { outline: 2px solid var(--focus); outline-offset: 2px; }
 .vehicle-ink .mockup__row input[type='text'] { max-width: 122px; }
+
+/* Turning a tractor against its trailer (RigTurner.jsx). */
+.rig-turner { display: grid; gap: 12px; }
+.rig-plan { width: 100%; max-height: 260px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--track); touch-action: pan-y; user-select: none; }
+.rig-plan [data-part] { cursor: grab; touch-action: none; }
+.rig-plan[data-active] [data-part] { cursor: grabbing; }
+.rig-plan__hit { fill: transparent; }
+.rig-plan__trailer, .rig-plan__front { stroke: var(--ink); stroke-width: .14; fill: var(--surface); }
+.rig-plan__front, .rig-plan__chassis { fill: var(--ink); }
+.rig-plan__glass { stroke: var(--surface); stroke-width: .3; stroke-linecap: round; }
+.rig-plan__mark { stroke: var(--ink); stroke-width: .4; }
+.rig-plan__pin { fill: var(--surface); stroke: var(--ink); stroke-width: .12; }
+.rig-plan [data-part='front']:hover .rig-plan__front, .rig-plan[data-active='front'] .rig-plan__front,
+.rig-plan [data-part='trailer']:hover .rig-plan__trailer, .rig-plan[data-active='trailer'] .rig-plan__trailer { stroke: var(--focus); stroke-width: .3; }
+.rig-plan text { font-size: 1px; text-anchor: middle; fill: var(--ink-muted); }
+.rig-views { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+.rig-views button { display: grid; gap: 4px; justify-items: center; align-content: start; min-width: 0; padding: 8px 4px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--surface); color: var(--ink); font-size: 11.5px; line-height: 1.25; cursor: pointer; }
+.rig-views button[aria-pressed='true'] { border-color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); }
+.rig-views button:disabled { opacity: var(--disabled-opacity); cursor: default; }
+.rig-views svg { width: 100%; max-width: 84px; }
+
+/* The brand's own vehicles, and the form that defines one (BrandVehicleForm.jsx). */
+.vehicle-library, .brand-vehicle form, .brand-vehicle__stack { display: grid; gap: 12px; min-width: 0; align-content: start; }
+.vehicle-library__own { display: grid; gap: 2px; margin: 0; padding: 0; list-style: none; }
+.vehicle-library__own li { display: flex; align-items: center; gap: 14px; min-height: 36px; border-bottom: 1px solid var(--line); }
+.vehicle-library__own span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.model-catalog__blank { display: grid; place-items: center; aspect-ratio: 4 / 3; color: var(--ink-muted); }
+.vehicle-drawing.brand-vehicle { width: min(640px, 94vw); }
+.brand-vehicle form { gap: 16px; }
+.brand-vehicle img { margin: 0; max-height: 170px; background: var(--track); }
+.brand-vehicle__from { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.brand-vehicle__from button { display: grid; gap: 4px; text-align: left; padding: 12px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--surface); color: var(--ink); cursor: pointer; font-size: 14px; }
+.brand-vehicle__from button[aria-pressed='true'] { border-color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); }
+.brand-vehicle__from span { color: var(--ink-muted); font-size: 12.5px; }
+.brand-vehicle__grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.brand-vehicle__wide { grid-column: 1 / -1; }
+.brand-vehicle__base { display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: 16px; }
+.brand-vehicle__sizes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.brand-vehicle__materials { margin: 0; padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--radius-sm); max-height: 220px; overflow: auto; }
+.brand-vehicle__materials div { display: flex; align-items: center; gap: 16px; min-height: 34px; }
+.brand-vehicle__materials div > span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.brand-vehicle__materials i { display: inline-block; width: 14px; height: 14px; margin-right: 8px; border: 1px solid var(--line); border-radius: 4px; vertical-align: -2px; }
+.brand-vehicle legend { font-size: 13px; font-weight: 600; padding: 0 4px; }
+.brand-vehicle__areas fieldset { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)) auto; gap: 8px; align-items: end; margin: 0 0 10px; padding: 6px 10px 10px; border: 1px solid var(--line); border-radius: var(--radius-sm); }
+.brand-vehicle__areas fieldset label { display: grid; gap: 3px; font-size: 12px; min-width: 0; }
+.brand-vehicle__areas fieldset input { width: 100%; min-width: 0; }
+.brand-vehicle__areas .link { min-height: var(--control-h-sm); }
+@media (max-width: 540px) {
+  .brand-vehicle__base, .brand-vehicle__from { grid-template-columns: 1fr; }
+  .brand-vehicle__areas fieldset { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}

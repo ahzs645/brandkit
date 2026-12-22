@@ -23,7 +23,7 @@ export const sectionEnabled = (brand, id, { shared = false, draft = false } = {}
     case 'guide':
       return Boolean(brand.guide?.pages?.length || brand.guide?.sheets?.length)
     case 'vehicles':
-      return hasProvinceFleet(brand) || Boolean(brand.vehicles?.liveries?.length)
+      return hasProvinceFleet(brand) || Boolean(brand.vehicles?.liveries?.length || brand.vehicles?.models?.length)
     case 'clothing':
       return Boolean(brand.apparel?.designs?.length)
     case 'devices':

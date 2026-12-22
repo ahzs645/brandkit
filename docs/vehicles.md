@@ -107,7 +107,7 @@ These actions save the brand definition in this browser, including any pending b
 
 ## The 1977 vehicle manuals
 
-In **Setup → Vehicles**, select a period illustration. In **Manuals**, click an individual drawing to open that exact reference, including the side and rear on the same page. Both routes open an independent study so your draft stays available. The manual library also offers brand-colour examples. Try **Vehicles → Product → Fleet references** to use the current brand’s artwork.
+In **Setup → Vehicles**, select a period illustration. In **Manuals**, click an individual drawing to open that exact reference, including the side and rear on the same page. Both routes open an independent study so your draft stays available. The manual tools below appear in the Province’s own brand, and in a study opened from **Manuals**. Every other brand finds the same shapes in the **Vehicle library**, without the manual’s pages or markings; **Vehicles → Product → Marked examples** places that brand’s logo and sample unit numbers on them.
 
 | Manual page | Vehicle | Views |
 | --- | --- | --- |
@@ -150,7 +150,7 @@ Run `npm run models:freight` with ImageMagick to rebuild the GLBs and thumbnails
 
 ## Convert the current camera view to SVG
 
-1. Start in **Vehicles → 3D**. Try **Product → Fleet references → Tractor & trailer**. In **Artwork**, choose **Rotate** to move the camera while keeping a mark selected.
+1. Start in **Vehicles → 3D**. Try **Product → Marked examples → Tractor & trailer**. In **Artwork**, choose **Rotate** to move the camera while keeping a mark selected.
 2. Drag to orbit and scroll or pinch to zoom. Leave room around anything you want in the drawing. A close-up crops at the edges of the stage.
 3. Select **Convert to SVG** on the 3D stage. The preview keeps the angle, camera position, zoom and framing. Choose **Download SVG** or **Back to 3D**. Each conversion takes a new snapshot.
 
@@ -167,7 +167,7 @@ To verify camera alignment, run `node --test test/camera-drawing.test.js` and, a
 ## From the 3D design to a manual illustration
 
 1. Set up the vehicle, paint, wrap and lettering. In **Artwork**, check layer visibility and resolve any unplaced marks you want included.
-2. Select **Flat SVG** beside **2D views**, or **Review → Preview flat drawing**. Compare the result with **Product → Fleet references** in the historical manual.
+2. Select **Flat SVG** beside **2D views**, or **Review → Preview flat drawing**. In the Province’s brand, compare the result with the manual under **Product → Fleet references**.
 3. Choose **All five views** for a white sheet with dimensions, or a single elevation for a transparent illustration. Select **Download SVG**. The drawing leaves the camera, current project and undo history unchanged.
 
 For vehicles without authored profiles, the exporter projects the configured mesh along each axis, resolves which materials are visible and simplifies their boundaries into closed SVG paths. Each view groups its body, glazing, tyres and trim separately. A second group clips the wrap and visible lettering to painted panels. Marks stay readable on opposite doors. The wrap follows the same scale, offset and mirroring as the 3D design. Each face shows the artwork assigned to it, so check **Above** for hood and roof markings.
@@ -175,6 +175,71 @@ For vehicles without authored profiles, the exporter projects the configured mes
 Ordinary SVG logos retain their vector shapes. Raster uploads and SVGs that need unsupported features such as stylesheets remain embedded images. The preview flags embedded artwork. A render with required attribution retains the credit. The **Export review sheet** action still produces a separate document with four PNG views.
 
 The flat drawing is an elevation for brand manuals and sign-off. A curved panel needs a measured template, material allowances and installer review before fabrication.
+
+## Giving a brand its own vehicles
+
+Every brand can pick any shape in the **Vehicle library**: the cars, vans and pickups, the freight
+studies and the vehicles reconstructed from the Province of British Columbia's 1977 manuals. They
+are shared base shapes and carry the open brand's own artwork. The Province's markings, colours
+and manual pages stay with the Province's brand.
+
+A brand can also define vehicles of its own. They are saved in `brand.vehicles.models`, travel in
+its kit and pack, and appear first in the library as **Your vehicle**. No other brand sees them.
+
+### In the app
+
+Open **Product → Vehicle library → Add a vehicle…**, then start from one of two things:
+
+- **A shape from the library.** Give it a name and its real length. Width and height are optional;
+  left empty, the shape keeps its own proportions. Printable panels stretch with it. A shape can
+  be stretched to between 0.75 and 1.35 of its proportions before its wheels look wrong.
+- **Your own 3D file.** A `.glb` (glTF 2.0) with its textures inside and no Draco or Meshopt
+  compression. Say which materials are painted and which are glass, which way its front points,
+  how long the real vehicle is, and its licence. The app can keep files up to 2.5 MB; put a larger
+  one (up to 25 MB) in the brand's folder and name it in `brand.json`.
+
+**Panels that carry artwork** lists each printable area in metres. Change, remove or add one there.
+**Change** and **Remove** are beside each of the brand's vehicles. A vehicle that one of the brand's
+designs uses cannot be removed until that design is.
+
+### In brand.json
+
+```json
+"vehicles": {
+  "models": [
+    { "id": "depot-van", "label": "Depot van", "category": "Van",
+      "base": "sprinter-144", "length": 6.4, "height": 2.7, "colour": "white" },
+    { "id": "tram", "label": "Tram", "category": "Other",
+      "file": "vehicles/tram.glb", "thumbnail": "vehicles/tram.webp",
+      "front": "+z", "length": 18,
+      "materials": { "paint": ["Body"], "glass": ["Window"] },
+      "areas": { "left": { "label": "Long side", "x": -2, "y": 1.2, "width": 6, "height": 0.9 } },
+      "licence": "CC BY 4.0", "creator": "Its maker", "source": "https://example.com/tram" }
+  ],
+  "liveries": [{ "id": "depot", "label": "Depot van, doors", "model": "depot-van", "…": "…" }]
+}
+```
+
+A livery names one of these by its `id`, as it would a library vehicle. Every key is in
+[brand-schema.md → Vehicles](brand-schema.md#a-brands-own-vehicles), and `brandkit check` reports
+what is wrong with one.
+
+## Turning a tractor against its trailer
+
+On **Tractor & trailer**, or a brand's own vehicle built on it, **Configure → Front and trailer**
+shows the rig from above with you below it.
+
+- Drag the front or the trailer, or use its slider. The part you are not turning stays where it is
+  on screen.
+- Each part has its own turn: 0° shows its left side, −90° its front, 90° its rear and 180° its
+  right side. The coupling folds up to 65° either way.
+- The arrangements under the sliders set both parts and frame them: in line from the side, front or
+  rear, the cab turned towards or away from you, and the trailer folded behind or its doors turned
+  to you. **See the right side** mirrors any of them.
+- **Straighten** puts the trailer back in line. The camera buttons above the stage keep the fold.
+
+The fold is saved with the mockup and used in PNG, GLB and **Convert to SVG** exports. Panel editing
+and the 2D elevations show the rig in line.
 
 ## Giving a brand its own vehicle designs
 
@@ -292,7 +357,8 @@ See [`vehicle-layout.js`](../src/mockups/vehicle-layout.js) and
 
 ## Adding a vehicle to brandkit
 
-A vehicle is added once, in this repository, and every brand gets it. New vehicles use imported
+A vehicle added in this repository is one every brand gets. For a vehicle only one brand uses, see
+[Giving a brand its own vehicles](#giving-a-brand-its-own-vehicles). New vehicles use imported
 source models and views rendered from those models. Follow the
 [asset intake guide](vehicle-asset-intake.md) as well as the registration steps below. A detailed
 mesh alone does not establish an exact manufacturer, body variant or accessory fitment.
@@ -527,6 +593,9 @@ resolution pass. This cache is bounded by entry count, not a measured memory bud
 | [`src/mockups/vehicle-drawing.js`](../src/mockups/vehicle-drawing.js) | Flat SVG elevations, artwork transforms and the five-view sheet |
 | [`src/mockups/vehicle-layout.js`](../src/mockups/vehicle-layout.js) | Vehicles' areas and lengths, placement math, wrap window, mockup validation |
 | [`src/mockups/vehicle-models.js`](../src/mockups/vehicle-models.js) | Imported assets, source renders, material names, credits and version/checksum pins; legacy records for recovery |
+| [`src/mockups/brand-vehicles.js`](../src/mockups/brand-vehicles.js), [`vehicle-registry.js`](../src/mockups/vehicle-registry.js) | A brand's own vehicles: checks, areas, saving; and the open brand's, by id |
+| [`src/mockups/BrandVehicleForm.jsx`](../src/mockups/BrandVehicleForm.jsx), [`glb-file.js`](../src/mockups/glb-file.js), [`glb-measure.js`](../src/mockups/glb-measure.js) | The form that adds one, and reading a 3D file safely |
+| [`src/mockups/rig-pose.js`](../src/mockups/rig-pose.js), [`RigTurner.jsx`](../src/mockups/RigTurner.jsx) | Turning a tractor against its trailer: the arithmetic, and the plan you drag |
 | [`src/mockups/imported-pickup.js`](../src/mockups/imported-pickup.js) | Visibility-only adapter for the 19 original tonneau nodes |
 | [`src/mockups/work-truck.js`](../src/mockups/work-truck.js) | Legacy procedural pickup/service geometry retained for saved projects |
 | [`src/mockups/vehicle-configuration.js`](../src/mockups/vehicle-configuration.js) | Imported open/tonneau choices and legacy configuration/surface compatibility |
@@ -553,7 +622,7 @@ resolution pass. This cache is bounded by entry count, not a measured memory bud
 
 ## Province of British Columbia fleet example
 
-Open the [1977 Province fleet](https://projects.ahmadjalil.com/brandkit/?brand=bc-province-1977&view=vehicles) or choose **Open the G17 pickup** on the Province overview. These examples carry the Province's markings, so other brands do not list them; **Product → Fleet references** opens the same vehicles with the selected brand's own logo. Overview, Setup and guide links open independent copies. **Vehicles** resumes your last draft. A new Province workspace opens the red V08 pickup. Its seven layers include separate door and tailgate artwork, unit numbers and a reflective strip pattern. The G17 example retains the charcoal paint and six markings of the reconstructed General Manual drawing. Explicitly hiding Vehicles in Brand settings also hides these links.
+Open the [1977 Province fleet](https://projects.ahmadjalil.com/brandkit/?brand=bc-province-1977&view=vehicles) or choose **Open the G17 pickup** on the Province overview. These examples carry the Province's markings, so other brands do not list them; **Product → Marked examples** opens the same vehicles with the selected brand's own logo. Overview, Setup and guide links open independent copies. **Vehicles** resumes your last draft. A new Province workspace opens the red V08 pickup. Its seven layers include separate door and tailgate artwork, unit numbers and a reflective strip pattern. The G17 example retains the charcoal paint and six markings of the reconstructed General Manual drawing. Explicitly hiding Vehicles in Brand settings also hides these links.
 
 **Product** lists 12 designs in the colours of the Vehicle Manual. **Configure → Guide colours** applies a reference paint scheme to the body and cargo box while keeping the artwork and camera. This also works with an existing saved draft. To replace the whole design, choose a card or use **Manual artwork → Apply period markings**.
 

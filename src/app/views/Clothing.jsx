@@ -1,3 +1,4 @@
+import { hasProvinceFleet } from '../../engine/workspace-sections.js'
 import { Select } from '../../ui/Select.jsx'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { download } from '../../export/render.js'
@@ -219,7 +220,7 @@ export const Clothing = ({ openManual, brand, fonts, example }) => {
         <details className="mockup__more"><summary>Garment library</summary><section><p className="field__hint">Switch garments to keep your layers at their current widths. Check Artwork for placements that no longer fit.</p>
           <ModelCatalog items={garments} value={project.product} onChange={(id) => change((next) => changeGarment(next, id))} preferenceKey="brandkit-apparel-catalogue/1" noun={['garment', 'garments']} all="All garments" placeholder="Search hoodie, polo, T-shirt…" label="Garment library" />
         </section></details>
-        {openManual && <details className="mockup__more"><summary>Uniform reference</summary><section>
+        {openManual && hasProvinceFleet(brand) && <details className="mockup__more"><summary>Uniform reference</summary><section>
           <p className="field__hint">Compare the position of badges on jackets, hats and sleeves in the 1977 Province manual.</p>
           <button type="button" className="link" onClick={() => openManual('general', 'G15')}>Uniform insignia · G15</button>
         </section></details>}

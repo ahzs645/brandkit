@@ -40,7 +40,7 @@ export const ModelCatalog = ({ items, value, disabled, onChange, preferenceKey, 
     <p className="field__hint">{matches.length} {matches.length === 1 ? one : many}{items.length > 4 ? ' · recently used first' : ''}</p>
     <div className="model-catalog__cards">{matches.map((item) => <div key={item.id} className="model-catalog__card" data-selected={value === item.id}>
       <button type="button" disabled={disabled} className="model-catalog__choose" aria-label={`Choose ${item.label}`} aria-pressed={value === item.id} onClick={() => choose(item.id)}>
-        <img src={item.thumbnail} alt={`${item.label}, rendered from its original 3D model`} loading="lazy" /><strong>{item.label}</strong>{item.detail && <span>{item.detail}</span>}<small>{item.reference ? 'Reference study' : 'Imported 3D'} · {item.creator}</small>
+        {item.thumbnail ? <img src={item.thumbnail} alt={`${item.label}, rendered from its original 3D model`} loading="lazy" /> : <span className="model-catalog__blank">No preview yet</span>}<strong>{item.label}</strong>{item.detail && <span>{item.detail}</span>}<small>{item.origin ?? `${item.reference ? 'Reference study' : 'Imported 3D'} · ${item.creator}`}</small>
       </button>
       {items.length > 4 && <button type="button" className="model-catalog__favourite" aria-pressed={favourites.includes(item.id)} aria-label={`Favourite ${item.label}`} onClick={() => toggle(item.id)}>{favourites.includes(item.id) ? '★' : '☆'}</button>}
     </div>)}</div>

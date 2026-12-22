@@ -26,6 +26,7 @@ import { consumerProfile } from './consumer.js'
 import { astryxThemeConfig, astryxThemeModule, astryxThemeReport, astryxReadme } from './astryx.js'
 import { assetRecord } from './catalog.js'
 import { inPack, packId } from './packs.js'
+import { vehicleModelFiles } from '../mockups/brand-vehicles.js'
 import { readBrandAsset } from '../assets.js'
 import { appIconSvg, brandCss, coloursJson, faviconSvg, gimpPalette, indexHtml, landingHtml, reactComponent, tokens } from './web.js'
 import { hasMaps, mapIconSvg, mapIcons, mapMarkerSvg, mapPreviewSvg, mapReadme, mapThemeModule, mapThemes, mapTokens } from './maps.js'
@@ -388,6 +389,9 @@ export const planKit = (brand, { rasters = true, pdfs = true, assets = true, off
   }
 
   // Supplied files, the definition itself, and the front page.
+  // A brand's own vehicles need their 3D files wherever the definition goes.
+  const listed = new Set((brand.files ?? []).map((file) => file.from ?? file))
+  if (assets) for (const path of vehicleModelFiles(brand)) if (!listed.has(path)) add({ path, kind: 'asset', src: path })
   if (assets) for (const file of brand.files ?? []) add({ path: file.to ?? file, kind: 'asset', src: file.from ?? file,
     identityReference: Boolean(brand.logoPolicy && /^(reference\/|official-templates\/)/.test(file.to ?? file)) })
   add({ path: 'source/brand.json', kind: 'text', make: (ctx) => json(ctx.brand) })

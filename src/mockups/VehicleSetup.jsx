@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { lengthOf } from './vehicle-models.js'
+import { isArticulated } from './vehicle-configuration.js'
 import { withVehicleGuide } from './vehicle-livery.js'
 import { Select } from '../ui/Select.jsx'
 
@@ -64,7 +65,7 @@ export const CameraControls = ({ camera, model, onChange, reset }) => {
         </div>
         {field('distance', 'Camera distance', 'm', 4.5 * k, 14 * k, 0.1)}
         {field('fov', 'Field of view', '°', 10, 80, 0.1)}
-        {model === 'semi' && <>
+        {isArticulated(model) && <>
           {field('hitch', 'Trailer angle', '°', -65, 65, 0.1)}
           <p className="field__hint">The trailer straightens for panel editing and elevation drawings.</p>
         </>}

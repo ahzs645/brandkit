@@ -102,6 +102,7 @@
     "test:guide-builder:browser": "node test/browser/guide-builder.check.mjs",
     "test:guidebook:browser": "node test/browser/guidebook.check.mjs",
     "test:overview:browser": "node test/browser/overview.check.mjs",
+    "test:brand-vehicles:browser": "node test/browser/brand-vehicles.check.mjs",
     "test:setup:browser": "node test/browser/setup.check.mjs",
     "test:province-fleet:browser": "node test/browser/province-fleet.check.mjs",
     "test:manual-fleet:browser": "node test/browser/manual-fleet.check.mjs",

@@ -40,7 +40,7 @@ Each optional entry is a boolean. A value of `true` lets someone start in an emp
 | Key | Shown automatically for |
 | --- | --- |
 | `guide` | Brand guide pages or reference sheets |
-| `vehicles` | Vehicle liveries or a local vehicle draft |
+| `vehicles` | Vehicles, vehicle liveries or a local vehicle draft |
 | `clothing` | Apparel designs or a local clothing draft |
 | `devices` | Device mockups, custom frames or a local device draft |
 | `products` | A product family with items |
@@ -1257,6 +1257,27 @@ rear at the right. It is fitted to cover each panel it wraps (cropped, never str
 `rear`, draw it for the rear half alone. Glass, lights and trim stay clear. Artwork files are
 SVG, PNG, JPEG or WebP inside the brand's folder, and are inspected like an upload: no scripts,
 no external references. A livery is checked with the rest of the brand (`brandkit check`).
+
+### A brand's own vehicles
+
+`vehicles.models` lists vehicles that belong to the brand alone. Each has an `id`, a `label` and
+either a `base` or a `file`. [vehicles.md](vehicles.md#giving-a-brand-its-own-vehicles) has the
+how-to and an example. Distances are metres.
+
+| Key | What it is |
+| --- | --- |
+| `id`, `label`, `note` | Its id (lower-case, digits, hyphens; not a library vehicle's), its name and an optional note. |
+| `category` | `Car`, `SUV`, `Pickup`, `Van`, `Service vehicle`, `Freight`, `Equipment` or `Other`. |
+| `colour` | The paint it starts in: a colour key or role of the brand, or `#rrggbb`. |
+| `base` | A library vehicle whose shape it uses, such as `sprinter-144` or `semi`. It keeps that shape's options (a pickup's cover, a semi's turning trailer). |
+| `length`, `width`, `height` | Its real size. On a `base` each is optional; `semi` takes `length` only. A `file` needs `length`. |
+| `file` | A `.glb` inside the brand's folder, instead of `base`: glTF 2.0, everything inside it, uncompressed, up to 25 MB. |
+| `front` | Which way the file's front points: `-x` (default), `+x`, `+z` or `-z`. |
+| `materials` | `paint` (required) and `glass`: the names of the file's materials that are painted body and glass. |
+| `areas` | Panels by id: `left`, `right`, `left-body`, `right-body`, `left-bed`, `right-bed`, `left-unit`, `right-unit`, `front`, `rear`, `tailgate`, `hood`, `roof`. Each is `{ "label", "x", "y", "width", "height" }`: `x` along from the middle (negative towards the front), `y` up from the road. A `file` needs at least one. On a `base` they add to or replace its own, and `false` removes one. |
+| `rearFrom` | Where a rear-half wrap starts, along from the middle. |
+| `thumbnail` | A WebP, PNG or JPEG for the library. The app makes one for a file added there. |
+| `licence`, `licenceUrl`, `creator`, `source` | Terms and origin. A `file` needs `licence`; one that asks for credit (CC BY) with a `creator` is credited on exports. |
 
 
 ## Clothing

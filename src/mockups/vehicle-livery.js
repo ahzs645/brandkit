@@ -17,7 +17,9 @@
 // `file`, `logo` (a logo id the Vehicles tab lists) or `fleet` ({ logo?, tagline, website }).
 // Colours are the brand's colour keys or #rrggbb.
 
-import { validateProject, validBackdrop, BACKDROPS, MODEL_IDS, SCHEMA, WRAP_COVERAGE, WRAP_GRAPHICS, areasFor, clampPlacement, defaultWrap, vehicleFile } from './vehicle-layout.js'
+import { vehicleEntries, vehicleModelProblems } from './brand-vehicles.js'
+import { withVehicles } from './vehicle-registry.js'
+import { knownModels, validateProject, validBackdrop, BACKDROPS, SCHEMA, WRAP_COVERAGE, WRAP_GRAPHICS, areasFor, clampPlacement, defaultWrap, vehicleFile } from './vehicle-layout.js'
 
 export { VEHICLE_FILE_TYPES, vehicleFile } from './vehicle-layout.js'
 
@@ -30,10 +32,16 @@ const resolve = (brand, value, seen = new Set()) => {
   return next ? resolve(brand, next, seen) : null
 }
 
-/** What is wrong with a brand's liveries, as sentences (none: an empty list). */
+/** What is wrong with a brand's vehicles and liveries, as sentences (none: an empty list). */
 export const liveryProblems = (brand) => {
-  const liveries = brand.vehicles?.liveries
   if (brand.vehicles == null) return []
+  // A livery can name one of the brand's own vehicles, which need not be the open brand's.
+  return [...vehicleModelProblems(brand), ...withVehicles(vehicleEntries(brand), () => checkLiveries(brand))]
+}
+
+const checkLiveries = (brand) => {
+  const liveries = brand.vehicles.liveries
+  if (liveries == null && brand.vehicles.models != null) return []
   if (!Array.isArray(liveries)) return ['`vehicles.liveries` must be a list.']
   const problems = []
   const ids = new Set()
@@ -45,7 +53,7 @@ export const liveryProblems = (brand) => {
     need(typeof livery.id === 'string' && /^[a-z0-9][a-z0-9-]*$/.test(livery.id), 'needs an `id` of lowercase letters, digits and hyphens.')
     need(!ids.has(livery.id), 'has the same `id` as another livery.')
     ids.add(livery.id)
-    need(MODEL_IDS.includes(livery.model), `names a \`model\` brandkit does not have (${MODEL_IDS.join(', ')}).`)
+    need(knownModels().includes(livery.model), `names a \`model\` that is neither brandkit’s nor the brand’s own (${knownModels().join(', ')}).`)
     if (livery.project != null) {
       try {
         const project = validateProject(livery.project, { patterns: [...patterns], files: liveryFiles(brand) })

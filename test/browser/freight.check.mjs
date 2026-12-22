@@ -31,7 +31,7 @@ try {
   const ready = () => page.locator('.mockup__actions button:enabled').filter({ hasText: 'Export PNG' }).waitFor()
   await page.goto(server.resolvedUrls.local[0] + '?brand=northwind&view=vehicles')
   await ready()
-  await page.locator('.mockup__more summary').filter({ hasText: 'Fleet references' }).click()
+  await page.locator('.mockup__more summary').filter({ hasText: 'Marked examples' }).click()
   for (const id of Object.keys(FREIGHT)) {
     await button(VEHICLE_MODELS[id].label).click()
     await ready()
@@ -127,7 +127,8 @@ try {
   await button('Close drawing').click()
   await page.locator('#vehicle-tab-product').click()
   console.log('PASS edited paints, hidden layer and unit number, saved and reopened')
-  await button('See Box truck on G17').click()
+  assert.equal(await page.getByText(/1977 manuals|BC Hydro|Province pickups/).count(), 0, 'northwind lists no Province reference')
+  await page.goto(server.resolvedUrls.local[0] + '?brand=northwind&view=manuals&guide=general&page=G17')
   await page.locator('.guides__page').evaluate((img) => img.decode())
   assert.match(page.url(), /page=G17/)
   await button('Open box truck in Vehicles').click()

@@ -5,6 +5,7 @@
 
 import { PERIOD_BODIES, MANUAL_VIEWS, PREVIOUS_MESHES } from './manual-fleet.js'
 import { FREIGHT, freightSpec } from './freight.js'
+import { brandVehicle, brandVehicleIds } from './vehicle-registry.js'
 import { configuredAreas, defaultConfiguration, normalizeConfiguration, componentForArea } from './vehicle-configuration.js'
 
 const area = (label, normal, uAxis, vAxis, origin, width, height) => Object.freeze({
@@ -25,6 +26,24 @@ const RIGHT = [[0, 0, -1], [-1, 0, 0], [0, 1, 0]]
 const HOOD = [[0, 1, 0], [0, 0, -1], [-1, 0, 0]]
 const REAR = [[1, 0, 0], [0, 0, -1], [0, 1, 0]]
 const side = (frame, label, x, y, width, height) => area(label, ...frame, [x, y, 0], width, height)
+
+const FRONT = [[-1, 0, 0], [0, 0, 1], [0, 1, 0]]
+
+/** The panels a brand's own vehicle can name, and the face each is on (brand-vehicles.js). */
+export const AREA_FRAMES = Object.freeze(Object.fromEntries([
+  ['left', LEFT, 'Left side'], ['right', RIGHT, 'Right side'],
+  ['left-body', LEFT, 'Left body panel'], ['right-body', RIGHT, 'Right body panel'],
+  ['left-bed', LEFT, 'Left bed side'], ['right-bed', RIGHT, 'Right bed side'],
+  ['left-unit', LEFT, 'Left unit number'], ['right-unit', RIGHT, 'Right unit number'],
+  ['front', FRONT, 'Front'], ['rear', REAR, 'Rear'], ['tailgate', REAR, 'Lower rear'],
+  ['hood', HOOD, 'Hood'], ['roof', HOOD, 'Roof']
+].map(([id, frame, label]) => [id, Object.freeze({ frame, label })])))
+
+/** An area from a brand's numbers. The depth is found on the body, so `z` only shifts it across. */
+export const frameArea = (id, { label, x = 0, y = 0, z = 0, width, height }) => {
+  const { frame, label: name } = AREA_FRAMES[id]
+  return area(label?.trim() || name, ...frame, [x, y, z], width, height)
+}
 
 /** A car's prepared areas, as the vehicle studio prototype tuned them. */
 export const AREAS = Object.freeze({
@@ -119,7 +138,11 @@ export const VEHICLES = Object.freeze({
   'truck-service': Object.freeze({ areas: truckAreas('service'), length: 6.83, rearHalf: 0.6 })
 })
 export const MODEL_IDS = Object.freeze(Object.keys(VEHICLES))
-export const areasFor = (model, configuration) => configuredAreas(model, VEHICLES[model]?.areas ?? AREAS, configuration)
+/** A vehicle's areas and length, whether brandkit's or the open brand's own. */
+export const vehicleLayout = (model) => brandVehicle(model)?.layout ?? VEHICLES[model]
+/** Every vehicle a project can name now: brandkit's, then the open brand's own. */
+export const knownModels = () => [...MODEL_IDS, ...brandVehicleIds()]
+export const areasFor = (model, configuration) => configuredAreas(model, vehicleLayout(model)?.areas ?? AREAS, configuration)
 
 export const OPPOSITE = Object.freeze({ 'left-unit': 'right-unit', 'right-unit': 'left-unit', left: 'right', right: 'left', 'left-body': 'right-body', 'right-body': 'left-body', 'left-bed': 'right-bed', 'right-bed': 'left-bed' })
 export const SCHEMA = 'brandkit-vehicle-mockup/3'
@@ -368,6 +391,16 @@ export const reconcileLayers = (project) => {
   return project
 }
 
+/**
+ * A brand can take a panel away from its own vehicle after artwork was put there. That artwork
+ * moves to the vehicle's first panel instead of making the whole mockup unreadable.
+ */
+const panelOf = (model, area, areas) => (brandVehicle(model) && !own(areas, area) ? Object.keys(areas)[0] : area)
+export const keepPanels = (project) => {
+  for (const layer of project.layers ?? []) layer.area = panelOf(layer.model, layer.area, areasFor(layer.model, layer.targetConfiguration))
+  return reconcileLayers(project)
+}
+
 export const selectedLayer = (project) => project.layers?.find((layer) => layer.id === project.selectedLayerId) ?? null
 export const canEditLayer = (project) => {
   const layer = selectedLayer(project)
@@ -429,7 +462,7 @@ export const vehicleCamera = (value) => {
 export const validateProject = (input, { logos, patterns, files, assets } = {}) => {
   record(input, 'mockup')
   if (!own(input, 'schema') || ![SCHEMA, ...LEGACY_SCHEMAS].includes(input.schema)) throw new Error('Choose a mockup saved by brandkit’s vehicle mockups.')
-  const model = choice(input, 'model', MODEL_IDS)
+  const model = choice(input, 'model', knownModels())
   if (input.modelSha256 && assets?.[model] && input.modelSha256 !== assets[model].sha256 && !PREVIOUS_MESHES[model]?.includes(input.modelSha256)) throw new Error('This mockup was made with a different version of the vehicle.')
   const configuration = normalizeConfiguration(model, input.configuration ?? defaultConfiguration(model))
   const known = areasFor(model, configuration)
@@ -452,10 +485,11 @@ export const validateProject = (input, { logos, patterns, files, assets } = {}) 
       if (!id || !/^[a-zA-Z0-9_-]+$/.test(id) || ids.has(id)) throw new Error('Artwork layers need unique valid IDs.')
       ids.add(id)
       const name = text(source, 'name', 100)
-      const targetModel = choice(source, 'model', MODEL_IDS)
+      const targetModel = choice(source, 'model', knownModels())
       const targetConfiguration = normalizeConfiguration(targetModel, source.targetConfiguration ?? defaultConfiguration(targetModel))
       const targetAreas = areasFor(targetModel, targetConfiguration)
-      const area = choice(source, 'area', Object.keys(targetAreas))
+      const area = panelOf(targetModel, text(source, 'area', 100), targetAreas)
+      knownArea(area, targetAreas)
       const placement = placementNumbers(source.placement)
       if (placement.width <= 0 || placement.width > 100 || Math.abs(placement.u) > 100 || Math.abs(placement.v) > 100) throw new Error('Invalid artwork dimensions.')
       if (typeof source.visible !== 'boolean' || typeof source.locked !== 'boolean') throw new Error('Invalid artwork visibility or lock.')
@@ -486,7 +520,7 @@ export const validateProject = (input, { logos, patterns, files, assets } = {}) 
   const references = own(input, 'assetReferences') ? record(input.assetReferences, 'asset versions') : {}
   project.assetReferences = {}
   for (const [id, reference] of Object.entries(references)) {
-    if (!MODEL_IDS.includes(id)) throw new Error('Unknown model in asset versions.')
+    if (!knownModels().includes(id)) throw new Error('Unknown model in asset versions.')
     record(reference, 'asset version')
     const assetVersion = text(reference, 'assetVersion', 100)
     const surfaceVersion = text(reference, 'surfaceVersion', 100)

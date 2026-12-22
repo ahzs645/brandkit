@@ -23,8 +23,12 @@ import { PickupComparison, initialComparison, fleetDownloads } from '../../mocku
 import { VehicleReferences } from '../../mockups/VehicleReferences.jsx'
 import { ManualDrawing } from '../../mockups/ManualDrawing.jsx'
 import { FLEET, unitSvg, WRAP_GRAPHIC_LABELS, backdrop, brandColours, fleetDefaults, fleetSvg, vehicleLogos, wrapColours, wrapGraphicSvg, wrapPatterns } from '../../mockups/vehicle-artwork.js'
-import { VEHICLE_MODELS, lengthOf } from '../../mockups/vehicle-models.js'
-import { coverOptionsFor, SIDE_OPTIONS, configurationSummary } from '../../mockups/vehicle-configuration.js'
+import { vehicleModel, lengthOf } from '../../mockups/vehicle-models.js'
+import { coverOptionsFor, SIDE_OPTIONS, configurationSummary, isArticulated } from '../../mockups/vehicle-configuration.js'
+import { shapeOf } from '../../mockups/vehicle-registry.js'
+import { vehicleModels, withBrandVehicle, withoutBrandVehicle } from '../../mockups/brand-vehicles.js'
+import { BrandVehicleForm } from '../../mockups/BrandVehicleForm.jsx'
+import { RigTurner } from '../../mockups/RigTurner.jsx'
 import { CameraControls, VehicleGuideForm, ExactValue } from '../../mockups/VehicleSetup.jsx'
 import { VehicleDrawing } from '../../mockups/VehicleDrawing.jsx'
 import { VehicleCatalog } from '../../mockups/VehicleCatalog.jsx'
@@ -34,7 +38,7 @@ import { DesignLibrary, ReviewSummary, StagePeek, StudioTabs, Swatches } from '.
 import { MockupProjects } from '../../mockups/MockupProjects.jsx'
 import { readMockupDraft } from '../../mockups/mockup-draft.js'
 import { vehicleReviewSheet } from '../../mockups/vehicle-review-sheet.js'
-import { VEHICLE_FILE_TYPES, liveryFiles, liveryProject } from '../../mockups/vehicle-livery.js'
+import { VEHICLE_FILE_TYPES, liveryFiles, liveryProblems, liveryProject } from '../../mockups/vehicle-livery.js'
 import '../../mockups/mockup-studio.css'
 import '../../mockups/vehicles.css'
 
@@ -91,7 +95,7 @@ const fileUrl = async (source, path) => {
 
 /** A new mockup uses an imported model; procedural designs remain available in saved projects. */
 const startingProject = (brand, logos) => {
-  const first = liveriesOf(brand).find((livery) => !VEHICLE_MODELS[livery.model]?.legacy)
+  const first = liveriesOf(brand).find((livery) => !vehicleModel(livery.model)?.legacy)
   if (first) { try { return fromLivery(brand, first, logos) } catch { /* fall through to the default */ } }
   const words = fleetDefaults(brand)
   const model = 'pickup'
@@ -146,6 +150,8 @@ export const Vehicles = ({ openManual, brand, fonts, source, requestedStudy, onS
   const [compare, setCompare] = useState(false)
   const [pendingStudy, setPendingStudy] = useState(false)
   const [drawing, setDrawing] = useState(false)
+  const [form, setForm] = useState(null)
+  const [pendingVehicle, setPendingVehicle] = useState(null)
   const [reviewBusy, setReviewBusy] = useState(false)
   const [remapArea, setRemapArea] = useState('left')
   const [recovery, setRecovery] = useState(null)
@@ -153,6 +159,7 @@ export const Vehicles = ({ openManual, brand, fonts, source, requestedStudy, onS
 
   // The editor asks for artwork through this ref, so it always draws with the latest fonts.
   draw.current = {
+    model: (path) => source.read(path),
     artwork: (artwork) => {
       if (artwork.kind === 'file') return fileUrl(source, artwork.file)
       const logo = logos.find((entry) => entry.id === artwork.logo) ?? logos[0]
@@ -200,6 +207,7 @@ export const Vehicles = ({ openManual, brand, fonts, source, requestedStudy, onS
           logos: logos.map((logo) => logo.id),
           patterns: patterns.map((entry) => entry.id),
           files: liveryFiles(brand),
+          readModel: (path) => draw.current.model(path),
           storageKey: draft.storageKey,
           onRecovery: setRecovery,
           onPickArtwork: () => {
@@ -237,9 +245,11 @@ export const Vehicles = ({ openManual, brand, fonts, source, requestedStudy, onS
       stage.current?.parentElement.scrollIntoView({block:'center'})
     }
   }, [comparing])
-  const freight = FREIGHT[project?.model] || project?.model === 'g17-box'
+  const freight = FREIGHT[shapeOf(project?.model)] || shapeOf(project?.model) === 'g17-box'
   const plateId = project?.manualView
-  const reference = plateFor(project?.model,plateId)
+  // The Province's manual pages belong to its own brand. Any other brand sees the shape alone,
+  // unless a drawing was opened from the manual itself.
+  const reference = province || plateId ? plateFor(project?.model,plateId) : null
   const matchCamera = (plate) => {
     setPanel('configure')
     studio.current?.useManualView(plate.id)
@@ -272,18 +282,19 @@ export const Vehicles = ({ openManual, brand, fonts, source, requestedStudy, onS
     setProjectsResetKey(key=>key+1)
     matchCamera(plate)
   }
-  const [manualPage, manualTitle] = snap?.model?.category==='Equipment' ? [reference.page,'Equipment'] : project?.model?.startsWith('v15-')?['V15','Trailers']:freight ? (['box-truck','g17-box'].includes(project.model) ? fleetPages['Service vehicle'] : [project.model === 'tractor' ? 'V14' : 'V15', 'Tractors and trailers']) : fleetPages[snap?.model?.category] ?? fleetPages.Car
+  const [manualPage, manualTitle] = reference && snap?.model?.category==='Equipment' ? [reference.page,'Equipment'] : project?.model?.startsWith('v15-')?['V15','Trailers']:freight ? (['box-truck','g17-box'].includes(project.model) ? fleetPages['Service vehicle'] : [project.model === 'tractor' ? 'V14' : 'V15', 'Tractors and trailers']) : fleetPages[snap?.model?.category] ?? fleetPages.Car
   const areas = project ? areasFor(project.model, project.configuration) : {}
   const placement = project?.placements[project.area]
   const editable = Boolean(snap?.ready && !snap.busy && !reviewBusy && !pendingStudy)
   const applyStudy = async (id, useBrand = false) => {
-    const message = VEHICLE_MODELS[id].label + ' applied. Choose Flat SVG for the elevation sheet.'
+    const message = vehicleModel(id).label + ' applied. Choose Flat SVG for the elevation sheet.'
     const plate = plateFor(id, id === project?.model ? plateId : null)
     if (province && plate && !useBrand) {
       await openPeriod(provinceFleet.find((item) => item.model === id))
       return
     }
     const design = plate ? manualProject(id,logos,plate.id) : freightProject(id, logos)
+    if (!province) { delete design.manualView; delete design.camera }
     if (await studio.current?.applyProject(design, message)) {
       setProjectsResetKey(key => key + 1)
     }
@@ -297,6 +308,45 @@ export const Vehicles = ({ openManual, brand, fonts, source, requestedStudy, onS
   const selectedLayer = snap?.selectedLayer ?? project?.layers?.find((layer) => layer.id === project.selectedLayerId)
   const layerEditable = editable && Boolean(selectedLayer && selectedLayer.visible && !selectedLayer.locked && !selectedLayer.unplaced)
   const run = (action) => (...args) => studio.current?.[action](...args)
+  // --- The brand's own vehicles ---
+  const ownVehicles = vehicleModels(brand)
+  const ownPaint = (id) => {
+    const value = ownVehicles.find((item) => item.id === id)?.colour
+    return value && colour(brand, value)
+  }
+  const vehicleSaved = (next, id) => {
+    // Said in the form: a design may need a panel this change takes away.
+    const before = new Set(liveryProblems(brand))
+    const problem = liveryProblems(next).find((text) => !before.has(text))
+    if (problem) throw new Error(problem)
+    saveBrand(next)
+    setPendingVehicle(id)
+  }
+  // The stage opens a saved vehicle once the brand that holds it has been read again.
+  useEffect(() => {
+    if (!pendingVehicle || !editable || !vehicleModel(pendingVehicle)) return
+    const id = pendingVehicle
+    setPendingVehicle(null)
+    const editor = studio.current
+    Promise.resolve(project.model === id ? editor.reloadModel() : editor.setModel(id, { paint: ownPaint(id) })).then((shown) => {
+      const spec = ownVehicles.find((item) => item.id === id)
+      if (!shown || studio.current !== editor || !spec?.file || spec.thumbnail) return
+      // A 3D file of the brand's own has no picture yet: the stage takes its first.
+      const path = spec.file.replace(/\.glb$/i, '') + '.webp'
+      saveBrand(withBrandVehicle(brand, { ...spec, thumbnail: path }, { [path]: editor.previewImage().split(',')[1] }))
+    }).catch((error) => setMessage({ text: error.message, error: true }))
+  }, [pendingVehicle, editable, brand])
+  const removeVehicle = async (item) => {
+    try {
+      const next = withoutBrandVehicle(brand, item.id)
+      if (!window.confirm(`Remove ${item.label} from ${brand.name}?`)) return
+      const editor = studio.current
+      if (project.model === item.id && !await editor.setModel(item.base ?? 'pickup')) return
+      editor.forgetModel(item.id)
+      saveBrand(next)
+      setMessage({ text: `${item.label} removed from ${brand.name}.`, error: false })
+    } catch (error) { setMessage({ text: error.message, error: true }) }
+  }
   const reviewUnplaced = () => {
     const first = project.layers.find((layer) => layer.unplaced)
     if (first) run('selectLayer')(first.id)
@@ -325,7 +375,7 @@ export const Vehicles = ({ openManual, brand, fonts, source, requestedStudy, onS
   const wrapSwatches = useMemo(() => [...brandColours(brand).map((hex) => [hex, hex]), ...NEUTRALS.filter(([hex]) => !brandColours(brand).some((other) => alike(other, hex)))], [brand])
   const logoOptions = logos.map((logo) => ({ value: logo.id, label: logo.label, group: logo.group }))
   const allLiveries = liveriesOf(brand)
-  const liveries = allLiveries.filter((livery) => !VEHICLE_MODELS[livery.model]?.legacy || livery.project)
+  const liveries = allLiveries.filter((livery) => !vehicleModel(livery.model)?.legacy || livery.project)
   const letteringFiles = [...new Set(allLiveries.flatMap((livery) => [livery.lettering?.file, ...(livery.project?.layers ?? []).map(layer => layer.artwork.file)]).filter(Boolean))]
   const wrapFiles = [...new Set(allLiveries.map((livery) => livery.wrap?.file || livery.project?.wrap?.file).filter(Boolean))]
   const design = { value: 'file', label: 'Design', title: 'The lettering from the brand’s own vehicle design' }
@@ -383,7 +433,7 @@ export const Vehicles = ({ openManual, brand, fonts, source, requestedStudy, onS
         if (JSON.stringify(studio.current.project) !== originalProject) throw new Error('The design changed during export. Export the review sheet again to capture a consistent set of views.')
         images.push({ label, dataUrl })
       }
-      const svg = vehicleReviewSheet({ brand: brand.name, model: VEHICLE_MODELS[project.model].label, configuration: configurationSummary(project.model, project.configuration), project, images })
+      const svg = vehicleReviewSheet({ brand: brand.name, model: vehicleModel(project.model).label, configuration: configurationSummary(project.model, project.configuration), project, images })
       download(svg, `${brand.id}-vehicle-review.svg`, 'image/svg+xml')
       setMessage({ text: 'Four-view review sheet exported with artwork dimensions.', error: false })
     } catch (error) { setMessage({ text: error.message, error: true }) } finally { studio.current?.restoreCamera(originalCamera); setReviewBusy(false) }
@@ -403,11 +453,12 @@ export const Vehicles = ({ openManual, brand, fonts, source, requestedStudy, onS
 
   return (
     <div className="view mockup vehicles">
+      {form && <BrandVehicleForm brand={brand} initial={form.id} startFrom={shapeOf(project?.model)} onSave={vehicleSaved} onClose={() => setForm(null)} />}
       {drawing === 'manual' && <ManualDrawing label={snap.model.label} model={project.model} initial={plateId} onCamera={matchCamera} onApply={applyPeriod} onClose={() => setDrawing(false)}/>}
       {drawing && drawing !== 'manual' && <VehicleDrawing parallel={snap?.projection==='orthographic'} current={drawing === 'camera'} brand={brand} studio={studio} model={project.model} onClose={() => setDrawing(false)} />}
       <section className="panel mockup__stage-panel" aria-label="Vehicle mockup">
         <div className="mockup__toolbar">
-          <div className="mockup__title"><strong>{project ? VEHICLE_MODELS[project.model]?.label : 'Vehicle'}</strong><span>{project ? `${configurationSummary(project.model, project.configuration) || project.paint.toUpperCase()} · ${project.layers?.length ?? 0} artwork ${project.layers?.length === 1 ? 'layer' : 'layers'}${VEHICLE_MODELS[project.model]?.legacy ? ' · legacy asset' : ''}` : 'Preparing the vehicle…'}</span></div>
+          <div className="mockup__title"><strong>{project ? vehicleModel(project.model)?.label : 'Vehicle'}</strong><span>{project ? `${configurationSummary(project.model, project.configuration) || project.paint.toUpperCase()} · ${project.layers?.length ?? 0} artwork ${project.layers?.length === 1 ? 'layer' : 'layers'}${vehicleModel(project.model)?.legacy ? ' · legacy asset' : ''}` : 'Preparing the vehicle…'}</span></div>
           <div className="mockup__actions vehicles__files">
             <button type="button" className="button button--quiet" onClick={() => openInput.current?.click()} disabled={!editable}>Open…</button>
             <input ref={openInput} type="file" accept=".json,application/json" hidden onChange={fileChosen(async (file) => {
@@ -425,7 +476,7 @@ export const Vehicles = ({ openManual, brand, fonts, source, requestedStudy, onS
           ]} /></fieldset>
           <button type="button" className="button button--quiet" disabled={!editable} onClick={() => setDrawing(true)}>Flat SVG</button>
           {reference && <button type="button" className="button button--quiet" disabled={!editable} onClick={() => setDrawing('manual')}>Manual artwork</button>}
-          {project?.model === featuredPickup && <button type="button" className="button button--quiet vehicles__compare-toggle" aria-pressed={compare}
+          {reference && project?.model === featuredPickup && <button type="button" className="button button--quiet vehicles__compare-toggle" aria-pressed={compare}
             disabled={!editable} onClick={() => {
               if(!compare) studio.current?.restoreCamera(initialComparison.camera)
               setCompare(!compare)
@@ -444,14 +495,14 @@ export const Vehicles = ({ openManual, brand, fonts, source, requestedStudy, onS
         {comparing && <PickupComparison disabled={!editable} onAngle={usePhotoAngle} close={()=>setCompare(false)} />}
         <div ref={stage} className="mockup__stage3d vehicle-stage" style={stageStyle(backdrop(project?.backdrop ?? 'studio', brand))} data-mode={snap?.mode ?? 'edit'} data-projection={snap?.projection} data-renderer={snap?.renderer} data-backdrop={project?.backdrop ?? 'studio'}>
           {reference && <button type="button" className="button vehicle-stage__manual" disabled={!editable} onClick={() => matchCamera(reference)}>{reference.page} angle</button>}
-          {(snap?.projection === 'perspective' || reference) && <button type="button" className="button vehicle-stage__convert" disabled={!editable} onClick={() => setDrawing('camera')}>
+          {(snap?.projection === 'perspective' || snap?.model?.fidelity === 'reference') && <button type="button" className="button vehicle-stage__convert" disabled={!editable} onClick={() => setDrawing('camera')}>
             <svg aria-hidden="true" width="17" height="17" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round">
               <path d="M3 4h14M3 15Q3 4 10 4t7 11"/><path fill="white" d="M1 13h4v4H1zM15 13h4v4h-4zM8 2h4v4H8z"/>
             </svg>
             Convert to SVG
           </button>}
           <div className="mockup__views vehicle-stage__views" role="group" aria-label="Camera">
-            {VIEWS.filter(([id]) => snap?.projection !== 'orthographic' || id !== 'angle').map(([id, label]) => <button key={id} type="button" disabled={!editable} aria-pressed={snap?.view === id} onClick={() => run('cameraView')(id)}>{label}</button>)}
+            {VIEWS.filter(([id]) => snap?.projection !== 'orthographic' || id !== 'angle').map(([id, label]) => <button key={id} type="button" disabled={!editable} aria-pressed={snap?.view === id} onClick={() => run('cameraView')(id, null, { keepTurn: true })}>{label}</button>)}
           </div>
         </div>
         </div></StagePeek>
@@ -460,10 +511,11 @@ export const Vehicles = ({ openManual, brand, fonts, source, requestedStudy, onS
           <span className="mockup__hint">{snap?.projection === 'orthographic' ? 'Parallel views · select a mark to edit it' : snap?.mode === 'view' ? 'Select a mark to edit · drag to turn · scroll or pinch to zoom' : 'Drag the logo · corners resize · the round handle turns it (Shift: 15° steps) · arrow keys nudge'}</span>
           {snap?.model && <span className="mockup__credits">{snap.model.fidelity === 'reference'
             ? reference && openManual ? <span>Brandkit study · <button type="button" className="link" onClick={()=>openManual(bookFor(reference.page),reference.page)}>BC {reference.page.startsWith('V')?'Vehicle':'General'} Manual · {reference.page}</button></span>
+            : snap.model.manualPage ? <span>{snap.model.own ? `${brand.name}’s own vehicle, on a brandkit study` : 'Brandkit study'}</span>
             : <span>Brandkit study · <a href={snap.model.source} target="_blank" rel="noopener noreferrer">{snap.model.title}</a></span>
             : snap.model.source
-            ? <span>Model: <a href={snap.model.source} target="_blank" rel="noopener noreferrer">{snap.model.title}</a>, {snap.model.creator} · <a href={snap.model.licenceUrl} target="_blank" rel="noopener noreferrer">{snap.model.licence}</a></span>
-            : <span>{snap.model.label}: drawn for brandkit</span>}</span>}
+            ? <span>Model: <a href={snap.model.source} target="_blank" rel="noopener noreferrer">{snap.model.title}</a>, {[snap.model.creator, snap.model.licenceUrl ? null : snap.model.licence].filter(Boolean).join(' · ')}{snap.model.licenceUrl && <> · <a href={snap.model.licenceUrl} target="_blank" rel="noopener noreferrer">{snap.model.licence}</a></>}</span>
+            : <span>{snap.model.own ? [snap.model.label, snap.model.creator, snap.model.licence].filter(Boolean).join(' · ') : `${snap.model.label}: drawn for brandkit`}</span>}</span>}
         </div>
       </section>
 
@@ -478,22 +530,30 @@ export const Vehicles = ({ openManual, brand, fonts, source, requestedStudy, onS
             disabled={!editable} onChoose={async (livery) => {
               if (await studio.current?.applyProject(fromLivery(brand, livery, logos), `${livery.label ?? livery.id} applied.`)) setProjectsResetKey((key) => key + 1)
             }} />
-          <details className="mockup__more"><summary>Vehicle library</summary><section><p className="field__hint">Switch vehicles to keep your layers. Use Artwork to place them on the new body, or switch back to restore them.</p><VehicleCatalog value={project?.model} disabled={!editable} onChange={run('setModel')} /></section></details>
+          <section className="vehicle-library">
+            <div className="mockup__heading"><h2>Vehicle library</h2>
+              {saveBrand && <button type="button" className="button button--quiet button--small" disabled={!editable} onClick={() => setForm({})}>Add a vehicle…</button>}</div>
+            <p className="field__hint">{ownVehicles.length ? `${brand.name}’s own vehicles come first, then the shapes every brand shares.` : 'Every brand shares these shapes.'} Your artwork stays when you switch: place it on the new vehicle in Artwork.</p>
+            {ownVehicles.length > 0 && saveBrand && <ul className="vehicle-library__own">{ownVehicles.map((item) => <li key={item.id}><span>{item.label}</span>
+              <button type="button" className="link" disabled={!editable} aria-label={`Change ${item.label}`} onClick={() => setForm({ id: item.id })}>Change</button>
+              <button type="button" className="link" disabled={!editable} aria-label={`Remove ${item.label}`} onClick={() => removeVehicle(item)}>Remove</button></li>)}</ul>}
+            <VehicleCatalog brand={brand} source={source} value={project?.model} disabled={!editable} onChange={(id) => run('setModel')(id, { paint: ownPaint(id) })} />
+          </section>
           <details className="mockup__more"><summary>Configurable work trucks</summary><section>
             <p className="field__hint">Generic work trucks with canopy, service body and rack options. Choose a truck to see compatible parts in Configure.</p>
             {['truck-canopy','truck-service'].map(id => <button type="button" key={id} className="button button--quiet" aria-pressed={project?.model===id} disabled={!editable} onClick={async () => {
               if (project?.model === id || await studio.current?.setModel(id)) setPanel('configure')
-            }}>{VEHICLE_MODELS[id].label}</button>)}
+            }}>{vehicleModel(id).label}</button>)}
           </section></details>
-          <details className="mockup__more"><summary>Fleet references</summary><section>
-            <h2>1977 manuals</h2>
-            <p className="field__hint">{province ? 'Open the colour Vehicle Manual designs.' : 'Try a drawing with ' + brand.name + ' artwork and sample unit numbers.'} This replaces the mockup. Undo restores it.</p>
+          <details className="mockup__more"><summary>{province ? 'Fleet references' : 'Marked examples'}</summary><section>
+            {province && <h2>1977 manuals</h2>}
+            <p className="field__hint">{province ? 'Open the colour Vehicle Manual designs.' : `Large vehicles with ${brand.name}’s logo and sample unit numbers in place.`} This replaces the mockup. Undo restores it.</p>
             {Object.entries({...MANUAL_STUDIES, trailer: FREIGHT.trailer, 'box-truck': FREIGHT['box-truck']}).map(([id, spec]) => <div key={id} className="freight-study">
-              <button type="button" className="button button--quiet" disabled={!editable} onClick={() => applyStudy(id)}><img alt="" loading="lazy" src={VEHICLE_MODELS[id].thumbnail} />{VEHICLE_MODELS[id].label}</button>
-              {openManual && <button type="button" className="link" aria-label={`See ${VEHICLE_MODELS[id].label} on ${spec.page}`} onClick={() => openManual(bookFor(spec.page), spec.page)}>{spec.page}</button>}
+              <button type="button" className="button button--quiet" disabled={!editable} onClick={() => applyStudy(id)}><img alt="" loading="lazy" src={vehicleModel(id).thumbnail} />{vehicleModel(id).label}</button>
+              {province && openManual && <button type="button" className="link" aria-label={`See ${vehicleModel(id).label} on ${spec.page}`} onClick={() => openManual(bookFor(spec.page), spec.page)}>{spec.page}</button>}
             </div>)}
             <p className="field__hint">The models use estimated dimensions. Check the actual panels before production.</p>
-            {openManual && <>
+            {province && openManual && <>
             <button type="button" className="link" onClick={() => openManual('vehicle', manualPage)}>
               Province {manualTitle.toLowerCase()} · {manualPage}
             </button>
@@ -509,16 +569,16 @@ export const Vehicles = ({ openManual, brand, fonts, source, requestedStudy, onS
         <section>
           <h2>{project?.configuration ? 'Components and finish' : 'Body paint'}</h2>
           {project?.configuration?.cargoPaint && <>
-            <span className="field__label">{project.model === 'semi' ? 'Trailer paint' : 'Box paint'}</span>
+            <span className="field__label">{isArticulated(project.model) ? 'Trailer paint' : 'Box paint'}</span>
             <Swatches label="Cargo paint" colours={swatches} value={project.configuration.cargoPaint} onPick={(cargoPaint) => run('setConfiguration')({ cargoPaint })} />
           </>}
           {project?.configuration?.cover && <>
-            {['pickup', 'truck-canopy'].includes(project.model) && <Field label="Bed cover"><Select value={project.configuration.cover} options={coverOptionsFor(project.model)} onChange={(cover) => run('setConfiguration')({ cover })} disabled={!editable} /></Field>}
+            {['pickup', 'truck-canopy'].includes(shapeOf(project.model)) && <Field label="Bed cover"><Select value={project.configuration.cover} options={coverOptionsFor(project.model)} onChange={(cover) => run('setConfiguration')({ cover })} disabled={!editable} /></Field>}
             {!['open', 'tonneau', 'service'].includes(project.configuration.cover) && <Field label="Canopy sides"><Select value={project.configuration.sides} options={SIDE_OPTIONS} onChange={(sides) => run('setConfiguration')({ sides })} disabled={!editable} /></Field>}
-            {project.model !== 'pickup' && <label className="mockup__check"><input type="checkbox" checked={project.configuration.rack} onChange={(event) => run('setConfiguration')({ rack: event.target.checked })} /><span>{project.configuration.cover === 'open' ? 'Bed-mounted ladder rack' : 'Roof / ladder rack'}</span></label>}
+            {shapeOf(project.model) !== 'pickup' && <label className="mockup__check"><input type="checkbox" checked={project.configuration.rack} onChange={(event) => run('setConfiguration')({ rack: event.target.checked })} /><span>{project.configuration.cover === 'open' ? 'Bed-mounted ladder rack' : 'Roof / ladder rack'}</span></label>}
             {!['open', 'tonneau'].includes(project.configuration.cover) && <><label className="mockup__check"><input type="checkbox" checked={!project.configuration.canopyPaint} onChange={(event) => run('setConfiguration')({ canopyPaint: event.target.checked ? null : '#30383e' })} /><span>Match {project.configuration.cover === 'service' ? 'service body' : 'canopy'} to body paint</span></label>{project.configuration.canopyPaint && <><span className="field__label">{project.configuration.cover === 'service' ? 'Service body' : 'Canopy'} paint</span><Swatches label="Component paint" colours={swatches} value={project.configuration.canopyPaint} onPick={(canopyPaint) => run('setConfiguration')({ canopyPaint })} onLive={(canopyPaint) => run('setConfiguration')({ canopyPaint })} onCommit={() => {}} /></>}</>}
           </>}
-          {project?.model === 'pickup' && <p className="field__hint">Open bed and retractable tonneau use the original model’s components.</p>}
+          {shapeOf(project?.model) === 'pickup' && <p className="field__hint">Open bed and retractable tonneau use the original model’s components.</p>}
           {project?.configuration && <span className="field__label">{freight ? 'Cab paint' : 'Paint'}</span>}
           <Swatches label="Body paint" colours={swatches} value={project?.paint} onPick={(value) => run('setPaint')(value)} onLive={(value) => run('setPaint')(value, { live: true })} onCommit={commit} />
           {Boolean(snap?.unplacedCount) && <div className="mockup__warning"><strong>{snap.unplacedCount} artwork {snap.unplacedCount === 1 ? 'layer retained' : 'layers retained'}</strong><p>Restore its original component or choose a new surface in Artwork.</p><button type="button" className="button button--quiet" onClick={reviewUnplaced}>Review unplaced artwork</button></div>}
@@ -531,6 +591,7 @@ export const Vehicles = ({ openManual, brand, fonts, source, requestedStudy, onS
           <button type="button" className="link" disabled={!editable} onClick={()=>applyStudy(project.model, true)}>Use {brand.name} markings</button>
           <VehicleReferences key={project.model} model={project.model} disabled={!editable} onAngle={usePhotoAngle} />
         </section>}
+        {isArticulated(project?.model) && <RigTurner camera={snap?.camera} disabled={!editable} onTurn={run('turnRig')} onPose={run('poseCamera')} onPerspective={() => run('setProjection')('perspective')} />}
         <CameraControls camera={snap?.camera} model={project?.model} onChange={run('adjustCamera')} reset={() => run('cameraView')('angle')} />
         <BackgroundPicker brand={brand} value={project?.backdrop ?? 'studio'} onChange={run('setBackdrop')} />
         <section>
@@ -709,9 +770,9 @@ export const Vehicles = ({ openManual, brand, fonts, source, requestedStudy, onS
         <fieldset className="vehicles__fieldset" disabled={!editable}>
         <section><h2>Design handoff</h2>
           {project && <ReviewSummary layers={project.layers} unplaced={project.layers.filter((layer) => layer.unplaced)} onArtwork={reviewUnplaced}
-            details={[['Vehicle', VEHICLE_MODELS[project.model].label], ['Configuration', configurationSummary(project.model, project.configuration)],
+            details={[['Vehicle', vehicleModel(project.model).label], ['Configuration', configurationSummary(project.model, project.configuration)],
               ['Paint', project.paint.toUpperCase()], ['Wrap', wrap?.coverage !== 'none' && COVERAGE_OPTIONS.find((option) => option.value === wrap?.coverage)?.label],
-              ['Background', backgroundLabel(project.backdrop)], ['Model', `${VEHICLE_MODELS[project.model].creator} · ${VEHICLE_MODELS[project.model].licence ?? 'reference study'}`]]} />}
+              ['Background', backgroundLabel(project.backdrop)], ['Model', [vehicleModel(project.model).creator, vehicleModel(project.model).licence ?? 'reference study'].filter(Boolean).join(' · ')]]} />}
           {snap?.projection === 'perspective' && <>
             <h3>Current camera</h3>
             <button type="button" className="button button--quiet" onClick={() => setDrawing('camera')}>Preview current view as SVG</button>

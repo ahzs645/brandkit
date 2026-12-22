@@ -84,11 +84,8 @@ try {
         if (i + 1 < pages) await page.getByRole('button', { name: /^Next page/ }).click()
       }
     }
-    if (id === 'clothing' || id === 'vehicles') {
-      await page.locator('summary').filter({ hasText: /Uniform reference|Fleet references/ }).click()
-      await page.getByRole('button', { name: id === 'clothing' ? /Uniform insignia/ : /Province pickups/ }).click()
-      await page.locator('.guides__page').evaluate((image) => image.decode())
-    }
+    // The Province's manuals are the Province's own: no other brand's studios refer to them.
+    if (id === 'clothing' || id === 'vehicles') assert.equal(await page.getByText(/Uniform reference|Fleet references|Province pickups|1977 Province/).count(), 0)
   }
   for (const book of BC_BOOKS) {
     const paths = book.pages.flatMap((p) => ['svg', 'webp'].map((ext) => 'manuals/bc/' + book.id + '/' + p.id + '.' + ext))

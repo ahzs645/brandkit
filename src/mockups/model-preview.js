@@ -9,7 +9,7 @@ const PIXEL_LIMIT = 16_777_216
 const STRIDE = 11 // clip x/y/z/w, UV, diffuse, specular, vertex RGB
 
 /** Fit source bounds to both axes of a perspective frustum without changing the orbit angle. */
-export const fitModelPerspectiveCamera = (camera, bounds, target, coverage = 0.82) => {
+export const fitModelPerspectiveCamera = (camera, bounds, target, coverage = 0.82, corners = null) => {
   if (!camera.isPerspectiveCamera || !bounds || bounds.isEmpty()) return
   const direction = camera.position.clone().sub(target).normalize()
   const right = camera.up.clone().cross(direction).normalize()
@@ -18,8 +18,10 @@ export const fitModelPerspectiveCamera = (camera, bounds, target, coverage = 0.8
   const tangentX = tangentY * camera.aspect
   let distance = camera.near * 2
   const point = new THREE.Vector3()
-  for (const x of [bounds.min.x, bounds.max.x]) for (const y of [bounds.min.y, bounds.max.y]) for (const z of [bounds.min.z, bounds.max.z]) {
-    point.set(x, y, z).sub(target)
+  // A folded trailer leaves the box of the straight rig: its own corners are then given.
+  const points = corners ?? [bounds.min.x, bounds.max.x].flatMap((x) => [bounds.min.y, bounds.max.y].flatMap((y) => [bounds.min.z, bounds.max.z].map((z) => [x, y, z])))
+  for (const corner of points) {
+    point.set(...corner).sub(target)
     distance = Math.max(distance, point.dot(direction) + Math.max(Math.abs(point.dot(right)) / (coverage * tangentX), Math.abs(point.dot(up)) / (coverage * tangentY)))
   }
   camera.position.copy(target).addScaledVector(direction, distance)

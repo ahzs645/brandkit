@@ -4,12 +4,16 @@
 // Configurable work trucks have their own picker outside the imported vehicle catalogue.
 // Catalogue images are rendered from the corresponding imported GLB.
 
-import { VEHICLES } from './vehicle-layout.js'
+import { vehicleLayout } from './vehicle-layout.js'
+import { FRONTS } from './brand-vehicles.js'
+import { brandVehicle, brandVehicleIds } from './vehicle-registry.js'
 
 const freightModel = (id, label, note, page, sha256) => ({
   label, note, sha256, paint: 'paint', glass: 'glass', rotation: 0,
   group: 'Freight', category: 'Freight', fidelity: 'reference',
   assetVersion: id + '/1', surfaceVersion: id + '/1',
+  // The manual page it was drawn from. Only the Province's own brand shows it.
+  manualPage: page,
   title: (page.startsWith('V') ? 'BC Vehicle Manual · ' : 'BC General Manual · ') + page, creator: 'Brandkit', creditRequired: false,
   source: 'https://projects.ahmadjalil.com/PofBC/?view=guides&guide=' + (page.startsWith('V') ? 'vehicle' : 'general') + '&page=' + page
 })
@@ -191,4 +195,27 @@ export const VEHICLE_MODELS = Object.freeze({
 })
 
 /** The length each vehicle is shown at, and so the scale of its areas and camera. */
-export const lengthOf = (id) => VEHICLES[id]?.length ?? 4.7
+export const lengthOf = (id) => vehicleLayout(id)?.length ?? 4.7
+
+const made = new WeakMap()
+/** What the studio and catalogue need to know of a vehicle: brandkit's, or the open brand's own. */
+export const vehicleModel = (id) => {
+  const entry = brandVehicle(id)
+  if (!entry) return VEHICLE_MODELS[id]
+  if (!made.has(entry)) {
+    const { spec, base } = entry
+    const shape = base ? VEHICLE_MODELS[base] : {
+      paint: 'paint', glass: 'glass', rotation: FRONTS[spec.front ?? '-x'], file: spec.file, materials: spec.materials,
+      fidelity: 'generic', title: spec.title ?? spec.label, creator: spec.creator ?? '', licence: spec.licence, licenceUrl: spec.licenceUrl, source: spec.source,
+      creditRequired: Boolean(spec.creator) && /\bBY\b/i.test(spec.licence)
+    }
+    made.set(entry, Object.freeze({
+      ...shape, own: true, base, stretch: entry.stretch, group: 'Your vehicles', label: spec.label, note: spec.note ?? '',
+      category: spec.category ?? shape.category ?? 'Other', thumbnail: shape.thumbnail ?? null, thumbnailFile: spec.thumbnail ?? null,
+      assetVersion: 'brand-vehicle/1', surfaceVersion: 'brand-vehicle/1', sha256: undefined
+    }))
+  }
+  return made.get(entry)
+}
+export const isVehicle = (id) => Boolean(vehicleModel(id))
+export const brandVehicleModels = () => brandVehicleIds().map((id) => [id, vehicleModel(id)])

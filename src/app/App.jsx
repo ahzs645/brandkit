@@ -9,6 +9,7 @@ import { STARTER_FONTS } from '../engine/starter.js'
 import { validateBrand } from '../engine/brand.js'
 import { approvedOnly, revisionsOf, withRevision } from '../engine/revisions.js'
 import { TemplateStudio } from '../studio/TemplateStudio.jsx'
+import { openVehiclesOf } from '../mockups/brand-vehicles.js'
 import { BUILT_IN, BUILT_IN_INDEX, blobSource, builtInName, menuLogoUrl, forgetBrand, librarySource, loadBuiltIn, openBrandFile, saveBrand, savedBrands, withBrandAssets } from './brands.js'
 import { fetchPack, installArchive, installedPacks, openInstalled, readPackUrl, removePack, updatesFrom } from './pack-store.js'
 import { addCatalog, devSession, fetchCatalogs, siteCatalogs } from './catalog.js'
@@ -407,6 +408,8 @@ export const App = () => {
     setRevisionId(id || null)
     writeUrl({ revision: id || null }, { keep: ['view'] })
   }
+  // The brand's own vehicles join brandkit's while it is open, before any view looks one up.
+  useMemo(() => openVehiclesOf(brand), [brand])
   const source = useMemo(() => brand && current?.source ? withBrandAssets(brand, current.source) : current?.source, [brand?.assets, current?.source])
   const fontKey = brand ? JSON.stringify(brand.fonts) : ''
   useEffect(() => {

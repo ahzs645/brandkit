@@ -131,7 +131,7 @@ const placements = (model, logos) => {
       (variants.length ? variants : logos).find((item) => parseInt(item.ink.slice(1, 3), 16) < 150 === dark) ?? logos[0]
     layers.push({
       id: 'mark-' + (layers.length + 1),
-      name: number ? 'Unit number' : area.endsWith('body') || area === 'rear' ? 'Provincial signature' : 'Door signature',
+      name: number ? 'Unit number' : area.endsWith('body') || area === 'rear' ? 'Panel logo' : 'Door logo',
       model,
       area,
       visible: true,

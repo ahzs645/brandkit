@@ -126,7 +126,7 @@ try {
   }
   await ready()
   console.log('3D renderer', await page.locator('.vehicle-stage').getAttribute('data-renderer'))
-  await page.locator('summary').filter({ hasText: 'Fleet references' }).click()
+  await page.locator('summary').filter({ hasText: 'Marked examples' }).click()
   await button('Tractor & trailer').click()
   await configure()
   const front = await save('semi')

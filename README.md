@@ -122,8 +122,9 @@ brandkit draws the whole kit from it:
   breadcrumbs, introduction, button, aside, cards, table, note, footer, legal bar) previewed on
   its own with its HTML and CSS to copy or download, and the page they compose, set for a
   department. UNBC's follow www.unbc.ca, with the department's sub-logo in the header.
-- **Vehicles** offers 20 models, including 12 [1977 manual studies](docs/vehicles.md#the-1977-vehicle-manuals).
-  Open a drawing in **Setup → Vehicles** or the manual library for period markings. Use **Product → Fleet references** for the selected brand. Original Brandkit studies also export decorated GLBs. The pickup's **Open bed**
+- **Vehicles** lets a brand [define vehicles of its own](docs/vehicles.md#giving-a-brand-its-own-vehicles), and offers 20 shared models, including 12 [1977 manual studies](docs/vehicles.md#the-1977-vehicle-manuals).
+  A tractor and its trailer [turn separately](docs/vehicles.md#turning-a-tractor-against-its-trailer).
+  Open a drawing in **Setup → Vehicles** or the manual library for period markings. Use **Product → Marked examples** for the selected brand. Original Brandkit studies also export decorated GLBs. The pickup's **Open bed**
   and **Tonneau cover** choices hide or show its original cover components. **3D** and **2D
   views** share the same meshes and artwork; the latter uses an orthographic camera. When
   WebGL is unavailable, a software 3D renderer draws that same scene with simpler lighting.
