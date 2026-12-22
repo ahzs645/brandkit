@@ -48,11 +48,14 @@ try {
     await page.mouse.up()
     await settle()
   }
-  const save = async (id, { raster = false, escape = false } = {}) => {
-    await settle()
-    // On a phone the stage is a small preview while its settings are open; pressing it goes back up.
+  // On a phone the stage is a small preview while its settings are open; pressing it goes back up.
+  const full = async () => {
     const peek = button('Back to the full preview')
     if (await peek.count()) { await peek.click(); await peek.waitFor({ state: 'detached' }) }
+  }
+  const save = async (id, { raster = false, escape = false } = {}) => {
+    await settle()
+    await full()
     const before = await canvas.evaluate((c) => c.toDataURL())
     await button('Convert to SVG').click()
     const d = page.locator('.vehicle-drawing')
@@ -168,6 +171,7 @@ try {
   })
   await page.getByText('flag.svg', { exact: true }).waitFor()
   await page.locator('#vehicle-tab-product').click()
+  await full()
   await button('Perspective').click()
   const flag = await save('van-logo')
   assert.match(flag.svg, /<path fill="(?:#ff00ff|rgb\(255, 0, 255\))" d="/)
