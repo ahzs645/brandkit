@@ -4,6 +4,7 @@ import { brandMockups } from '../mockups/device-project.js'
 import { apparelExamples, vehicleExamples, deviceExamples } from '../mockups/examples.js'
 import { VEHICLE_MODELS } from '../mockups/vehicle-models.js'
 import { hasProvinceFleet } from '../engine/workspace-sections.js'
+import { FREIGHT } from '../mockups/freight.js'
 import { provinceFleet } from '../mockups/province-fleet.js'
 import { APPAREL_PRODUCTS } from '../mockups/apparel-layout.js'
 import { designPreview } from '../mockups/StudioChrome.jsx'
@@ -53,7 +54,8 @@ export const guideExamples = (brand, fonts, entries) => {
         task: 'configure'
       })
     }
-    if (view === 'vehicles') {
+    // The Province's fleet carries its own markings, so no other brand lists it.
+    if (view === 'vehicles' && hasProvinceFleet(brand)) {
       for (const item of provinceFleet) {
         if (supplied.some((design) => design.id === item.id && design.project?.manualView === item.plate)) continue
         examples.push({
@@ -67,6 +69,12 @@ export const guideExamples = (brand, fonts, entries) => {
           detail: '1977 manual · ' + item.description,
           task: 'configure'
         })
+      }
+    } else if (view === 'vehicles') {
+      // Large vehicles, in the brand's own artwork.
+      for (const study of Object.keys(FREIGHT)) {
+        const { label, thumbnail } = VEHICLE_MODELS[study]
+        examples.push({ view, group, study, label, preview: thumbnail, detail: `With ${brand.name}’s own artwork`, task: 'configure' })
       }
     }
   }

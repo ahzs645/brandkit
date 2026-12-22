@@ -2,7 +2,7 @@
 import { lockup } from '../artwork.js'
 import { colour, colourName, contrast, fill, logoOptions, luminance, paintOptions, rgb } from '../brand.js'
 import { printValues } from '../colour-values.js'
-import { guidanceOf } from '../guidance.js'
+import { clearSpaceOf, guidanceOf } from '../guidance.js'
 import { aboutOf, colourNote, imageryOf, misuseOf, socialOf, storyOf, typeScaleOf, weightLadder } from '../guidelines.js'
 import { hasMisuse } from '../misuse.js'
 import { hasProducts, productsOf } from '../products.js'
@@ -72,9 +72,12 @@ const facesOf = (brand) => {
 
 export const bookOf = (ctx, settings = {}) => {
   const { brand } = ctx
-  const guidance = guidanceOf(brand)
-  const palette = paletteOf(brand, guidance)
+  const written = guidanceOf(brand)
   const logos = logosOf(ctx)
+  // The clear space a book shows first is the main logo's, which may differ from the general rule.
+  const main = logos[0] && clearSpaceOf(written, logos[0])
+  const guidance = { ...written, clearSpace: { ...written.clearSpace, ...main, text: written.clearSpace.text ?? main?.text ?? null, given: written.clearSpace.given || Boolean(main?.given) } }
+  const palette = paletteOf(brand, guidance)
   const say = (value) => fill(brand, value)
   return {
     brand, guidance, palette, logos, logo: logos[0] ?? null,

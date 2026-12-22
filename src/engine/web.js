@@ -2,6 +2,7 @@
 // landing-page starter, the favicon and app icon, and the kit's own offline index.html.
 
 import { lockup, mark } from './artwork.js'
+import { hasDarkDrawing, inheritedOn } from './signatures.js'
 import { colour as resolveColour, colourName, fill, logoOptions, paintOptions } from './brand.js'
 import { escape, n6 } from './format.js'
 import { hasProducts, productTokens } from './products.js'
@@ -171,13 +172,16 @@ export const reactComponent = (ctx) => {
   const families = signed ? ['signature'] : brand.families.map((entry) => entry.id)
   const layouts = signed ? brand.signatures.map((entry) => entry.id) : ['horizontal', 'stacked', 'wordmark', ...(brand.families.some((entry) => entry.stackedWordmark) ? ['wordmark-stacked'] : [])]
   const union = (values) => values.map((value) => `'${value}'`).join(' | ')
-  const entries = families.map((familyId) => {
+  // Some brands draw the logo again for dark grounds, and an inherited colour cannot tell which is wanted.
+  const twice = hasDarkDrawing(brand)
+  const artwork = (ground) => families.map((familyId) => {
     const rows = layouts.map((layout) => {
-      const { width, height, art } = signed ? lockup(ctx, { signature: layout, colour: 'currentColor' }) : lockup(ctx, { family: familyId, layout, colour: 'currentColor' })
+      const { width, height, art } = signed ? lockup(ctx, { signature: layout, colour: 'currentColor', ground }) : lockup(ctx, { family: familyId, layout, colour: 'currentColor' })
       return `    '${layout}': { viewBox: '0 0 ${n6(width)} ${n6(height)}', label: '${signed ? brand.name : familyId}', defaultWidth: 240, shape: (<g>${jsx(art)}</g>) },`
     })
     return `  '${familyId}': {\n${rows.join('\n')}\n  },`
-  })
+  }).join('\n')
+  const typed = `Record<${union(families)}, Record<${union(layouts)}, Artwork>>`
   const [, , sw, sh] = brand.symbol.viewBox
   return `import * as React from 'react';
 
@@ -190,15 +194,21 @@ type LogoSvgProps = Omit<React.SVGProps<SVGSVGElement>, 'children' | 'title' | '
 };
 export type ${name}Props = LogoSvgProps & {
   family?: ${union(families)};
-  layout?: ${union(layouts)};
+  layout?: ${union(layouts)};${twice ? `
+  /** What the logo stands on. It has a drawing of its own for dark grounds. */
+  on?: 'light' | 'dark';` : ''}
 };
-export type ${symbolName}Props = LogoSvgProps;
+export type ${symbolName}Props = LogoSvgProps${twice ? " & { on?: 'light' | 'dark' }" : ''};
 type Artwork = { viewBox: string; label: string; defaultWidth: number; shape: React.ReactNode };
 
-const ARTWORK: Record<${union(families)}, Record<${union(layouts)}, Artwork>> = {
-${entries.join('\n')}
-};
-const SYMBOL: Artwork = { viewBox: '0 0 ${n6(sw)} ${n6(sh)}', label: '${brand.name} symbol', defaultWidth: 64, shape: (<g>${jsx(mark(ctx, 'currentColor'))}</g>) };
+const ARTWORK: ${typed} = {
+${artwork()}
+};${twice ? `
+const ON_DARK: ${typed} = {
+${artwork('dark')}
+};` : ''}
+const SYMBOL: Artwork = { viewBox: '0 0 ${n6(sw)} ${n6(sh)}', label: '${brand.name} symbol', defaultWidth: 64, shape: (<g>${jsx(mark(ctx, 'currentColor'))}</g>) };${twice ? `
+const SYMBOL_ON_DARK: Artwork = { ...SYMBOL, shape: (<g>${jsx(mark(ctx, inheritedOn('dark')))}</g>) };` : ''}
 
 function SvgArtwork({
   artwork, title, decorative = false, width, height, style,
@@ -225,12 +235,12 @@ function SvgArtwork({
   );
 }
 
-export function ${name}({ family = '${families[0]}', layout = '${layouts[0]}', ...props }: ${name}Props) {
-  return <SvgArtwork {...props} artwork={ARTWORK[family][layout]} />;
+export function ${name}({ family = '${families[0]}', layout = '${layouts[0]}',${twice ? " on = 'light'," : ''} ...props }: ${name}Props) {
+  return <SvgArtwork {...props} artwork={${twice ? "(on === 'dark' ? ON_DARK : ARTWORK)" : 'ARTWORK'}[family][layout]} />;
 }
 
-export function ${symbolName}(props: ${symbolName}Props) {
-  return <SvgArtwork {...props} artwork={SYMBOL} />;
+export function ${symbolName}(${twice ? "{ on = 'light', ...props }" : 'props'}: ${symbolName}Props) {
+  return <SvgArtwork {...props} artwork={${twice ? "on === 'dark' ? SYMBOL_ON_DARK : SYMBOL" : 'SYMBOL'}} />;
 }
 
 export default ${name};

@@ -8,8 +8,8 @@ Vehicles and Clothing share **Configure → Background** with colour and transpa
 In Vehicles, rotate and zoom the model, then select [Convert to SVG](docs/vehicles.md#convert-the-current-camera-view-to-svg) for an editable drawing from that viewpoint.
 Use [Flat SVG](docs/vehicles.md#from-the-3d-design-to-a-manual-illustration) for fixed elevations and historical manual layouts.
 
-[Explore the BC government fleet](https://projects.ahmadjalil.com/brandkit/?brand=bc-province-1977&view=vehicles) or
-choose **Open the G17 pickup** on the example brand’s Overview. The [1977 fleet guide](docs/vehicles.md#province-of-british-columbia-fleet-example)
+[Explore the BC government fleet](https://projects.ahmadjalil.com/brandkit/?brand=bc-province-1977&view=vehicles).
+Its examples appear only while that brand is selected. The [1977 fleet guide](docs/vehicles.md#province-of-british-columbia-fleet-example)
 covers 12 vehicles and pieces of equipment, 33 views, model comparisons and editable exports.
 
 A brand is one JSON document: its colours and their roles, the symbol's geometry, the wordmark's
@@ -54,7 +54,8 @@ brandkit draws the whole kit from it:
   a motion pack zips the tokens, rules, animated SVGs and library page. The two BC identities
   carry example libraries (`scripts/brands/bc-motion.mjs`), made from their own artwork.
 - **Brand rules**: what a brand book says beyond the artwork, one topic at a time: tone of voice,
-  how to write the name, clear space, partner logos, colour proportions, hierarchy, grids,
+  how to write the name, clear space and smallest size for each logo, second marks such as an app
+  icon, partner logos, colour proportions, hierarchy, grids,
   accessibility, legal lines and more. Each topic is a short form beside the guide page it makes,
   and can start from standard advice.
 - **Guidebook**: the whole guide as a book, set in one of sixteen layouts. Every layout takes every

@@ -350,7 +350,11 @@ export default {
     const w = (EDGE - from - 30 * (columns - 1)) / columns
     if (columns === 1) p.para([page.book.about.audience, ...page.book.about.purpose], 318, 116, 440, { size: 17, font: 'heading', line: 1.24, gap: 0.75, maxHeight: 450 })
     // Chapters stay whole: one goes to the next column when it no longer fits.
-    const step = columns === 1 ? Math.min(15, 474 / (rows.length + page.contents.length / 2)) : 14.4
+    const step = columns === 1 ? Math.min(15, 474 / (rows.length + page.contents.length / 2)) : [14.4, 13.8, 13.2, 12.6, 12, 11.4].find((size) => page.contents.reduce(([column, y], { sections }) => {
+      const tall = (sections.length + 1.5) * size
+      const over = y > 118 && y + tall > 592
+      return [column + (over ? 1 : 0), (over ? 118 : y) + tall]
+    }, [1, 118])[0] <= columns) ?? 11
     const size = Math.min(10.5, step * 0.82)
     let [column, y] = [0, 118]
     for (const chapter of page.contents) {

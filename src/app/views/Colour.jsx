@@ -8,7 +8,7 @@ import { isDark, rgb } from '../../engine/brand.js'
 import { download } from '../../export/render.js'
 import { colourEntries, contrast, grade, paletteShades, printValues, ratioLabel, rolePairs, tintsOf } from '../colours.js'
 import { SHADE_STOPS } from '../../engine/guidelines.js'
-import { copyText as copy, PageNav, Segmented } from '../ui.jsx'
+import { ColourChips, copyText as copy, PageNav, Segmented, usePhone, useShort } from '../ui.jsx'
 import '../guidelines.css'
 
 const slug = (value) => value.toLowerCase().replace(/\s+/g, '-')
@@ -24,40 +24,51 @@ const paletteCsv = (brand, entries) => {
   return [['Colour', 'Hex', 'RGB', 'CMYK', 'Pantone', 'RAL', 'Roles', 'Use', ...SHADE_STOPS.map(String)], ...rows].map((row) => row.map((cell) => `"${String(cell).replace(/"/g, '""')}"`).join(',')).join('\n') + '\n'
 }
 
-const Palette = ({ brand, entries }) => (
-  <section id="colour-palette" className="panel panel--anchor">
-    <div className="panel__head panel__head--row">
-      <div>
-        <h2>Palette</h2>
-        <p className="muted">Select a value to copy it.</p>
+/** One colour and its values. A phone shows the hex value and keeps the rest, which would fill the screen, behind a button. */
+const ColourCard = ({ brand, entry }) => {
+  const phone = usePhone()
+  const [open, setOpen] = useState(false)
+  const print = printValues(brand, entry.key, entry.hex)
+  const values = [['Hex', entry.hex], ['RGB', (rgb(entry.hex) ?? []).join(', ')], ['CMYK', print.cmyk, print.converted && 'Converted from RGB: ask the printer for a proof'], print.pantone && ['Spot', print.pantone], print.ral && ['Paint', `RAL ${print.ral}`]].filter(Boolean)
+  const short = phone && !open
+  return (
+    <article className="colour-card">
+      <div className="colour-card__fill" style={{ background: entry.hex, color: isDark(entry.hex) ? '#fff' : '#000' }}>
+        <strong>{entry.name}</strong>
+        <span>{entry.roles.join(' · ')}</span>
       </div>
-      <button type="button" className="button button--quiet" onClick={() => download(paletteCsv(brand, entries), `${brand.id}-colours.csv`)}>↓ CSV</button>
-    </div>
-    <div className="colour-cards">
-      {entries.map((entry) => {
-        const print = printValues(brand, entry.key, entry.hex)
-        const values = [['Hex', entry.hex], ['RGB', (rgb(entry.hex) ?? []).join(', ')], ['CMYK', print.cmyk, print.converted && 'Converted from RGB: ask the printer for a proof'], print.pantone && ['Spot', print.pantone], print.ral && ['Paint', `RAL ${print.ral}`]].filter(Boolean)
-        return (
-          <article key={`${entry.own ? 'role' : 'colour'}-${entry.key}`} className="colour-card">
-            <div className="colour-card__fill" style={{ background: entry.hex, color: isDark(entry.hex) ? '#fff' : '#000' }}>
-              <strong>{entry.name}</strong>
-              <span>{entry.roles.join(' · ')}</span>
-            </div>
-            {entry.note && <p className="colour-card__note">{entry.note}</p>}
-            <dl>
-              {values.map(([label, value, note]) => (
-                <div key={label}>
-                  <dt>{label}</dt>
-                  <dd><button type="button" className="copyable" title={note || 'Copy'} aria-label={`Copy ${entry.name} ${label}: ${value}`} onClick={() => copy(value)}>{value}{note && <sup aria-hidden="true">≈</sup>}</button></dd>
-                </div>
-              ))}
-            </dl>
-          </article>
-        )
-      })}
-    </div>
-  </section>
-)
+      {entry.note && !short && <p className="colour-card__note">{entry.note}</p>}
+      <dl>
+        {(short ? values.slice(0, 1) : values).map(([label, value, note]) => (
+          <div key={label}>
+            <dt>{label}</dt>
+            <dd><button type="button" className="copyable" title={note || 'Copy'} aria-label={`Copy ${entry.name} ${label}: ${value}`} onClick={() => copy(value)}>{value}{note && <sup aria-hidden="true">≈</sup>}</button></dd>
+          </div>
+        ))}
+      </dl>
+      {phone && <button type="button" className="colour-card__more" aria-expanded={open} aria-label={`${open ? 'Less about' : 'More values of'} ${entry.name}`} onClick={() => setOpen(!open)}>{open ? 'Less' : 'More'}</button>}
+    </article>
+  )
+}
+
+const Palette = ({ brand, entries }) => {
+  const [shown, more] = useShort(entries, 12, 'colours')
+  return (
+    <section id="colour-palette" className="panel panel--anchor">
+      <div className="panel__head panel__head--row">
+        <div>
+          <h2>Palette</h2>
+          <p className="muted">Select a value to copy it.</p>
+        </div>
+        <button type="button" className="button button--quiet" onClick={() => download(paletteCsv(brand, entries), `${brand.id}-colours.csv`)}>↓ CSV</button>
+      </div>
+      <div className="colour-cards">
+        {shown.map((entry) => <ColourCard key={`${entry.own ? 'role' : 'colour'}-${entry.key}`} brand={brand} entry={entry} />)}
+      </div>
+      {more}
+    </section>
+  )
+}
 
 const Roles = ({ brand }) => {
   const pairs = rolePairs(brand)
@@ -82,7 +93,6 @@ const Roles = ({ brand }) => {
 }
 
 const badge = (value) => (value === 'AA large' ? 'AA18' : value)
-const phone = '(max-width: 760px)'
 
 /** Every text-on-ground pair, each graded, or only the pairs that pass AA; null where a colour meets itself. */
 const pairsOf = (entries, passing) => entries.map((ground) => ({
@@ -94,18 +104,20 @@ const pairsOf = (entries, passing) => entries.map((ground) => ({
   })
 }))
 
-// A table of every pair is ten columns wide, which a phone shows two at a time; there the pairs are
-// listed by ground instead, each ground's texts wrapping beneath it, and only those that pass AA
-// unless asked for all of them.
+// A table of every pair is ten columns wide, which a phone shows two at a time; there one ground is
+// chosen and its texts are listed beneath it, only those that pass AA unless asked for all of them.
 const Matrix = ({ entries }) => {
-  const [passing, setPassing] = useState(() => Boolean(globalThis.matchMedia?.(phone).matches))
+  const phone = usePhone()
+  const [passing, setPassing] = useState(phone)
+  const [on, setOn] = useState(null)
   const grounds = pairsOf(entries, passing)
+  const chosen = grounds.find(({ ground }) => ground.key === on) ?? grounds.find(({ ground }) => ground.roles.includes('paper')) ?? grounds[0]
   return (
     <section id="colour-pairs" className="panel panel--anchor">
       <div className="panel__head panel__head--row">
         <div>
           <h2>Every pair</h2>
-          <p className="muted"><span className="contrast-intro--table">Text (rows) on grounds (columns).</span><span className="contrast-intro--list">Text on each ground.</span></p>
+          <p className="muted"><span className="contrast-intro--table">Text (rows) on grounds (columns).</span><span className="contrast-intro--list">Choose a ground to see the text that goes on it.</span></p>
         </div>
         <Segmented label="Show" value={passing ? 'passing' : 'all'} options={[{ value: 'all', label: 'All pairs' }, { value: 'passing', label: 'AA and better' }]} onChange={(value) => setPassing(value === 'passing')} />
       </div>
@@ -133,7 +145,8 @@ const Matrix = ({ entries }) => {
         </table>
       </div>
       <div className="contrast-list">
-        {grounds.map(({ ground, pairs }) => {
+        <ColourChips label="Ground" items={entries} value={chosen?.ground.key} onChange={setOn} />
+        {(chosen ? [chosen] : []).map(({ ground, pairs }) => {
           const shown = pairs.filter((pair) => pair && !pair.hidden)
           return (
             <section key={ground.key} className="contrast-list__ground">
@@ -164,9 +177,7 @@ const Tints = ({ brand, entries }) => {
         <h2>Tints</h2>
         <p className="muted">{entry.name} at five strengths over white. Select a tint to copy it.</p>
       </div>
-      <div className="chips" role="group" aria-label="Colour to tint">
-        {entries.filter((item) => !item.own).map((item) => <button key={item.key} type="button" className="chip" aria-pressed={item.key === entry.key} aria-label={item.name} title={item.name} style={{ background: item.hex }} onClick={() => setKey(item.key)} />)}
-      </div>
+      <ColourChips label="Colour to tint" items={entries.filter((item) => !item.own)} value={entry.key} onChange={setKey} />
       <div className="tints">
         {tintsOf(brand, entry.hex).map((step) => (
           <button key={step.percent} type="button" className="tint" style={{ background: step.hex, color: step.text }} onClick={() => copy(step.hex)} title="Copy hex value" aria-label={`${entry.name} ${step.percent}%, ${step.hex}: copy`}>
@@ -182,15 +193,20 @@ const Tints = ({ brand, entries }) => {
 
 // Ten steps from near-white to near-black around each colour, its own value at 500: the scale web
 // and product teams build interface colour from.
-const Shades = ({ entries }) => {
-  const rows = entries.filter((entry) => !entry.own && entry.shades.length)
-  if (!rows.length) return null
+const Shades = ({ brand, entries }) => {
+  const phone = usePhone()
+  const all = entries.filter((entry) => !entry.own && entry.shades.length)
+  const [key, setKey] = useState(brand.roles?.primary)
+  if (!all.length) return null
+  // On a phone each colour's steps take two rows, so one colour is shown at a time.
+  const rows = phone ? [all.find((entry) => entry.key === key) ?? all[0]] : all
   return (
     <section id="colour-shades" className="panel panel--anchor">
       <div className="panel__head">
         <h2>Shades</h2>
         <p className="muted">Ten steps of each colour, 50 to 900. The colour itself is 500. Select a shade to copy it.</p>
       </div>
+      {phone && all.length > 1 && <ColourChips label="Colour to shade" items={all} value={rows[0].key} onChange={setKey} />}
       <div className="shades">
         {rows.map((entry) => (
           <div key={entry.key} className="shades__row">
@@ -227,7 +243,7 @@ export const Colour = ({ brand }) => {
         <Roles brand={brand} />
         <Tints brand={brand} entries={entries} />
       </div>
-      <Shades entries={entries} />
+      <Shades brand={brand} entries={entries} />
       <Matrix entries={entries} />
     </div>
   )

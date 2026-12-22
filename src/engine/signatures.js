@@ -28,9 +28,16 @@
 //   brand.colourways: { positive: { label, roles: { symbol: 'brown', type: 'black' } },
 //                       black: { label, all: 'black' }, … }
 //
+// Some logos are drawn twice: a face that is open on paper is filled on a dark ground, say, so the
+// one cannot be made by recolouring the other. A signature or a symbol then holds its other
+// drawings under `colourways`, by colourway id, or as `reverse` for every dark ground:
+//
+//   signatures: [{ id, elements, colourways: { reverse: { elements } } }]
+//   symbol:     { viewBox, markup, colourways: { reverse: { markup, viewBox? } } }
+//
 // Fields come from `values` (a ministry, a branch, an address); a field left empty drops its line.
 
-import { colour as resolveColour, face as faceOf, fill } from './brand.js'
+import { colour as resolveColour, face as faceOf, fill, luminance } from './brand.js'
 import { escape, n } from './format.js'
 import { assertLogoPaint } from './identity.js'
 
@@ -39,25 +46,65 @@ const PT = 1
 /** Whether a paint name is a colour (a palette key, a role, a CSS value) rather than a colourway's name. */
 const isColour = (brand, value) => resolveColour(brand, value) !== value || /^(#|rgba?\(|hsla?\(|currentColor$|none$|transparent$|black$|white$)/i.test(value)
 
+const HEX = /^#[0-9a-f]{6}$/i
+const isLight = (hex) => HEX.test(hex ?? '') && luminance(hex) > 0.5
+
+/** The paint function `paint`, with what `drawingFor` needs to pick a drawing. */
+const noted = (paint, colourway, dark) => Object.assign(paint, { colourway, dark })
+
 /** A paint function for a colourway: role → colour. A plain colour paints every role. */
 export const paintFor = (brand, colourway) => {
   if (typeof colourway === 'function') return colourway
-  if (colourway == null) return () => 'currentColor'
-  const spec = typeof colourway === 'string' ? brand.colourways?.[colourway] : colourway
+  if (colourway == null) return noted(() => 'currentColor', null, false)
+  const id = typeof colourway === 'string' ? colourway : null
+  const spec = id ? brand.colourways?.[id] : colourway
   // A name that is neither this brand's colourway nor a colour (another brand's "positive", say)
   // would paint every part in an invalid colour; the brand's default colourway paints it instead.
   const fallback = brand.defaultColourway ?? Object.keys(brand.colourways ?? {})[0]
-  if (!spec && typeof colourway === 'string' && fallback && fallback !== colourway && brand.colourways?.[fallback] && !isColour(brand, colourway)) return paintFor(brand, fallback)
+  if (!spec && id && fallback && fallback !== id && brand.colourways?.[fallback] && !isColour(brand, id)) return paintFor(brand, fallback)
   if (!spec) {
     const single = resolveColour(brand, colourway)
-    return () => single
+    return noted(() => single, null, isLight(single))
   }
+  // A colourway is for dark grounds when its own ground is dark or, with none named, when all of it is light.
+  const ground = spec.ground ? resolveColour(brand, spec.ground) : null
+  const parts = spec.all ? [spec.all] : Object.values(spec.roles ?? {})
+  const dark = HEX.test(ground ?? '') ? luminance(ground) < 0.3 : parts.length > 0 && parts.every((part) => isLight(resolveColour(brand, part)))
   if (spec.all) {
     const single = resolveColour(brand, spec.all)
-    return () => single
+    return noted(() => single, id, dark)
   }
-  return (role) => resolveColour(brand, spec.roles?.[role] ?? spec.roles?.default ?? spec.default ?? 'ink')
+  return noted((role) => resolveColour(brand, spec.roles?.[role] ?? spec.roles?.default ?? spec.default ?? 'ink'), id, dark)
 }
+
+/** The other drawing a signature or symbol has for this paint, or null: its colourway's own, else `reverse` on dark. */
+const otherDrawing = (item, paint) => (paint.colourway && item?.colourways?.[paint.colourway]) || (paint.dark && item?.colourways?.reverse) || null
+
+/** A signature as it is drawn in this paint. */
+export const signatureFor = (signature, paint) => ({ ...signature, ...otherDrawing(signature, paint) })
+
+/**
+ * A symbol as it is drawn in this paint: `{ symbol, place }`. Every drawing takes the box of the
+ * first (`viewBox`), so whatever measures the symbol need not know which one is used; `place` is
+ * the transform that fits a drawing with a box of its own.
+ */
+export const symbolFor = (symbol, paint) => {
+  const other = otherDrawing(symbol, paint)
+  if (!other) return { symbol, place: '' }
+  const { centres, radius, microRadius, paths, microPaths, markup, microMarkup, ...rest } = symbol
+  const drawn = { ...rest, ...other, viewBox: symbol.viewBox }
+  if (!other.viewBox || other.viewBox.every((value, index) => value === symbol.viewBox[index])) return { symbol: drawn, place: '' }
+  const [x, y, w, h] = symbol.viewBox
+  const [ox, oy, ow, oh] = other.viewBox
+  const scale = Math.min(w / ow, h / oh)
+  return { symbol: drawn, place: `translate(${n(x + (w - ow * scale) / 2 - ox * scale)} ${n(y + (h - oh * scale) / 2 - oy * scale)}) scale(${n(scale)})` }
+}
+
+/** The inherited colour (`currentColor`) for a named ground, where a brand's drawings differ by ground. */
+export const inheritedOn = (ground) => noted(() => 'currentColor', null, ground === 'dark')
+
+/** True when any logo or symbol of the brand has a drawing of its own for dark grounds. */
+export const hasDarkDrawing = (brand) => [brand.symbol, ...Object.values(brand.symbols ?? {}), ...(brand.signatures ?? [])].some((item) => item?.colourways?.reverse)
 
 /** Replaces {role} placeholders in supplied markup with the colourway's colours. */
 export const paintMarkup = (markup, paint) => String(markup).replace(/\{([a-z][\w-]*)\}/g, (match, role) => paint(role))
@@ -141,11 +188,12 @@ export const layoutSignature = (ctx, signature, paint) => {
     switch (element.type) {
       case 'symbol': {
         const symbolId = element.symbol ?? signature.symbol
-        const symbol = (symbolId && brand.symbols?.[symbolId]) || brand.symbol
+        const { symbol, place } = symbolFor((symbolId && brand.symbols?.[symbolId]) || brand.symbol, paint)
         const [, , w, h] = symbol.viewBox
         const scale = element.height / h
         grow(element.x, element.y, element.x + w * scale, element.y + element.height)
-        const inner = symbol.markup ? paintMarkup(symbol.markup, paint) : ''
+        const drawn = symbol.markup ? paintMarkup(symbol.markup, paint) : ''
+        const inner = place ? `<g transform="${place}">${drawn}</g>` : drawn
         parts.push(`<g data-brand-symbol="${escape(symbol.name ?? symbolId ?? 'symbol')}" transform="translate(${n(element.x)} ${n(element.y)}) scale(${n(scale)})" fill="${paint(element.role ?? 'symbol')}">${inner}</g>`)
         break
       }
@@ -219,18 +267,20 @@ export const layoutSignature = (ctx, signature, paint) => {
  * `padding` clear space round the artwork, so lockup() and logo placement treat it as they treat
  * a fixed lockup.
  */
-export const signatureLockup = (ctx, { signature: id, colourway, colour, padding } = {}) => {
+export const signatureLockup = (ctx, { signature: id, colourway, colour, padding, ground } = {}) => {
   const { brand } = ctx
   assertLogoPaint(brand, { colour, colourway: colour ? undefined : colourway })
-  const signature = signatureOf(brand, id)
-  if (!signature) throw new Error(`${brand.name} has no signatures`)
+  if (!signatureOf(brand, id)) throw new Error(`${brand.name} has no signatures`)
   const paint = paintFor(brand, colour ?? colourway ?? brand.defaultColourway ?? Object.keys(brand.colourways ?? {})[0])
+  // An inherited colour says nothing about its ground, so a caller may name it.
+  if (ground) paint.dark = ground === 'dark'
+  const signature = signatureFor(signatureOf(brand, id), paint)
   const { parts, box } = layoutSignature(ctx, signature, paint)
   const pad = padding ?? signature.padding ?? brand.lockup?.canvasPadding ?? 0
   const art = `<g transform="translate(${n(pad - box.x1)} ${n(pad - box.y1)})">${parts.join('')}</g>`
   // `origin` is where the signature's own (0, 0) landed, so a template can place it by the
   // metrics the manual uses: its baseline, its cap height, the left edge of its logotype.
-  return { width: box.x2 - box.x1 + 2 * pad, height: box.y2 - box.y1 + 2 * pad, art, origin: { x: pad - box.x1, y: pad - box.y1 }, metrics: signature.metrics }
+  return { width: box.x2 - box.x1 + 2 * pad, height: box.y2 - box.y1 + 2 * pad, art, origin: { x: pad - box.x1, y: pad - box.y1 }, metrics: signature.metrics, pad }
 }
 
 /** Which colourways a brand draws its signatures in, in order. */

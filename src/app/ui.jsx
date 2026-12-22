@@ -1,6 +1,6 @@
 // Small pieces the views share.
 
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { download, pdf, rasterise } from '../export/render.js'
 import { physicalSize } from '../engine/templates.js'
 import { aspectOf, mastheadArt } from './masthead.js'
@@ -182,6 +182,41 @@ const SegmentedButtons = ({ label, value, options, onChange }) => (
       const { value: optionValue, label: optionLabel, title } = typeof option === 'string' ? { value: option, label: option } : option
       return <button key={optionValue} type="button" title={title} aria-label={optionLabel} aria-pressed={value === optionValue} onClick={() => onChange(optionValue)}>{optionLabel}</button>
     })}
+  </div>
+)
+
+const PHONE = '(max-width: 760px)'
+const watchPhone = (changed) => {
+  const query = globalThis.matchMedia?.(PHONE)
+  query?.addEventListener('change', changed)
+  return () => query?.removeEventListener('change', changed)
+}
+/** Whether the window is as narrow as a phone's, kept up to date as it is turned or resized. */
+export const usePhone = () => useSyncExternalStore(watchPhone, () => Boolean(globalThis.matchMedia?.(PHONE).matches), () => false)
+
+/**
+ * A long list, shortened on a phone: `[shown, more]`, the entries to draw and the button that shows
+ * the rest, or null when nothing is left out. A wider window has all of them. `whole` turns it off
+ * (a search, say, shows every match).
+ */
+export const useShort = (items, few, noun, { whole = false } = {}) => {
+  const phone = usePhone()
+  const [open, setOpen] = useState(false)
+  // One hidden entry would take as much room as the button that shows it.
+  if (!phone || whole || items.length <= few + 1) return [items, null]
+  return [open ? items : items.slice(0, few), <button type="button" className="button button--quiet show-more" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? 'Show fewer' : `Show all ${items.length} ${noun}`}</button>]
+}
+
+/** A part under its own heading that a phone keeps closed until asked. A wider window shows it as ever. */
+export const Fold = ({ title, children }) => {
+  const phone = usePhone()
+  return phone ? <details className="fold"><summary>{title}</summary>{children}</details> : <div><h3>{title}</h3>{children}</div>
+}
+
+/** One colour of several, by its swatch. */
+export const ColourChips = ({ label, items, value, onChange }) => (
+  <div className="chips" role="group" aria-label={label}>
+    {items.map((item) => <button key={item.key} type="button" className="chip" aria-pressed={item.key === value} aria-label={item.name} title={item.name} style={{ background: item.hex }} onClick={() => onChange(item.key)} />)}
   </div>
 )
 

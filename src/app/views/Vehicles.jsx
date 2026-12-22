@@ -18,7 +18,7 @@ import { MANUAL_STUDIES, plateFor, bookFor } from '../../mockups/manual-fleet.js
 import { originalProject } from '../../mockups/manual-art.js'
 import { manualPaint, manualProject } from '../../mockups/manual-project.js'
 import { hasProvinceFleet } from '../../engine/workspace-sections.js'
-import { provinceFleet, featuredPickup, pickupExample } from '../../mockups/province-fleet.js'
+import { provinceFleet, featuredPickup } from '../../mockups/province-fleet.js'
 import { PickupComparison, initialComparison, fleetDownloads } from '../../mockups/PickupComparison.jsx'
 import { VehicleReferences } from '../../mockups/VehicleReferences.jsx'
 import { ManualDrawing } from '../../mockups/ManualDrawing.jsx'
@@ -478,11 +478,6 @@ export const Vehicles = ({ openManual, brand, fonts, source, requestedStudy, onS
             disabled={!editable} onChoose={async (livery) => {
               if (await studio.current?.applyProject(fromLivery(brand, livery, logos), `${livery.label ?? livery.id} applied.`)) setProjectsResetKey((key) => key + 1)
             }} />
-          {!province && <section className="freight-study">
-            <button type="button" className="button button--quiet" disabled={!editable} onClick={()=>openPeriod({...pickupExample, model:featuredPickup})}>
-              <img src={pickupExample.preview} alt=""/>G17 · Chevrolet C10 example
-            </button>
-          </section>}
           <details className="mockup__more"><summary>Vehicle library</summary><section><p className="field__hint">Switch vehicles to keep your layers. Use Artwork to place them on the new body, or switch back to restore them.</p><VehicleCatalog value={project?.model} disabled={!editable} onChange={run('setModel')} /></section></details>
           <details className="mockup__more"><summary>Configurable work trucks</summary><section>
             <p className="field__hint">Generic work trucks with canopy, service body and rack options. Choose a truck to see compatible parts in Configure.</p>
@@ -692,7 +687,7 @@ export const Vehicles = ({ openManual, brand, fonts, source, requestedStudy, onS
         </div>
 
         <div role="tabpanel" id="vehicle-panel-review" aria-labelledby="vehicle-tab-review" hidden={panel !== 'review'}>
-        {(province || reference) && <section className="fleet-downloads">
+        {province && <section className="fleet-downloads">
           <h2>BC fleet examples</h2>
           <p className="field__hint">Original examples from the 1977 manual. Use the design handoff below for your edits.</p>
           <div>

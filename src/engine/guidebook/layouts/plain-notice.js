@@ -1,7 +1,7 @@
 import { luminance } from '../../brand.js'
 import { gradeOf } from '../sections/contrast.js'
 import { drawPartnership } from '../sections/partners.js'
-import { colourSpecs } from '../sections/shared.js'
+import { colourSpecs, shareOf } from '../sections/shared.js'
 import { MISUSE_SENTENCES, MISUSE_TILE, misuseArt } from '../../misuse.js'
 import { n } from '../../format.js'
 import { cells, inset } from '../kit.js'
@@ -197,8 +197,9 @@ const own = {
   },
   'clear-space': {
     'plain-notice-corners': { label: 'Corner blocks and dashed lines', draw: (k, box, book) => {
-      const { ratio, measure } = book.guidance.clearSpace
+      const { measure } = book.guidance.clearSpace
       const fit = (logo, width, height) => {
+        const ratio = shareOf(book, logo)
         const scale = Math.min(width / (logo.width + 2 * ratio * logo.height), height / (logo.height * (1 + 2 * ratio)))
         return { width: logo.width * scale, height: logo.height * scale, room: logo.height * scale * ratio }
       }
@@ -212,7 +213,7 @@ const own = {
         for (const line of [y, top, bottom, bottom + room]) k.rule(x, line, right + room, line, dashes(k))
         k.logo({ x: left, y: top, width, height }, { logo })
       }
-      const second = book.logos.find((logo) => logo.width / logo.height < book.logo.width / book.logo.height * 0.8)
+      const second = book.logos.find((logo) => logo.width / logo.height < book.logo.width / book.logo.height * 0.8 && shareOf(book, logo) != null)
       labelled(k, 'Minimum clear space', box.x, box.y, box.width)
       const y = box.y + k.s.body * 2.2
       const high = box.height * 0.36
@@ -386,15 +387,21 @@ export default {
   contents: (k, page) => {
     frame(k, page, 'Contents')
     const w = 300
-    const step = k.s.body * 1.28
+    // Three columns fit the page, so a longer book sets its contents closer.
+    const columnsAt = (size) => page.contents.reduce(([column, y], { sections }) => {
+      const over = y > TOP && y + (sections.length + 1) * size > 660
+      return [column + (over ? 1 : 0), (over ? TOP : y) + (sections.length + 1.8) * size]
+    }, [1, TOP])[0]
+    const step = [1, 0.95, 0.9, 0.85, 0.8, 0.75].map((share) => k.s.body * 1.28 * share).find((size, index, all) => columnsAt(size) <= 3 || index === all.length - 1)
+    const size = Math.min(k.s.body, step / 1.18)
     let [x, y] = [WORDS.x, TOP]
     for (const chapter of page.contents) {
       if (y > TOP && y + (chapter.sections.length + 1) * step > 660) { x += w + 80; y = TOP }
-      k.text(chapter.label, x, y + step * 0.7, { font: 'strong', maxWidth: w })
+      k.text(chapter.label, x, y + step * 0.7, { size, font: 'strong', maxWidth: w })
       y += step
       for (const section of chapter.sections) {
-        k.text(section.title, x, y + step * 0.7, { maxWidth: w - 40 })
-        k.text(String(section.page), x + w, y + step * 0.7, { anchor: 'end' })
+        k.text(section.title, x, y + step * 0.7, { size, maxWidth: w - 40 })
+        k.text(String(section.page), x + w, y + step * 0.7, { size, anchor: 'end' })
         y += step
       }
       y += step * 0.8

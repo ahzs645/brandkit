@@ -2,12 +2,13 @@ import { useEffect, useRef, useState } from 'react'
 import { logoDocument, symbolDocument } from '../../engine/artwork.js'
 import { colour, colourName, isDark, rgb } from '../../engine/brand.js'
 import { aboutOf, SOCIAL_KIND_LABELS, SOCIAL_KINDS, socialCounts, socialOf, storyOf } from '../../engine/guidelines.js'
+import { clearSpaceOf, guidanceOf, minimumSizesOf, sizeInWords } from '../../engine/guidance.js'
 import { changesArtwork, mergePatch } from '../../engine/revisions.js'
 import { colourEntries } from '../colours.js'
-import { copyText, Downloads, Field, Segmented, Select, SvgImage } from '../ui.jsx'
+import { copyText, Downloads, Field, Fold, Segmented, Select, SvgImage, useShort } from '../ui.jsx'
 import '../guidelines.css'
 import { pickupExample } from '../../mockups/province-fleet.js'
-import { SignatureStage } from './Signatures.jsx'
+import { groundOf, SignatureStage } from './Signatures.jsx'
 import { Typography } from './Typography.jsx'
 import { OrganizationSources } from './Organization.jsx'
 
@@ -67,17 +68,15 @@ const About = ({ brand }) => {
         {about.mission && <p className="about__mission">{about.mission}</p>}
         {about.tagline && about.tagline !== about.mission && <p className="about__tagline">{about.tagline}</p>}
       </div>
-      {about.values.length > 0 && <div>
-        <h3>What we value</h3>
+      {about.values.length > 0 && <Fold title="What we value">
         <ul className="about__values">
           {about.values.map((value, index) => <li key={`${value.title}-${index}`}><strong>{value.title}</strong>{value.text && <span>{value.text}</span>}</li>)}
         </ul>
-      </div>}
-      <div>
-        <h3>What this guide is for</h3>
+      </Fold>}
+      <Fold title="What this guide is for">
         <ul className="about__list">{about.purpose.map((line, index) => <li key={index}>{line}</li>)}</ul>
         {about.audience && <p className="about__audience">{about.audience}</p>}
-      </div>
+      </Fold>
     </section>
   )
 }
@@ -136,10 +135,11 @@ const SocialProfiles = ({ brand }) => {
   const [copied, copy] = useCopied()
   const search = useRef(null)
   useSlashFocus(search)
+  const words = query.trim().toLowerCase()
+  const matches = accounts.filter((account) => (kind === 'all' || account.kind === kind) && (!words || [account.label, account.handle, account.url, account.network].some((value) => value?.toLowerCase().includes(words))))
+  const [shown, more] = useShort(matches, 3, 'accounts', { whole: Boolean(words) || kind !== 'all' })
   if (!accounts.length) return null
   const counts = socialCounts(brand)
-  const words = query.trim().toLowerCase()
-  const shown = accounts.filter((account) => (kind === 'all' || account.kind === kind) && (!words || [account.label, account.handle, account.url, account.network].some((value) => value?.toLowerCase().includes(words))))
   const kinds = ['all', ...SOCIAL_KINDS.filter((entry) => counts[entry])]
   return (
     <section className="panel" aria-labelledby="social-head">
@@ -169,6 +169,7 @@ const SocialProfiles = ({ brand }) => {
           </li>
         ))}
       </ul> : <p className="muted social__empty">No account matches “{query.trim()}”.</p>}
+      {more}
     </section>
   )
 }
@@ -214,7 +215,7 @@ export const Overview = ({ brand, base = brand, fonts, source, revision, onRevis
   const [wordmarkEnabled, setWordmarkEnabled] = useState(true)
   const drawingFamily = optional ? (wordmarkEnabled ? optional.withFamily : optional.withoutFamily) : familyId
   const [background, setBackground] = useState('reverse')
-  const colours = brand.logoColours.filter((key) => key !== 'currentColor')
+  const colours = (brand.logoColours ?? []).filter((key) => key !== 'currentColor')
   const backgroundHex = colour(brand, background)
   const [logoColour, setLogoColour] = useState(colours[0])
   const [wordmarkColour, setWordmarkColour] = useState(optional?.colour ?? colours.find((key) => key !== colours[0] && isDark(colour(brand, key))) ?? colours[0])
@@ -231,6 +232,14 @@ export const Overview = ({ brand, base = brand, fonts, source, revision, onRevis
     setLogoColour(readable(logoColour))
     setWordmarkColour(readable(wordmarkColour))
   }
+  const [swatches, moreSwatches] = useShort(colourEntries(brand), 9, 'colours')
+  // A brand of signatures paints its symbol in a colourway; its space and sizes may be written as rules.
+  const way = brand.defaultColourway ?? Object.keys(brand.colourways ?? {})[0]
+  const rules = guidanceOf(brand)
+  const space = clearSpaceOf(rules, { key: 'symbol' })
+  const clearspace = space.given ? space.measure : brand.lockup?.clearspaceRecommendation
+  const sizes = minimumSizesOf(rules, { key: 'symbol' })
+  const minimum = sizes.length ? sizes.map(sizeInWords).join('; ') : [brand.lockup?.minimumHorizontalWidthPx && `${brand.lockup.minimumHorizontalWidthPx} px wide (horizontal)`, brand.lockup?.minimumSymbolHeightPx && `${brand.lockup.minimumSymbolHeightPx} px tall (symbol)`].filter(Boolean).join(', ')
   const ctx = { brand }
   const symbolOnly = layout === 'symbol' || (!optional && !wordmarkEnabled)
   const make = () => (symbolOnly ? symbolDocument(ctx, { colourKey: logoColour }) : logoDocument(ctx, {
@@ -294,7 +303,7 @@ export const Overview = ({ brand, base = brand, fonts, source, revision, onRevis
         <div className="panel">
           <PartHead title="Colour" view="colour" link="Print values, tints and contrast" go={go} />
           <div className="palette">
-            {colourEntries(brand).map(({ key, name, hex, roles, own }) => (
+            {swatches.map(({ key, name, hex, roles, own }) => (
               <button key={`${own ? 'role' : 'colour'}-${key}`} type="button" className="swatch" onClick={() => copyText(hex)} title="Copy hex value">
                 <span className="swatch__fill" style={{ background: hex, color: isDark(hex) ? '#fff' : '#000' }}>{roles.join(' · ')}</span>
                 <strong>{name}</strong>
@@ -303,10 +312,11 @@ export const Overview = ({ brand, base = brand, fonts, source, revision, onRevis
               </button>
             ))}
           </div>
+          {moreSwatches}
         </div>
         <div className="panel">
           <PartHead title="Typography" view="typography" link="Weights and type scale" go={go} />
-          <Typography key={brand.id} brand={brand} source={source} />
+          <Typography key={brand.id} brand={brand} source={source} summary />
         </div>
       </section>
 
@@ -324,8 +334,8 @@ export const Overview = ({ brand, base = brand, fonts, source, revision, onRevis
         <h2>Symbol</h2>
         <div className="symbol-row">
           {['standard', 'micro'].filter((size) => size === 'standard' || brand.symbol.microRadius != null || brand.symbol.microPaths).map((size) => (
-            <figure key={size} className="symbol-tile">
-              <SvgImage svg={symbolDocument({ brand }, { colourKey: brand.rasterColours?.[0] ?? colours[0], micro: size === 'micro' })} alt={`${size} symbol`} />
+            <figure key={size} className="symbol-tile" style={colours.length || !way ? undefined : { background: groundOf(brand, way) }}>
+              <SvgImage svg={symbolDocument({ brand }, { ...(colours.length || !way ? { colourKey: brand.rasterColours?.[0] ?? colours[0] ?? 'ink' } : { colourway: way }), micro: size === 'micro' })} alt={`${size} symbol`} />
               <figcaption>{size === 'micro' ? 'Micro, for favicons' : 'Standard'}</figcaption>
             </figure>
           ))}
@@ -333,8 +343,8 @@ export const Overview = ({ brand, base = brand, fonts, source, revision, onRevis
             <div><dt>Canvas</dt><dd>{brand.symbol.viewBox[2]} × {brand.symbol.viewBox[3]} units</dd></div>
             {brand.symbol.centres && <div><dt>Elements</dt><dd>{brand.symbol.centres.length}{brand.symbol.rows ? `, rows ${brand.symbol.rows.join(' / ')}` : ''}</dd></div>}
             {brand.symbol.horizontalPitch && <div><dt>Spacing</dt><dd>{brand.symbol.horizontalPitch} units centre to centre</dd></div>}
-            <div><dt>Clearspace</dt><dd>{brand.lockup?.clearspaceRecommendation ?? '—'}</dd></div>
-            <div><dt>Minimum</dt><dd>{brand.lockup?.minimumHorizontalWidthPx} px wide (horizontal), {brand.lockup?.minimumSymbolHeightPx} px tall (symbol)</dd></div>
+            {clearspace && <div><dt>Clearspace</dt><dd>{clearspace}</dd></div>}
+            {minimum && <div><dt>Minimum</dt><dd>{minimum}</dd></div>}
           </dl>
         </div>
       </section>}

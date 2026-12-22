@@ -24,7 +24,9 @@ import { escape, n } from '../format.js'
 import { createGuideKit } from '../guide.js'
 import { officeFont, withOwnFaces } from '../office.js'
 import { shadesOf } from '../guidelines.js'
+import { namesLogo } from '../guidance.js'
 import { paintFor } from '../signatures.js'
+import { appIconSvg } from '../web.js'
 
 const HEX = /^#[0-9a-f]{6}$/i
 export const toHex = (channels) => `#${channels.map((value) => Math.round(Math.min(255, Math.max(0, value))).toString(16).padStart(2, '0')).join('').toUpperCase()}`
@@ -321,7 +323,13 @@ export const createBookKit = (ctx, book, { theme = {}, width, height, id = 'page
         const chosen = forced ? { colour: c(forced) } : logoPaintOn(brand, ground, { prefer: paint })
         const source = forced ? { ...ctx, brand: { ...brand, logoPolicy: undefined } } : ctx
         const art = lockup(source, { ...logo.options, ...(chosen?.colourway ? { colourway: chosen.colourway } : { colour: c(chosen?.colour ?? ink) }) })
-        add(artOf(`${brand.name} logo`, `<g transform="translate(${n(x)} ${n(y)}) scale(${n(size.scale)}) translate(${n(-logo.pad)} ${n(-logo.pad)})"${opacity != null ? ` opacity="${n(opacity)}"` : ''}>${art.art}</g>`))
+        // A drawing made for this ground may have a shape of its own: it is centred in the place of the first.
+        const pad = art.pad ?? logo.pad
+        const [w, h] = [art.width - 2 * pad, art.height - 2 * pad]
+        const same = Math.abs(w - logo.width) < 0.01 && Math.abs(h - logo.height) < 0.01
+        const scale = same ? size.scale : Math.min(size.width / w, size.height / h)
+        const [dx, dy] = same ? [0, 0] : [(size.width - w * scale) / 2, (size.height - h * scale) / 2]
+        add(artOf(`${brand.name} logo`, `<g transform="translate(${n(x + dx)} ${n(y + dy)}) scale(${n(scale)}) translate(${n(-pad)} ${n(-pad)})"${opacity != null ? ` opacity="${n(opacity)}"` : ''}>${art.art}</g>`))
         return { x, y, ...size, paint: chosen }
       },
       /** The symbol fitted in a box; the whole logo for a brand that has no separate symbol. */
@@ -336,6 +344,42 @@ export const createBookKit = (ctx, book, { theme = {}, width, height, id = 'page
         const tone = forced ? c(forced) : chosen?.colourway ? paintFor(brand, chosen.colourway) : c(chosen?.colour ?? ink)
         add(artOf(`${brand.name} symbol`, `<g transform="translate(${n(x)} ${n(y)}) scale(${n(scale)}) translate(${n(-vx)} ${n(-vy)})"${opacity != null ? ` opacity="${n(opacity)}"` : ''}>${mark(ctx, tone)}</g>`))
         return { x, y, ...size }
+      },
+      /** The proportions of a mark a rule names: a logo, `symbol`, `symbol:<id>` or `app-icon`. */
+      markSize: (named) => {
+        if (!named || named === 'app-icon') return { width: 1, height: 1 }
+        const symbol = named === 'symbol' ? book.symbol : named?.startsWith('symbol:') ? brand.symbols?.[named.slice(7)] : null
+        if (symbol) return { width: symbol.viewBox[2], height: symbol.viewBox[3] }
+        const logo = book.logos.find((entry) => namesLogo(named, entry)) ?? book.logo
+        return { width: logo?.width ?? 1, height: logo?.height ?? 1 }
+      },
+      /** That mark fitted in a box, in a paint that suits the ground, or in `colour`. */
+      mark: (named, box, { colour: forced, ...options } = {}) => {
+        const { width: w, height: h } = kit.markSize(named)
+        const scale = Math.min(box.width / w, box.height / h)
+        const at = { x: box.x + (box.width - w * scale) / 2, y: box.y + (box.height - h * scale) / 2, width: w * scale, height: h * scale, scale }
+        // Rules may stand for artwork the brand does not hold: an empty frame says so.
+        if (!named) {
+          kit.rect(at.x, at.y, at.width, at.height, { stroke: kit.line, dash: '3 3' })
+          if (at.width > 90) kit.para('Artwork supplied separately', at.x + at.width * 0.12, at.y + at.height / 2 - kit.s.label * 1.3, at.width * 0.76, { size: kit.s.label, anchor: 'middle', maxHeight: at.height / 2 })
+          return at
+        }
+        if (named === 'app-icon') {
+          const icon = appIconSvg({ ...ctx, brand: { ...brand, logoPolicy: undefined } })
+          const art = icon.slice(icon.indexOf('</desc>') + 7, icon.lastIndexOf('</svg>'))
+          kit.group({ clip: at, radius: at.width * 0.22 }, (inner) => inner.raw(artOf(`${brand.name} app icon`, `<g transform="translate(${n(at.x)} ${n(at.y)}) scale(${n(at.width / 1024)})">${art}</g>`, true)))
+          return at
+        }
+        if (named?.startsWith('symbol:') && brand.symbols?.[named.slice(7)]) {
+          const id = named.slice(7)
+          const [vx, vy] = brand.symbols[id].viewBox
+          const chosen = forced ? null : logoPaintOn(brand, ground, options)
+          const tone = forced ? c(forced) : chosen?.colourway ? paintFor(brand, chosen.colourway) : c(chosen?.colour ?? ink)
+          add(artOf(brand.symbols[id].name ?? id, `<g transform="translate(${n(at.x)} ${n(at.y)}) scale(${n(scale)}) translate(${n(-vx)} ${n(-vy)})">${mark({ ...ctx, brand: { ...brand, logoPolicy: undefined } }, tone, false, id)}</g>`))
+          return at
+        }
+        if (named === 'symbol') return kit.symbol(at, { colour: forced, ...options })
+        return kit.logo(at, { logo: book.logos.find((entry) => namesLogo(named, entry)) ?? book.logo, colour: forced, ...options })
       },
       /** Another file of the kit ("templates/poster", "patterns/repeat", "icons/x") fitted in a box. */
       nested: (src, box, { width: w, height: h, align = 'center', frame: edge = true } = {}) => {

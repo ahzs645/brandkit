@@ -4,6 +4,7 @@ import { n } from '../../format.js'
 import { MISUSE_SENTENCES, MISUSE_TILE, misuseArt } from '../../misuse.js'
 import { cells } from '../kit.js'
 import { logoGrounds } from '../sections/logo-colour.js'
+import { shareOf } from '../sections/shared.js'
 
 const M = 36
 const W = 1152
@@ -221,11 +222,12 @@ const drawStruck = (k, box, book, { items }) => {
 }
 
 const drawKeepClear = (k, box, book) => {
-  const { ratio, measure } = book.guidance.clearSpace
-  const logos = book.logos.slice(0, 2)
+  const { measure } = book.guidance.clearSpace
+  const logos = book.logos.slice(0, 2).filter((logo) => shareOf(book, logo) != null)
   const share = logos.length > 1 ? [0.36, 0.5] : [0.7]
   let y = box.y
   logos.forEach((logo, index) => {
+    const ratio = shareOf(book, logo)
     const room = { width: box.width * (logos.length > 1 && index === 0 ? 0.5 : 0.96), height: (box.height - 60) * share[index] }
     const scale = Math.min(room.width / (logo.width + 2 * ratio * logo.height), room.height / (logo.height * (1 + 2 * ratio)))
     const [w, h] = [logo.width * scale, logo.height * scale]

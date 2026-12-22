@@ -8,20 +8,20 @@ Heights in screens are 900 px on desktop and 844 px on a phone.
 
 | Added | Where |
 | --- | --- |
-| **Brand rules**: the advice a brand book gives (voice, naming, clear space, minimum sizes, placement, grids, accessibility, legal and more), 24 topics, each optional | `src/engine/guidance.js`, Brand rules section, `brand.guidance` |
-| **Guidebook**: the whole guide as 47 separate sections drawn in any of 16 layouts, for any brand | `src/engine/guidebook/`, Guidebook section, [`docs/guidebook.md`](../../guidebook.md) |
+| **Brand rules**: the advice a brand book gives (voice, naming, clear space, minimum sizes, placement, grids, accessibility, legal and more), 25 topics, each optional | `src/engine/guidance.js`, Brand rules section, `brand.guidance` |
+| **Guidebook**: the whole guide as 49 separate sections drawn in any of 16 layouts, for any brand | `src/engine/guidebook/`, Guidebook section, [`docs/guidebook.md`](../../guidebook.md) |
 | **PowerPoint** export with editable text, shapes, theme and embedded fonts | `document-kit/pptx`, `src/export/guidebook-pptx.js` |
 | **RAL paint values** beside Pantone and CMYK, and **Other subjects**: pages of a brand's own, such as hoardings or sound | `print.ral`, `guidance.more` |
+| **A second drawing for dark grounds**, for a logo or symbol that recolouring cannot serve | `colourways` on `signatures`, `symbol` and `symbols` |
+| **Clear space and smallest size per version**, with sides that may differ | `guidance.clearSpace.items`, `guidance.minimumSizes`, the Logos section and the *Clear space by version* page |
+| **Second marks**, such as an app icon, with their own space, size, grounds, do and don't | `guidance.marks`, the Logos section and the *Second marks* page |
 | Eight more misuse rules a brand can switch on | `src/engine/misuse.js` |
 
 ## Next, in this order
 
-1. **A second artwork per colourway.** A logo whose light and dark versions are different drawings cannot be one signature.
-2. **Clear space and minimum size per logo version**, and a clear space that differs by side.
-3. **A second mark with its own rules**, such as an app icon beside a wordmark.
-4. **Tint steps in the brand's own percentages.**
-5. **Section titles in the brand's own words and spelling** for chapters, as sections already have.
-6. **Overview and Colour on a phone**: fold social profiles, press questions and shades.
+1. **Tint steps in the brand's own percentages.**
+2. **Section titles in the brand's own words and spelling** for chapters, as sections already have.
+3. **A second drawing for typeset wordmarks**, which signatures and symbols already have.
 
 ## App shell
 
@@ -41,9 +41,10 @@ Heights in screens are 900 px on desktop and 844 px on a phone.
 | What got in the way | What changed | Where |
 | --- | --- | --- |
 | No route from the preview to the files. | "All logo files" and "Download the kit" under the stage; Colour and Typography headings link to their sections. | Both |
-| Fleet panel came before what the brand is. | Moved below the story. | Both |
+| A Province of British Columbia fleet panel on the sample brand's Overview, and the same examples in Vehicles and Setup for every brand. | Shown only for the Province. | Both |
 | The tagline repeated the mission when they were the same; five background swatches had no name. | Repeat hidden; swatches named. | Both |
-| Still long on a phone: 6.5 screens before, 6.9 after on northwind. | Proposed: collapse social profiles and press questions. That hides content, so it is an owner decision. | Phone |
+| Still long on a phone: 6.9 screens on northwind. | 4.0 screens. Long lists show their first entries with **Show all**; values and purpose open on a tap; swatches three across. A search still covers every account. | Phone |
+| Overview did not open for a brand of signatures without `logoColours`, and a symbol without a `lockup` read "undefined px wide". | Both fixed; the symbol takes its colourway, and its space and size come from the brand rules. | Both |
 
 ## Logos, Signatures, SubLogos
 
@@ -72,7 +73,7 @@ Heights in screens are 900 px on desktop and 844 px on a phone.
 | Chips and tints had no names; nothing said tints could be copied. | Named, with a line of instruction. | Both |
 | Shade codes 10 px and contrast badges 9.5 px. | 11 px; shade codes 10.5 px on a phone, where five share a row. | Both |
 | Long page. | "On this page" strip. | Both |
-| 12.6 screens on a phone for the largest palette, unchanged. | Proposed: fold shades to one colour at a time. | Phone |
+| 6.1 screens on a phone on northwind, 12.6 for the largest palette. | 3.0 on northwind. A colour shows its hex value and opens for the rest; shades and pairs show one colour at a time. | Phone |
 
 ## Typography
 

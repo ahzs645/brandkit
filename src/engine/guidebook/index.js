@@ -63,7 +63,7 @@ export const guideBook = (ctx, settings = {}) => {
       const given = has && Boolean(section.given(model) || Object.keys(words).length)
       const state = !has ? 'empty' : chosen.hidden?.includes(id) ? 'hidden' : !given && chosen.defaults === false ? 'default-left-out' : 'shown'
       const figures = figuresOf(id)
-      const wanted = [words.figure, layout.figures?.[id]].find((key) => key && figures[key]) ?? Object.keys(section.figures)[0]
+      const wanted = [words.figure, layout.figures?.[id]].find((key) => key && figures[key] && (section.suits?.(model, figures[key]) ?? true)) ?? Object.keys(section.figures)[0]
       status.push({ id, chapter: chapter.id, label: section.label, state, given, figure: wanted })
       if (state !== 'shown') continue
       kept.push({

@@ -4,6 +4,7 @@ import { colour, colourName, isDark } from '../../engine/brand.js'
 import { hasMisuse, misuseExamples, placementExamples } from '../../engine/misuse.js'
 import { grade, ratioLabel } from '../colours.js'
 import { Downloads, PageNav, Segmented, SvgImage } from '../ui.jsx'
+import { hasMarks, LogoRules, SecondMarks } from './LogoRules.jsx'
 import { SignatureLogos } from './Signatures.jsx'
 import '../logo-guidance.css'
 
@@ -124,13 +125,14 @@ export const Logos = ({ brand, fonts, source, openManual, initialLogo }) => {
   }, [initialLogo])
   // What follows the logos themselves, for the list of parts at the top.
   const rest = useMemo(() => [
+    hasMarks(brand) && { id: 'logo-marks', label: 'Second marks' },
     brand.icons?.items?.length > 0 && { id: 'logo-icons', label: 'Icons' },
     placementsOf(brand, 'top-left').length > 0 && { id: 'logo-use', label: 'How to use' },
     misuseOf(brand).length > 0 && { id: 'logo-misuse', label: 'How not to use' }
   ].filter(Boolean), [brand])
-  if (!brand.families?.length) return <SignatureLogos brand={brand} fonts={fonts} openManual={openManual} parts={rest} after={<><SupportingAssets brand={brand} /><HowToUse brand={brand} /><HowNotToUse brand={brand} /></>} />
+  if (!brand.families?.length) return <SignatureLogos brand={brand} fonts={fonts} openManual={openManual} parts={rest} after={<><SecondMarks brand={brand} fonts={fonts} /><SupportingAssets brand={brand} /><HowToUse brand={brand} /><HowNotToUse brand={brand} /></>} />
   const ctx = { brand }
-  const colours = brand.logoColours.filter((key) => key !== 'currentColor')
+  const colours = (brand.logoColours ?? ['black']).filter((key) => key !== 'currentColor')
   return (
     <div className="view">
       <PageNav items={[...brand.families.map((entry) => ({ id: `logo-family-${entry.id}`, label: entry.label ?? entry.id })), { id: 'logo-symbols', label: 'Symbol' }, ...rest]} />
@@ -140,6 +142,7 @@ export const Logos = ({ brand, fonts, source, openManual, initialLogo }) => {
           {[...LAYOUTS, ...(entry.stackedWordmark ? ['wordmark-stacked'] : [])].map((layout) => (
             <div key={layout} id={'logo-'+entry.id+'/'+layout} className="asset-row">
               <h3>{layout.replaceAll('-', ' ')}</h3>
+              <LogoRules brand={brand} logo={{ key: `${entry.id}-${layout}`, layout }} />
               <div className="asset-grid logo-grid">
                 {colours.map((key) => (
                   <Card key={key} title={colourName(brand, key)} detail={colour(brand, key).toUpperCase()} name={`${entry.id}-${layout}-${key}`} ground={groundFor(brand, key)}
@@ -152,6 +155,7 @@ export const Logos = ({ brand, fonts, source, openManual, initialLogo }) => {
       ))}
       <section id="logo-symbols" className="panel panel--anchor">
         <h2 id="logo-symbol">Symbol</h2>
+        <LogoRules brand={brand} logo={{ key: 'symbol' }} />
         <div className="asset-grid logo-grid">
           {colours.map((key) => (
             <Card key={key} title={colourName(brand, key)} detail={colour(brand, key).toUpperCase()} name={`${brand.id}-symbol-${key}`} ground={groundFor(brand, key)} width={1024} make={() => symbolDocument(ctx, { colourKey: key })} />
@@ -159,6 +163,7 @@ export const Logos = ({ brand, fonts, source, openManual, initialLogo }) => {
           {(brand.symbol.microRadius != null || brand.symbol.microPaths) && <Card title="Micro" name={`${brand.id}-symbol-micro`} ground="#fff" width={256} make={() => symbolDocument(ctx, { micro: true })} />}
         </div>
       </section>
+      <SecondMarks brand={brand} fonts={fonts} />
       <SupportingAssets brand={brand} />
       <HowToUse brand={brand} />
       <HowNotToUse brand={brand} />

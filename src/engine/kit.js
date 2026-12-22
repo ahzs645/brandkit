@@ -91,6 +91,8 @@ export const planKit = (brand, { rasters = true, pdfs = true, assets = true, off
       const stem = `${logo.key}-${paint.id}`
       const make = (ctx) => logoDocument(ctx, { ...logo, colourKey: paint.colour, colour: paint.colour === 'currentColor' || logo.signature ? paint.colour : undefined, colourway: paint.colourway })
       svgEntry(`logos/outlined/${stem}.svg`, make, { departmental })
+      // An inherited colour does not say what is behind it, so a logo drawn twice has both drawings.
+      if (paint.colour === 'currentColor' && brand.signatures?.find((entry) => entry.id === logo.signature)?.colourways?.reverse) svgEntry(`logos/outlined/${stem}-on-dark.svg`, (ctx) => logoDocument(ctx, { ...logo, colour: 'currentColor', ground: 'dark' }), { departmental })
       if (!paint.raster) continue
       if (rasters) for (const width of logoWidths ?? (logo.layout === 'stacked' || logo.layout?.startsWith('wordmark') ? [1024] : [1024, 2048])) add({ path: `logos/png/${stem}-${width}.png`, kind: 'png', width, svg: make, departmental })
       if (pdfs) add({ path: `logos/pdf/${stem}.pdf`, kind: 'pdf', pages: (ctx) => [pageOf(make(ctx))], departmental })
@@ -158,7 +160,10 @@ export const planKit = (brand, { rasters = true, pdfs = true, assets = true, off
 
   // Symbol, and any further symbols (BC Hydro's Gas Operations flame).
   if (brand.logoPolicy?.standaloneSymbol !== false) {
-  for (const key of logoColours) svgEntry(`symbol/${id}-symbol-${colourKey(key)}.svg`, (ctx) => symbolDocument(ctx, { colourKey: key }))
+  for (const key of logoColours) {
+    svgEntry(`symbol/${id}-symbol-${colourKey(key)}.svg`, (ctx) => symbolDocument(ctx, { colourKey: key }))
+    if (key === 'currentColor' && brand.symbol.colourways?.reverse) svgEntry(`symbol/${id}-symbol-currentcolor-on-dark.svg`, (ctx) => symbolDocument(ctx, { colourKey: key, ground: 'dark' }))
+  }
   for (const symbolId of Object.keys(brand.symbols ?? {})) {
     for (const paint of paintOptions(brand).filter((entry) => entry.colourway)) {
       svgEntry(`symbol/${id}-symbol-${symbolId}-${paint.id}.svg`, (ctx) => symbolDocument(ctx, { symbolId, colourway: paint.colourway }), { furtherSymbol: symbolId })

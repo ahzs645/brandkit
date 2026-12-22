@@ -3,7 +3,7 @@
 // the brand is are flooded; pages that show white sheets turn grey; the rest stay on the page colour.
 import { MISUSE_SENTENCES, MISUSE_TILE, misuseArt } from '../../misuse.js'
 import { cells } from '../kit.js'
-import { colourSpecs, cornerOf } from '../sections/shared.js'
+import { colourSpecs, cornerOf, roomIn } from '../sections/shared.js'
 import { logoGrounds } from '../sections/logo-colour.js'
 
 const W = 1280
@@ -102,17 +102,15 @@ const own = {
   },
   logo: {
     'index-rail-framed': { label: 'In two hairline frames', draw: (k, box, book) => {
-      const { ratio } = book.guidance.clearSpace
-      const { logo } = book
-      const scale = Math.min(box.width * 0.78 / (logo.width + 2 * ratio * logo.height), box.height * 0.66 / (logo.height * (1 + 2 * ratio)))
-      const [w, h] = [logo.width * scale, logo.height * scale]
-      const m = h * ratio
-      const at = { x: box.x + (box.width - w) / 2, y: box.y + m, width: w, height: h }
-      k.rect(at.x - m, box.y, w + 2 * m, h + 2 * m, hair(k))
+      const room = book.guidance.clearSpace
+      const { inner: at, outer } = roomIn({ x: box.x + box.width * 0.11, y: box.y, width: box.width * 0.78, height: box.height * 0.66 }, book.logo, room, { valign: 'top' })
+      const { width: w, height: h } = at
+      const m = h * room.top
+      k.rect(outer.x, outer.y, outer.width, outer.height, hair(k))
       k.rect(at.x, at.y, w, h, hair(k))
       k.logo(at)
       const x = at.x + w / 2
-      const label = `${Math.round(ratio * 100)}% of height`
+      const label = `${Math.round(room.top * 100)}% of height`
       const gap = m > 46 ? 11 : 0
       if (gap) k.text(label, x, box.y + m / 2 + 4, { size: k.s.small, anchor: 'middle' })
       else k.text(label, x + 12, box.y + m / 2 + 4, { size: k.s.small })
@@ -145,7 +143,7 @@ const own = {
     } }
   },
   'clear-space': {
-    'index-rail-margin': { label: 'Frame and margin', draw: (k, box, book, more) => own.logo['index-rail-framed'].draw(k, box, book, more) }
+    'index-rail-margin': { label: 'Frame and margin', sides: true, draw: (k, box, book, more) => own.logo['index-rail-framed'].draw(k, box, book, more) }
   },
   'minimum-size': {
     'index-rail-smallest': { label: 'Between two rules, at true size', capacity: 5, draw: (k, box, book, { items }) => {

@@ -71,8 +71,9 @@ sensible default. `GUIDANCE_TOPICS` in `src/engine/guidance.js` lists each topic
 | `strategy` | `vision`, `positioning`, `idea`, `personality` [{title, text}] |
 | `voice` | `summary`, `principles` [{title, text, do[], dont[]}], `messages[]`, `use[]`, `avoid[]` |
 | `naming` | `text`, `do[]`, `dont[]` |
-| `clearSpace` | `text`, `ratio` (share of the logo's height), `measure` (in words) |
+| `clearSpace` | `text`, `ratio` (share of the logo's height), `measure` (in words), `items` [{logo, ratio, top, right, bottom, left, measure, text}]: the versions whose space differs. A side left out takes `ratio`, and `ratio` left out takes the general one |
 | `minimumSizes` | `text`, `items` [{label, logo, mm, px, by: width or height}]; `logo` is a signature id, layout or `symbol` |
+| `marks` | `text`, `items` [{title, logo, text, ratio, top, right, bottom, left, measure, mm, px, by, colour, grounds[], do[], dont[]}]: a mark with rules of its own. `logo` is a logo, `symbol`, `symbol:<id>` or `app-icon`; leave it out when the brand does not hold the artwork |
 | `placement` | `text`, `positions[]` (`top-left`, `top-right`, `bottom-left`, `bottom-right`, `top-center`, `bottom-center`, `center`) |
 | `partners` | `text`, `separator` (`rule`, `times`, `plus`, `space`), `names[]`, `rules[]` |
 | `files` | `text`, `items` [{label, use, formats[], logo, paint}] |
@@ -104,6 +105,7 @@ export default {
   text: (book) => ['…'],     // paragraphs
   notes: (book) => ['…'],    // optional small print
   items: (book) => […],      // optional: what is shared out over pages
+  suits: (book, figure) => …, // optional: can this drawing show this brand? If not, the section's first is used
   figures: { rules: { label: 'Do and don’t', capacity: 6, draw: (k, box, book, { items }) => … } }
 }
 ```

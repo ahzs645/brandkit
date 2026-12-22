@@ -1,4 +1,5 @@
 // Drawings more than one section uses.
+import { clearSpaceOf } from '../../guidance.js'
 
 /** Two columns of rules, ticked and crossed. */
 export const drawRules = (k, box, rules, { labels = ['Do', 'Don’t'] } = {}) => {
@@ -40,3 +41,48 @@ export const colourSpecs = (entry) => [['Hex', entry.hex], ['RGB', entry.rgb], [
 
 /** A don't in a list that also holds advice: marked, unless its own words already say so. */
 export const avoid = (line) => /^(do not|don[’']t|never|avoid|no)\b/i.test(line) ? line : `**Don’t:** ${line}`
+
+/**
+ * A logo and its clear space, fitted in `box` together and centred: `{ inner, outer }`. `room` is
+ * { top, right, bottom, left } as shares of the logo's height.
+ */
+export const roomIn = (box, shape, room, { align = 'center', valign = 'middle' } = {}) => {
+  const across = shape.width + (room.left + room.right) * shape.height
+  const down = shape.height * (1 + room.top + room.bottom)
+  const scale = Math.min(box.width / across, box.height / down)
+  const [width, height] = [across * scale, down * scale]
+  const outer = { x: align === 'start' ? box.x : box.x + (box.width - width) / 2, y: valign === 'top' ? box.y : box.y + (box.height - height) / 2, width, height }
+  const h = shape.height * scale
+  return { outer, inner: { x: outer.x + room.left * h, y: outer.y + room.top * h, width: shape.width * scale, height: h } }
+}
+
+/** The tinted margin round a logo's place, its two outlines, and x on each side (or the share, where sides differ). */
+export const drawRoom = (k, { inner, outer }, room) => {
+  const tint = k.mix(k.accent, k.ground, 0.86)
+  k.rect(outer.x, outer.y, outer.width, outer.height, { fill: tint })
+  k.rect(inner.x, inner.y, inner.width, inner.height, { fill: k.ground })
+  k.rect(outer.x, outer.y, outer.width, outer.height, { stroke: k.accent, dash: '6 5' })
+  k.rect(inner.x, inner.y, inner.width, inner.height, { stroke: k.accent, width: 0.8 })
+  const size = k.s.label * 1.1
+  const [cx, cy] = [inner.x + inner.width / 2, inner.y + inner.height / 2]
+  const right = inner.x + inner.width
+  const bottom = inner.y + inner.height
+  for (const [side, x, y, across, down] of [
+    ['top', cx, (outer.y + inner.y) / 2, inner.width, inner.y - outer.y], ['bottom', cx, (bottom + outer.y + outer.height) / 2, inner.width, outer.y + outer.height - bottom],
+    ['left', (outer.x + inner.x) / 2, cy, inner.x - outer.x, inner.height], ['right', (right + outer.x + outer.width) / 2, cy, outer.x + outer.width - right, inner.height]
+  ]) {
+    const label = room.uniform ? 'x' : `${Math.round(room[side] * 100)}%`
+    if (down > size * 1.45 && across > k.measure(label, { font: 'strong', size }) + 4) k.on(tint).text(label, x, y + size * 0.3, { size, font: 'strong', anchor: 'middle' })
+  }
+}
+
+/**
+ * The share of its height one logo keeps free on every side, for a page that draws two versions by one
+ * measure. Null when the version is measured by something else: it has a page of its own.
+ */
+export const shareOf = (book, logo) => {
+  const { ratio, measure } = book.guidance.clearSpace
+  if (logo === book.logo) return ratio
+  const own = clearSpaceOf(book.guidance, logo)
+  return own.uniform && own.measure === measure ? own.top : null
+}

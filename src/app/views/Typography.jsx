@@ -4,10 +4,11 @@
 
 import { useEffect, useState } from 'react'
 import { aboutOf, typeScale, typeScaleCss, weightLadder } from '../../engine/guidelines.js'
+import { useShort } from '../ui.jsx'
 import '../guidelines.css'
 
 /** Every supplied brand face, including specialist type and its original font download. */
-export const Typography = ({ brand, source }) => {
+export const Typography = ({ brand, source, summary = false }) => {
   const [sample, setSample] = useState('')
   const seen = new Set()
   const faces = Object.entries(brand.fonts ?? {}).filter(([, face]) => {
@@ -19,9 +20,10 @@ export const Typography = ({ brand, source }) => {
     seen.add(id)
     return true
   })
+  const [shown, more] = useShort(faces, 2, 'faces', { whole: !summary })
   return <div className="specimens">
     <label className="field"><span className="visually-hidden">Try the brand’s fonts</span><input type="text" value={sample} placeholder="Type a sample to see it in every face…" onChange={(event) => setSample(event.target.value)} /></label>
-    {faces.map(([role, face]) => <div key={role} className="specimen" data-font-role={role}>
+    {shown.map(([role, face]) => <div key={role} className="specimen" data-font-role={role}>
       <span className="eyebrow">{role.replace(/([a-z])([A-Z])/g, '$1 $2')} · {face.label ?? `${face.family} ${face.weight ?? 400}`}</span>
       <p style={{ fontFamily: face.stack ?? face.family, fontWeight: face.weight, fontStyle: face.style, fontSize: ['display', 'hand'].includes(role) ? 36 : 20 }}>
         {sample || face.sample || brand.copy?.tagline || brand.name}
@@ -32,6 +34,7 @@ export const Typography = ({ brand, source }) => {
         {face.usage && <span className="muted">{face.usage}</span>}
       </div>
     </div>)}
+    {more}
   </div>
 }
 

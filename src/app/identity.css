@@ -94,9 +94,10 @@
 @media (max-width: 600px) {
   /* One colour a row: the swatch beside its values, each value on one line under a thumb. */
   .colour-cards { grid-template-columns: minmax(0, 1fr); gap: 10px; }
-  .colour-card, .colour-card:has(.colour-card__note) { grid-template: auto 1fr / 116px minmax(0, 1fr); }
+  .colour-card, .colour-card:has(.colour-card__note) { grid-template: auto 1fr / 116px minmax(0, 1fr) auto; }
   .colour-card__fill { grid-row: 1 / -1; align-content: start; min-height: 0; padding: 12px; overflow-wrap: anywhere; }
-  .colour-card__note { grid-column: 2; }
+  .colour-card__note { grid-column: 2 / -1; }
+  .colour-card__more { grid-column: 3; align-self: start; min-height: 44px; }
   .colour-card dl { grid-column: 2; align-content: start; gap: 0; padding: 4px 12px; }
   .shades__steps { gap: 3px; }
   .shade { padding: 6px 4px; }
@@ -106,7 +107,7 @@
 /* A value is copied whole, so it is read whole: cards wide enough for the longest. */
 .copyable { white-space: nowrap; }
 @media (min-width: 601px) and (max-width: 900px) { .colour-cards { grid-template-columns: repeat(auto-fill, minmax(176px, 1fr)); } }
-@media (max-width: 360px) { .colour-card, .colour-card:has(.colour-card__note) { grid-template-columns: 84px minmax(0, 1fr); } .colour-card__fill { padding: 10px; } }
+@media (max-width: 360px) { .colour-card, .colour-card:has(.colour-card__note) { grid-template-columns: 84px minmax(0, 1fr) auto; } .colour-card__fill { padding: 10px; } }
 @media (pointer: coarse) { .copyable { min-height: 36px; } }
 
 /* --- Typography ----------------------------------------------------------------------------------- */

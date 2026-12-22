@@ -4,6 +4,7 @@ import appIcon from './app-icon.js'
 import applications from './applications.js'
 import characters from './characters.js'
 import checklist from './checklist.js'
+import clearSpaceVersions from './clear-space-versions.js'
 import clearSpace from './clear-space.js'
 import construction from './construction.js'
 import contact from './contact.js'
@@ -22,6 +23,7 @@ import introduction from './introduction.js'
 import legal from './legal.js'
 import logoColour from './logo-colour.js'
 import logo from './logo.js'
+import marks from './marks.js'
 import messages from './messages.js'
 import minimumSize from './minimum-size.js'
 import misuse from './misuse.js'
@@ -47,5 +49,5 @@ import voice from './voice.js'
 import weights from './weights.js'
 import words from './words.js'
 
-const ALL = [accessibility, appIcon, applications, characters, checklist, clearSpace, construction, contact, contrast, decision, device, faq, files, grid, hierarchy, icons, illustration, imageRules, inUse, introduction, legal, logoColour, logo, messages, minimumSize, misuse, more, motion, naming, pairs, palette, partners, personality, photography, placement, products, proportions, shades, strategy, symbol, typeUse, typefaces, values, versions, voice, weights, words]
+const ALL = [accessibility, appIcon, applications, characters, checklist, clearSpace, clearSpaceVersions, construction, contact, contrast, decision, device, faq, files, grid, hierarchy, icons, illustration, imageRules, inUse, introduction, legal, logoColour, logo, marks, messages, minimumSize, misuse, more, motion, naming, pairs, palette, partners, personality, photography, placement, products, proportions, shades, strategy, symbol, typeUse, typefaces, values, versions, voice, weights, words]
 export const SECTIONS = Object.fromEntries(ALL.map((section) => [section.id, section]))

@@ -6,7 +6,7 @@
 
 import { colour as resolveColour, family as findFamily, fill } from './brand.js'
 import { attrs, escape, n } from './format.js'
-import { paintFor, paintMarkup, signatureLockup } from './signatures.js'
+import { inheritedOn, paintFor, paintMarkup, signatureLockup, symbolFor } from './signatures.js'
 import { assertLogoPaint } from './identity.js'
 
 const symbolViewBox = (brand) => {
@@ -23,7 +23,8 @@ const symbolViewBox = (brand) => {
  */
 export const mark = ({ brand }, colour = 'currentColor', micro = false, symbolId) => {
   if (brand.logoPolicy?.standaloneSymbol === false) throw new Error(`${brand.name} artwork must use the complete-logo placement, not a symbol or motif.`)
-  const symbol = (symbolId && brand.symbols?.[symbolId]) || brand.symbol
+  // A plain colour is light or dark, which may choose between two drawings.
+  const { symbol, place } = symbolFor((symbolId && brand.symbols?.[symbolId]) || brand.symbol, typeof colour === 'function' ? colour : paintFor(brand, colour))
   const size = micro ? 'micro' : 'standard'
   // A colourway's paint function colours a layered symbol part by part ({upper}, {lower}…);
   // a plain colour paints all of it.
@@ -41,7 +42,7 @@ export const mark = ({ brand }, colour = 'currentColor', micro = false, symbolId
   } else {
     inner = paintMarkup((micro && symbol.microMarkup) || symbol.markup, paint)
   }
-  return `<g data-brand-symbol="${escape(symbol.name ?? 'symbol')}" data-size="${size}" fill="${groupFill}">${inner}</g>`
+  return `<g data-brand-symbol="${escape(symbol.name ?? 'symbol')}" data-size="${size}" fill="${groupFill}">${place ? `<g transform="${place}">${inner}</g>` : inner}</g>`
 }
 
 const wordmarkPart = ({ brand, fonts }, part, colour, subtextColour) => {
@@ -92,7 +93,7 @@ export const LAYOUTS = ['horizontal', 'stacked', 'wordmark', 'wordmark-stacked',
  * A complete lockup: `{ width, height, art }`, where `art` is drawn in a canvas of that size with
  * the brand's `lockup.canvasPadding` on every side.
  */
-export const lockup = (ctx, { family: familyId, layout = 'horizontal', mode = 'outlined', colour: given, wordmarkColour, subtextColour, showWordmark = true, signature, colourway } = {}) => {
+export const lockup = (ctx, { family: familyId, layout = 'horizontal', mode = 'outlined', colour: given, wordmarkColour, subtextColour, showWordmark = true, signature, colourway, ground } = {}) => {
   const { brand } = ctx
   assertLogoPaint(brand, { colour: given, colourway })
   if (wordmarkColour != null) assertLogoPaint(brand, { colour: wordmarkColour })
@@ -103,7 +104,7 @@ export const lockup = (ctx, { family: familyId, layout = 'horizontal', mode = 'o
   if (signature || (!brand.families?.length && brand.signatures?.length)) {
     // A signature is named explicitly; a fixed-wordmark layout name ('horizontal') is not one.
     const id = signature ?? brand.signatures[0].id
-    return signatureLockup(ctx, { signature: id, colourway, colour: colourway ? undefined : given })
+    return signatureLockup(ctx, { signature: id, colourway, colour: colourway ? undefined : given, ground })
   }
   const colour = given ?? 'currentColor'
   const lettering = wordmarkColour ?? colour
@@ -221,12 +222,12 @@ export const signatureDocument = (ctx, { signature, colourway, values, title }) 
 }
 
 /** A whole logo file: lockup on a transparent canvas. */
-export const logoDocument = (ctx, { family, layout, mode = 'outlined', colour, colourKey, wordmarkColour, subtextColour, showWordmark, signature, colourway, values }) => {
+export const logoDocument = (ctx, { family, layout, mode = 'outlined', colour, colourKey, wordmarkColour, subtextColour, showWordmark, signature, colourway, values, ground }) => {
   const { brand } = ctx
   if (signature) {
     const entry = brand.signatures.find((item) => item.id === signature)
-    const { width, height, art } = lockup({ ...ctx, values: values ?? ctx.values }, { signature, colourway, colour })
-    return svgDocument(ctx, width, height, art, `${brand.name} / ${entry?.label ?? signature} / ${colourway ?? (colour === 'currentColor' ? 'currentcolor' : colour)}`)
+    const { width, height, art } = lockup({ ...ctx, values: values ?? ctx.values }, { signature, colourway, colour, ground })
+    return svgDocument(ctx, width, height, art, `${brand.name} / ${entry?.label ?? signature} / ${colourway ?? (colour === 'currentColor' ? 'currentcolor' : colour)}${ground ? ` on ${ground}` : ''}`)
   }
   const resolved = colour ?? resolveColour(brand, colourKey)
   const { width, height, art } = lockup(ctx, { family, layout, mode, colour: resolved,
@@ -241,7 +242,7 @@ export const logoDocument = (ctx, { family, layout, mode = 'outlined', colour, c
 
 const COUNT_WORDS = ['No', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten', 'Eleven', 'Twelve']
 
-export const symbolDocument = (ctx, { colourKey, micro = false, master = false, symbolId, colourway }) => {
+export const symbolDocument = (ctx, { colourKey, micro = false, master = false, symbolId, colourway, ground }) => {
   const { brand } = ctx
   if (brand.logoPolicy?.standaloneSymbol === false) throw new Error(`${brand.name} uses the complete supplied logo; standalone symbol exports are disabled.`)
   if (symbolId) {
@@ -255,7 +256,8 @@ export const symbolDocument = (ctx, { colourKey, micro = false, master = false, 
   const { width, height } = symbolViewBox(brand)
   // A symbol drawn as markup with {role} placeholders (a two-colour mark) takes a colourway's colours.
   if (colourway && !colourKey) return svgDocument(ctx, width, height, mark(ctx, paintFor(brand, colourway), micro), `${brand.name} / ${symbol.title ?? 'symbol'} / ${colourway}`)
-  const art = mark(ctx, colourKey ? (colourKey === 'currentColor' ? 'currentColor' : resolveColour(brand, colourKey)) : 'currentColor', micro)
+  const inherited = !colourKey || colourKey === 'currentColor'
+  const art = mark(ctx, !inherited ? resolveColour(brand, colourKey) : ground ? inheritedOn(ground) : 'currentColor', micro)
   if (micro) return svgDocument(ctx, width, height, art, `${brand.name} / micro symbol`, { desc: symbol.microDescription })
   if (master) {
     const count = COUNT_WORDS[symbol.centres?.length] ?? String(symbol.centres?.length)
@@ -266,5 +268,5 @@ export const symbolDocument = (ctx, { colourKey, micro = false, master = false, 
     return svgDocument(ctx, width, height, art, `${brand.name} / ${symbol.masterTitle ?? 'symbol master'}`, { desc })
   }
   const key = colourKey === 'currentColor' ? 'currentcolor' : colourKey
-  return svgDocument(ctx, width, height, art, `${brand.name} / ${symbol.title ?? 'symbol'} / ${key}`)
+  return svgDocument(ctx, width, height, art, `${brand.name} / ${symbol.title ?? 'symbol'} / ${key}${ground ? ` on ${ground}` : ''}`)
 }

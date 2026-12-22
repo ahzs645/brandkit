@@ -701,7 +701,7 @@ export const App = () => {
           <Suspense fallback={<p className="muted">Loading…</p>}>
             {!SELF_TITLED.includes(view) && <h1 className="visually-hidden">{brand.name}: {title}</h1>}
             {view === 'overview' && <Overview key={brand.id} brand={brand} base={base} fonts={fonts} source={source} revision={activeRevision} onRevision={chooseRevision} openManual={openManual} go={go}
-              openFleet={!SHARED && available.has('vehicles') && (hasProvinceFleet(brand) || brand.id==='northwind') ? () => inspect(pickupExample) : null} />}
+              openFleet={!SHARED && available.has('vehicles') && hasProvinceFleet(brand) ? () => inspect(pickupExample) : null} />}
             {view === 'revisions' && <Revisions key={brand.id} base={base} fonts={fonts} active={activeRevision} onRevision={chooseRevision} />}
             {view === 'colour' && <Colour brand={brand} />}
             {view === 'typography' && <TypographyView key={brand.id} brand={brand} source={source} />}

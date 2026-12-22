@@ -1,6 +1,6 @@
 import { useDeferredValue, useEffect, useMemo, useState } from 'react'
 import { colour, colourName } from '../../engine/brand.js'
-import { GUIDANCE_TOPICS, guidanceOf, guidanceProblems } from '../../engine/guidance.js'
+import { GUIDANCE_TOPICS, guidanceOf, guidanceProblems, markOptions } from '../../engine/guidance.js'
 import { SECTION_IDS, guideBook } from '../../engine/guidebook/index.js'
 import { bookOf } from '../../engine/guidebook/model.js'
 import { useShared } from '../share.jsx'
@@ -9,9 +9,9 @@ import { LazyPage } from './GuidebookPages.jsx'
 import './guidebook.css'
 
 // The guidebook section that shows each topic, for its preview.
-const SHOWN_IN = { strategy: 'strategy', voice: 'voice', naming: 'naming', clearSpace: 'clear-space', minimumSizes: 'minimum-size', placement: 'placement', partners: 'partners', files: 'files', palette: 'palette', proportions: 'proportions', pairs: 'pairs', type: 'hierarchy', grids: 'grid', device: 'device', icons: 'icons', illustration: 'illustration', photography: 'photography', motion: 'motion', accessibility: 'accessibility', decision: 'decision', faq: 'faq', checklist: 'checklist', more: 'more', legal: 'legal' }
-const PLURAL = { voice: ['voice', 'messages', 'words'], type: ['hierarchy', 'type-use'], strategy: ['strategy', 'personality'] }
-const LABELS = { text: 'Introduction', do: 'Do', dont: 'Don’t', use: 'Words we use', avoid: 'Words we avoid', items: 'Entries', yes: 'If yes', no: 'If no', mm: 'Print, mm', px: 'Screen, px', by: 'Measured by', caps: 'All capitals', line: 'Line height', ratio: 'Space, as a share of the logo’s height (0.25 is a quarter)', measure: 'The same space in words' }
+const SHOWN_IN = { strategy: 'strategy', voice: 'voice', naming: 'naming', clearSpace: 'clear-space', minimumSizes: 'minimum-size', marks: 'marks', placement: 'placement', partners: 'partners', files: 'files', palette: 'palette', proportions: 'proportions', pairs: 'pairs', type: 'hierarchy', grids: 'grid', device: 'device', icons: 'icons', illustration: 'illustration', photography: 'photography', motion: 'motion', accessibility: 'accessibility', decision: 'decision', faq: 'faq', checklist: 'checklist', more: 'more', legal: 'legal' }
+const PLURAL = { clearSpace: ['clear-space', 'clear-space-versions'], voice: ['voice', 'messages', 'words'], type: ['hierarchy', 'type-use'], strategy: ['strategy', 'personality'] }
+const LABELS = { text: 'Introduction', do: 'Do', dont: 'Don’t', use: 'Words we use', avoid: 'Words we avoid', items: 'Entries', yes: 'If yes', no: 'If no', mm: 'Print, mm', px: 'Screen, px', by: 'Measured by', caps: 'All capitals', ratio: 'Every side', measure: 'In words', grounds: 'Goes on', line: 'Line height', ratio: 'Space, as a share of the logo’s height (0.25 is a quarter)', measure: 'The same space in words' }
 // Inside an entry the same keys mean something narrower.
 const IN_ENTRY = { text: 'Text', use: 'Use for' }
 const labelOf = (key) => LABELS[key] ?? key.replace(/^\w/, (letter) => letter.toUpperCase())
@@ -53,13 +53,13 @@ const plain = (values) => values.map((value) => ({ value, label: labelOf(value.r
 const Column = ({ column: [key, kind, details], value, onChange, choices, label = IN_ENTRY[key] ?? labelOf(key) }) => {
   if (kind === 'flag') return <label className="field"><span className="field__label">{label}</span><input type="checkbox" checked={Boolean(value)} onChange={(event) => onChange(event.target.checked || null)} /></label>
   if (kind === 'colours') return <Picks label={label} options={choices.colours} value={[value ?? []].flat()} onChange={onChange} />
-  if (['choice', 'colour', 'font', 'logo'].includes(kind)) {
-    const options = { choice: () => plain(details), colour: () => choices.colours, font: () => choices.fonts, logo: () => choices.logos }[kind]()
+  if (['choice', 'colour', 'font', 'logo', 'mark'].includes(kind)) {
+    const options = { choice: () => plain(details), colour: () => choices.colours, font: () => choices.fonts, logo: () => choices.logos, mark: () => choices.marks }[kind]()
     return <Field label={label}><Select value={value ?? ''} onChange={onChange} options={[{ value: '', label: 'Not set' }, ...options]} /></Field>
   }
   const wide = kind === 'long' || kind === 'lines'
   return <div data-wide={wide || undefined}><Field label={label}>
-    {kind === 'number' ? <Numeric value={value} onChange={onChange} />
+    {['number', 'share'].includes(kind) ? <Numeric value={value} onChange={onChange} />
       : kind === 'lines' ? <Lines value={value} onChange={onChange} />
         : kind === 'list' ? <Lines separator="," value={value} onChange={onChange} />
           : kind === 'long' ? <textarea rows={2} value={value ?? ''} onChange={(event) => onChange(event.target.value)} />
@@ -73,6 +73,7 @@ const Items = ({ label, columns, value = [], onChange, choices }) => {
   const swap = (from, to) => { const next = [...items]; [next[from], next[to]] = [next[to], next[from]]; onChange(next) }
   return <fieldset className="rule-items">
     <legend className="field__label">{label}</legend>
+    {columns.some(([, kind]) => kind === 'share') && <p className="muted">Clear space is a share of the mark’s height: 0.5 is half. Fill in a side only where it differs.</p>}
     {items.map((entry, index) => <div key={index} className="rule-item" role="group" aria-label={`${label} ${index + 1}`}>
       {columns.map((column) => <Column key={column[0]} column={column} value={entry[column[0]]} choices={choices} onChange={(next) => onChange(items.map((item, at) => (at === index ? put(item, column[0], next) : item)))} />)}
       <div className="rule-item__actions">
@@ -129,7 +130,8 @@ const TopicEditor = ({ topic, brand, fonts, onSave, onClose }) => {
     return {
       colours: Object.keys(brand.colours).map((key) => ({ value: key, label: colourName(brand, key), hex: colour(brand, key) })),
       fonts: Object.entries(brand.fonts ?? {}).map(([key, font]) => ({ value: key, label: font.label ?? `${font.family ?? key} ${font.weight ?? ''}` })),
-      logos: [...book.logos.map((logo) => ({ value: logo.options.signature ?? logo.key, label: logo.label })), ...(book.symbol ? [{ value: 'symbol', label: 'Symbol' }] : [])]
+      logos: [...book.logos.map((logo) => ({ value: logo.options.signature ?? logo.key, label: logo.label })), ...(book.symbol ? [{ value: 'symbol', label: 'Symbol' }] : [])],
+      marks: markOptions(brand)
     }
   }, [brand, fonts])
   // Standard advice as a first draft, for the topics that have some.

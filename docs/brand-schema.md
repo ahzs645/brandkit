@@ -150,6 +150,10 @@ A symbol is one of:
   paints every role, and a brand with `colourways` also gets the symbol in each colourway
   (`symbol/<id>-symbol-<colourway>.svg`, PNG and PDF); a guide `symbol` element takes `colourway`.
 
+A mark that has to be drawn again for dark grounds (a face that is open on paper and filled on a
+dark colour, say) holds its other drawings under `colourways`, as a signature does (see
+[A second drawing](#a-second-drawing-for-dark-grounds)). The same goes for each of `symbols`.
+
 ## Wordmark
 
 ```json
@@ -211,6 +215,25 @@ picks the one used when none is named; a colourway's `ground` is the background 
 A template `logo`'s `colourway` must be one of these (validation says so); a name the brand does
 not define, such as another brand's `positive`, is drawn in the default colourway rather than in
 an invalid colour.
+
+### A second drawing for dark grounds
+
+Recolouring is not always enough: some logos are drawn twice. A signature, `symbol` or any of
+`symbols` takes its other drawings under `colourways`, each named for a colourway of the brand, or
+`reverse` for every dark ground without one of its own:
+
+```json
+"symbol": { "viewBox": [0, 0, 100, 100], "markup": "…", "colourways": { "reverse": { "markup": "…", "viewBox": [0, 0, 96, 100] } } },
+"signatures": [{ "id": "main", "elements": [ … ], "colourways": { "reverse": { "elements": [ … ], "padding": 0 } } }]
+```
+
+A signature's drawing needs `elements` and may set `padding` and `metrics`; a symbol's needs
+`centres`, `paths` or `markup`. A symbol drawing with a `viewBox` of its own is fitted and centred
+in the first one's box, so nothing that measures the symbol changes. A ground is dark when the
+colourway's `ground` is, or, where it names none, when every colour in it is light; a plain colour
+counts as light or dark itself. An inherited colour (`currentColor`) takes the first drawing: the
+kit adds an `-on-dark` file beside it, and the React component an `on="dark"` prop. A brand with a
+typeset wordmark (`families`) can do this for its symbol, not for its lettering.
 
 `departments` are the units a signature is set for: `{ "label": "Ministry", "field": "ministry",
 "items": [{ "id": "forests", "name": "Ministry of Forests", "years": "1976–1986", "values": {
@@ -1406,7 +1429,8 @@ views, and checked by `validateBrand`.
 ```json
 "guidance": {
   "voice": { "summary": "Direct and calm.", "use": ["Late"], "avoid": ["Experiencing delays"] },
-  "clearSpace": { "ratio": 0.33, "measure": "one dot of the symbol" }
+  "clearSpace": { "ratio": 0.33, "measure": "one dot of the symbol", "items": [{ "logo": "stacked", "ratio": 0.2, "left": 0.4, "right": 0.4 }] },
+  "marks": { "items": [{ "title": "App icon", "logo": "app-icon", "ratio": 0.1, "px": 16, "dont": ["Use it in place of the logo."] }] }
 },
 "guidebook": { "layout": "classic", "hidden": ["shades"], "sections": { "palette": { "title": "Six inks" } } }
 ```

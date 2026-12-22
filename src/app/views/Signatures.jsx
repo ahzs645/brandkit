@@ -8,6 +8,7 @@ import { renderTemplate } from '../../engine/templates.js'
 import { download, zip } from '../../export/render.js'
 import { Downloads, Field, PageNav, Segmented, Select, SvgImage } from '../ui.jsx'
 import { visibleShare } from '../visible.js'
+import { LogoRules } from './LogoRules.jsx'
 import { ManualSources } from './Sources.jsx'
 
 /** "One colour: brown" → "Brown"; "Reverse, white" → "Reverse, white". Short enough for a button. */
@@ -209,6 +210,7 @@ export const SignatureLogos = ({ brand, fonts, openManual, before, after, parts 
         <section key={signature.id} id={`signature-${signature.id}`} className="panel panel--anchor">
           <h2>{signature.label}</h2>
           {signature.use && <p className="muted" style={{ marginTop: -6 }}>{signature.use}</p>}
+          <LogoRules brand={brand} logo={{ key: signature.id, signature: signature.id }} />
           <div className="asset-grid logo-grid">
             {colourways.map(([id, spec]) => {
               const make = () => logoDocument({ brand, fonts, values: signature.departmental ? values : undefined }, { signature: signature.id, colourway: id })

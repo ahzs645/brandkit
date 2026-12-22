@@ -141,9 +141,23 @@ export const validateBrand = (brand) => {
     need(typeof brand.organization.name === 'string' && brand.organization.name.trim(), '`organization.name` is required.')
     need(brand.organization.naming?.mode === 'document-text', 'Organizational naming must use separate document text; supplied sub-logos remain fixed artwork.')
   }
+  // Other drawings of a logo, each for one colourway or, as `reverse`, for every dark ground.
+  const drawings = (item, name, ok, needs) => {
+    if (item?.colourways == null) return
+    need(typeof item.colourways === 'object' && !Array.isArray(item.colourways), `${name}: \`colourways\` must be an object.`)
+    for (const [key, other] of Object.entries(item.colourways)) {
+      need(key === 'reverse' || brand.colourways?.[key], `${name} has a drawing for \`${key}\`, which is not a colourway; use one of them, or \`reverse\` for dark grounds.`)
+      need(other && ok(other), `${name}: the drawing for \`${key}\` needs ${needs}.`)
+      if (other?.viewBox != null) need(Array.isArray(other.viewBox) && other.viewBox.length === 4 && other.viewBox[2] > 0 && other.viewBox[3] > 0, `${name}: the \`viewBox\` of the drawing for \`${key}\` must be four numbers.`)
+    }
+  }
+  const drawn = (other) => other.centres || other.paths || other.markup
+  drawings(symbol, 'The symbol', drawn, '`centres`, `paths` or `markup`')
+  for (const [id, other] of Object.entries(brand.symbols ?? {})) drawings(other, `Symbol \`${id}\``, drawn, '`centres`, `paths` or `markup`')
   for (const signature of brand.signatures ?? []) {
     need(signature.id && Array.isArray(signature.elements), `Signature \`${signature.id ?? '?'}\` needs an id and elements.`)
-    for (const element of signature.elements ?? []) {
+    drawings(signature, `Signature \`${signature.id}\``, (other) => Array.isArray(other.elements), '`elements`')
+    for (const element of [signature, ...Object.values(signature.colourways ?? {})].flatMap((entry) => entry?.elements ?? [])) {
       if (element.type === 'symbol' && element.symbol) need(brand.symbols?.[element.symbol], `Signature \`${signature.id}\` uses symbol \`${element.symbol}\`, which is not in \`symbols\`.`)
     }
   }
