@@ -6,7 +6,8 @@ Brand kits from one `brand.json`, made in the browser.
 open **Edit brand → Sections** and save in this browser. See [workspace visibility](docs/brand-schema.md#workspace-visibility).
 Vehicles and Clothing share **Configure → Background** with colour and transparency controls.
 In Vehicles, rotate and zoom the model, then select [Convert to SVG](docs/vehicles.md#convert-the-current-camera-view-to-svg) for an editable drawing from that viewpoint.
-In Vehicles and Clothing, [Vector](docs/vehicles.md#the-vector-drawing) shows the same mockup as a flat vector drawing: move artwork on it and it moves in 3D.
+In Vehicles and Clothing, [Vector](docs/vehicles.md#the-vector-drawing) shows the same mockup as a flat vector drawing: move artwork on it and it moves in 3D, or draw new text, shapes and patterns straight onto it. Vehicles can also be
+cut into [print panels](docs/vehicles.md#print-panels) with an estimate of the film.
 
 [Explore the BC government fleet](https://projects.ahmadjalil.com/brandkit/?brand=bc-province-1977&view=vehicles).
 Its examples appear only while that brand is selected. The [1977 fleet guide](docs/vehicles.md#province-of-british-columbia-fleet-example)
@@ -46,7 +47,7 @@ brandkit draws the whole kit from it:
   one, otherwise converted and marked so), the role pairs text is set in graded against WCAG 2,
   every text-on-ground pair, and tints in 20% steps. Each colour says in plain words what it is
   for, and has ten shades, 50 to 900, to copy. Edit brand warns as a role change drops a pair
-  below AA.
+  below AA. The palette is also shown as colour-blind people see it, with the colours that then look alike.
 - **Motion**: for a brand with a motion library (`motion.page`), its studies in a list like the
   templates', the chosen one playing on a stage with Replay, Pause and repeat, beside its timing
   and use, then the shared tokens (copied as CSS or W3C design tokens), rules and guardrails.

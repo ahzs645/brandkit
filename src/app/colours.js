@@ -20,6 +20,9 @@ export const colourEntries = (brand) => {
   return [...palette, ...own]
 }
 
+/** How many columns, at most `most`, set `count` cards in rows of nearly the same length: 8 in two rows of 4, not 7 and 1. */
+export const evenColumns = (count, most) => Math.max(1, Math.ceil(count / Math.ceil(count / most)))
+
 /** The roles the editor can reassign: those that name a palette colour or hold a hex value. */
 export const editableRoles = (brand) => Object.keys(brand.roles ?? {}).filter((role) => brand.colours?.[brand.roles[role]] || isHex(brand.roles[role]))
 

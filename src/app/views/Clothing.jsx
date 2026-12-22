@@ -3,10 +3,13 @@ import { Select } from '../../ui/Select.jsx'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { download } from '../../export/render.js'
 import { BackgroundPicker, backgroundLabel } from '../../mockups/BackgroundPicker.jsx'
-import { backdrop, vehicleLogos, svgAspect, brandColours } from '../../mockups/vehicle-artwork.js'
+import { backdrop, vehicleLogos, svgAspect, brandColours, wrapPatterns } from '../../mockups/vehicle-artwork.js'
 import { stageStyle } from '../../mockups/stage-backdrop.js'
-import { apparelFrames, apparelLayerFrom, apparelPlacementOf, apparelViewFor, apparelAreaLabel, changeGarment, APPAREL_PRODUCTS, APPAREL_SIZES, APPAREL_METHODS, APPAREL_VIEWS, apparelAreas, apparelLayerStatus, copyApparelLayer, createApparelLayer, createApparelProject, fitApparelLayer, validateApparelProject } from '../../mockups/apparel-layout.js'
+import { apparelFrames, apparelLayerFrom, apparelPlacementOf, apparelViewFor, apparelAreaLabel, changeGarment, APPAREL_PRODUCTS, APPAREL_SIZES, APPAREL_METHODS, APPAREL_VIEWS, apparelAreas, apparelLayerStatus, copyApparelLayer, createApparelLayer, createApparelProject, drawnApparelLayer, fitApparelLayer, validateApparelProject } from '../../mockups/apparel-layout.js'
 import { VectorStage } from '../../mockups/VectorStage.jsx'
+import { LayerRow } from '../../mockups/LayerRow.jsx'
+import { DrawButtons, DrawnControls, drawingChange, drawingFor, drawingTools } from '../../mockups/DrawnControls.jsx'
+import { TEXT_LIMIT, drawnArtwork, drawnName, showsOn, stretches } from '../../mockups/drawn-artwork.js'
 import { MockupProjects } from '../../mockups/MockupProjects.jsx'
 import { ModelCatalog } from '../../mockups/ModelCatalog.jsx'
 import { apparelExamples } from '../../mockups/examples.js'
@@ -30,6 +33,9 @@ const Numeric = ({ label, value, min, max, step = 1, disabled, onChange, suffix 
 
 export const Clothing = ({ openManual, brand, fonts, example }) => {
   const logos = useMemo(() => { try { return vehicleLogos(brand, fonts) } catch { return [] } }, [brand, fonts])
+  const patterns = useMemo(() => { try { return wrapPatterns(brand, fonts) } catch { return [] } }, [brand, fonts])
+  const patternIds = patterns.map((entry) => entry.id)
+  const drawContext = { brand, fonts, patterns }
   const [restored] = useState(() => example ? {} : readMockupDraft({ key: draftKey(brand), validate: validateApparelProject }))
   const designs = useMemo(() => apparelDesigns(brand), [brand])
   const fromDesign = (design) => ({ ...apparelDesignProject(brand, design, { logos, aspectOf: layerAspect, fallback: preferredLogo(logos) }), design: design.id })
@@ -94,8 +100,10 @@ export const Clothing = ({ openManual, brand, fonts, example }) => {
   const [held, setHeld] = useState(false)
   const holding = useRef(false), vectorView = useRef('sheet')
   const frames = useMemo(() => apparelFrames(project), [project.product, project.size])
-  const flatLayers = useMemo(() => project.layers.map((layer) => ({ ...layer, visible: layer.visible && Boolean(layer.logo), unplaced: !apparelLayerStatus(project, layer).placed, placement: apparelPlacementOf(layer) })), [project])
-  useEffect(() => { if (previewReady && !held) editor.current?.update(project, logos) }, [project, logos, previewReady, held])
+  // Drawn artwork is offered to the preview beside the brand's logos, each under its own layer's id.
+  const artwork = useMemo(() => [...logos, ...project.layers.filter((layer) => layer.drawing).map((layer) => ({ id: layer.logo, label: layer.name, make: () => drawnArtwork(layer.drawing, drawContext).svg }))], [logos, project.layers, brand, fonts])
+  const flatLayers = useMemo(() => project.layers.map((layer) => ({ ...layer, stretches: stretches(layer.drawing), visible: layer.visible && Boolean(layer.logo), unplaced: !apparelLayerStatus(project, layer).placed, placement: apparelPlacementOf(layer) })), [project])
+  useEffect(() => { if (previewReady && !held) editor.current?.update(project, artwork) }, [project, artwork, previewReady, held])
   useEffect(() => {
     if (!restored.storageKey) return
     try { localStorage.setItem(restored.storageKey, JSON.stringify(project)) } catch { status('The browser could not save this draft. Download JSON to keep a copy.', true) }
@@ -111,7 +119,7 @@ export const Clothing = ({ openManual, brand, fonts, example }) => {
   const selectLayer = (layer) => change((next) => ({ ...next, selectedLayerId: layer.id, view: apparelViewFor(layer.area) }), false)
   const placementState = selected ? apparelLayerStatus(project, selected) : null
   const unplaced = project.layers.filter((layer) => !apparelLayerStatus(project, layer).placed)
-  const selectedEntry = logos.find((entry) => entry.id === selected?.logo)
+  const selectedEntry = artwork.find((entry) => entry.id === selected?.logo)
   const swatches = useMemo(() => {
     const known = new Set(SWATCHES.map(([hex]) => hex))
     return [...SWATCHES, ...brandColours(brand).filter((hex) => !known.has(hex)).slice(0, 4).map((hex) => [hex, `Brand ${hex}`])]
@@ -138,8 +146,34 @@ export const Clothing = ({ openManual, brand, fonts, example }) => {
     cancel: () => {
       if (holding.current && history.current.undo.length) { projectRef.current = history.current.undo.pop(); setProject(projectRef.current); setHistoryVersion((value) => value + 1) }
       release()
-    }
+    },
+    reshape: (placement, ratio) => updateLayer({ ...apparelLayerFrom(placement), aspect: ratio, drawing: { ...selected.drawing, ratio } }, true),
+    remove: () => removeSelected()
   }
+  // --- Artwork drawn here: words, shapes and patterns ---
+  // A run of typing, or one drag of a slider, is one step to undo.
+  const drawingRun = useRef(false)
+  const changeDrawing = (changes, { live = false } = {}) => {
+    const layer = projectRef.current.layers.find((item) => item.id === selected.id)
+    if (!layer?.drawing || layer.locked) return
+    const next = drawingChange(layer.drawing, changes, apparelPlacementOf(layer), drawContext)
+    const name = layer.name === drawnName(layer.drawing).slice(0, 80) ? drawnName(next.drawing).slice(0, 80) : layer.name
+    change((state) => ({ ...state, layers: state.layers.map((item) => item.id === layer.id ? fitApparelLayer({ ...item, name, drawing: next.drawing, aspect: next.aspect, ...apparelLayerFrom(next.placement) }, state.product) : item) }), !drawingRun.current)
+    drawingRun.current = live
+  }
+  const endDrawingRun = () => { drawingRun.current = false }
+  const addDrawing = async ({ type, choice, area: asked, placement, aspect }) => {
+    if (projectRef.current.layers.length >= 24) { status('Use at most 24 artwork layers.', true); return null }
+    const area = asked ?? (areas[selected?.area] ? selected.area : Object.keys(areas)[0])
+    const drawing = drawingFor({ type, choice, aspect }, showsOn(brandColours(brand), project.colour))
+    const { width, height } = drawnArtwork(drawing, drawContext)
+    const layer = drawnApparelLayer({ drawing, aspect: width / height, area, product: project.product, placement: placement ?? { u: 0, v: 0, rotation: 0, width: Math.min(areas[area].width * 0.6, areas[area].height * 0.6 * width / height) / 1000 } })
+    change((next) => ({ ...next, layers: [...next.layers, layer], selectedLayerId: layer.id, ...(asked ? {} : { view: apparelViewFor(area) }) }))
+    setSection('artwork')
+    return layer.id
+  }
+  const drawTools = useMemo(() => drawingTools(patterns), [patterns])
+  const textAspect = useMemo(() => { const { width, height } = drawnArtwork(drawingFor({ type: 'text' }, '#000000'), drawContext); return width / height }, [brand, fonts])
   const exportVector = async () => {
     try {
       const options = await editor.current.drawing(brand.name)
@@ -155,7 +189,7 @@ export const Clothing = ({ openManual, brand, fonts, example }) => {
   const toggleLayer = (id, key) => change((next) => ({ ...next, layers: next.layers.map((layer) => layer.id === id ? { ...layer, [key]: !layer[key] } : layer) }))
   const addLayer = () => {
     if (project.layers.length >= 24 || !logos.length) return
-    const logo = selectedEntry ?? preferredLogo(logos)
+    const logo = logos.find((entry) => entry.id === selected?.logo) ?? preferredLogo(logos)
     const area = ['left-chest', 'back', 'left-sleeve', 'right-chest', 'right-sleeve', 'front'].find((id) => areas[id] && !project.layers.some((layer) => layer.area === id)) ?? 'back'
     const layer = createApparelLayer({ logo: logo.id, aspect: layerAspect(logo), area, product: project.product, name: area === 'back' ? 'Back lockup' : 'Brand lockup' })
     change((next) => ({ ...next, layers: [...next.layers, layer], selectedLayerId: layer.id, view: apparelViewFor(area) }))
@@ -175,7 +209,7 @@ export const Clothing = ({ openManual, brand, fonts, example }) => {
     change((next) => { const index = next.layers.findIndex((layer) => layer.id === selected.id), target = index + direction; if (target < 0 || target >= next.layers.length) return next; [next.layers[index], next.layers[target]] = [next.layers[target], next.layers[index]]; return next })
   }
   const openProject = (input) => {
-    const next = validateApparelProject(input, { logos: logos.map((logo) => logo.id) })
+    const next = validateApparelProject(input, { logos: logos.map((logo) => logo.id), patterns: patternIds })
     change(next); status('Clothing mockup opened.'); return true
   }
   const importFile = async (event) => {
@@ -247,12 +281,13 @@ export const Clothing = ({ openManual, brand, fonts, example }) => {
         {!renderError && <div className="mockup__views" role="group" aria-label="Garment view">{views.map(([id, label]) => <button key={id} type="button" disabled={exporting} aria-pressed={project.view === id || (project.mode === 'flat' && project.view === 'angle' && id === 'front')} onClick={() => change((next) => ({ ...next, view: id, mode: id === 'angle' ? '3d' : next.mode }), false)}>{label}</button>)}</div>}
         {vector && !renderError && <VectorStage name={brand.name} draw={() => editor.current.drawing(brand.name)} swing={(...args) => editor.current?.swing(...args)} waiting="Drawing the four sides…"
           version={project} ready={modelReady && !held} layers={flatLayers} areas={frames} selectedId={project.selectedLayerId} edit={vectorEdit} side={project.view === 'angle' ? 'front' : project.view}
+          tools={drawTools} onDraw={addDrawing} textAspect={textAspect} words={selected?.drawing?.type === 'text' && !selected.drawing.text.includes('\n') ? { value: selected.drawing.text, limit: TEXT_LIMIT, change: (text) => changeDrawing({ text }, { live: true }), done: endDrawingRun } : null}
           disabled={exporting} leaving={vector === 'leaving'} onView={(value) => { vectorView.current = value }} onError={(error) => { setVector(false); status(error.message, true) }} onLeft={() => setVector((now) => now === 'leaving' ? false : now)} />}
         {renderError && <div className="apparel__fallback"><p>{renderError}</p><p>The garment asset must load before a preview or image export is available.</p></div>}
       </div></StagePeek>
       <p role={message.error ? 'alert' : 'status'} className={`mockup__status${message.error ? ' mockup__status--error' : ''}`}>{message.text}</p>
       <div className="mockup__footer">
-        <span className="mockup__hint">{vector ? 'Drag artwork to move it · drag the paper to pan · scroll or pinch to zoom' : project.mode === 'flat' ? 'Parallel views from the same 3D model · choose a view above' : 'Drag to turn the garment · scroll or pinch to zoom'}</span>
+        <span className="mockup__hint">{vector ? 'Drag artwork to move it · draw text, shapes and patterns with the tools below · scroll or pinch to zoom' : project.mode === 'flat' ? 'Parallel views from the same 3D model · choose a view above' : 'Drag to turn the garment · scroll or pinch to zoom'}</span>
         <span className="mockup__credits"><span>Model: <a href={asset.source} target="_blank" rel="noopener noreferrer">{asset.title}</a>, {asset.author} · {asset.license}</span></span>
       </div>
     </section>
@@ -286,12 +321,12 @@ export const Clothing = ({ openManual, brand, fonts, example }) => {
       <div role="tabpanel" id="apparel-panel-artwork" aria-labelledby="apparel-tab-artwork" hidden={section !== 'artwork'}>
         <section aria-label="Artwork layers">
           <div className="mockup__heading"><h2>Artwork layers</h2><button type="button" className="button button--quiet" disabled={!logos.length || project.layers.length >= 24} onClick={addLayer}>+ Add layer</button></div>
+          <DrawButtons disabled={project.layers.length >= 24} onDraw={(type) => addDrawing({ type, choice: drawTools[type]?.[0].value })} />
           {!logos.length && <p className="mockup__note">The open brand has no supported logo artwork. Open a brand with an approved logo to add decoration.</p>}
-          <div className="mockup__layers" role="list" aria-label="Garment artwork layers">{project.layers.map((layer) => <div role="listitem" key={layer.id} className={`mockup__layer apparel__layer${selected?.id === layer.id ? ' is-selected' : ''}`}>
-            <button type="button" className="apparel__layer-select" aria-pressed={selected?.id === layer.id} onClick={() => selectLayer(layer)}><strong>{layer.name}</strong><small>{apparelAreaLabel(project.product, layer.area)} · {rounded(layer.widthMm)} mm{!apparelLayerStatus(project, layer).placed ? ' · unplaced' : ''}{layer.locked ? ' · Locked' : ''}</small></button>
-            <button type="button" className="apparel__layer-toggle" aria-label={`${layer.visible ? 'Hide' : 'Show'} ${layer.name}`} aria-pressed={layer.visible} title={layer.visible ? 'Visible' : 'Hidden'} onClick={() => toggleLayer(layer.id, 'visible')}>{layer.visible ? '◉' : '○'}</button>
-            <button type="button" className="apparel__layer-toggle" aria-label={`${layer.locked ? 'Unlock' : 'Lock'} ${layer.name}`} aria-pressed={layer.locked} title={layer.locked ? 'Locked' : 'Unlocked'} onClick={() => toggleLayer(layer.id, 'locked')}>{layer.locked ? 'Locked' : 'Lock'}</button>
-          </div>)}</div>
+          <div className="mockup__layers" role="list" aria-label="Garment artwork layers">{project.layers.map((layer) => <LayerRow key={layer.id} id={layer.id} name={layer.name} type={layer.drawing?.type}
+            visible={layer.visible} locked={layer.locked} selected={selected?.id === layer.id} unplaced={!apparelLayerStatus(project, layer).placed}
+            detail={`${apparelAreaLabel(project.product, layer.area)} · ${rounded(layer.widthMm)} mm`}
+            onSelect={() => selectLayer(layer)} onVisible={() => toggleLayer(layer.id, 'visible')} onLock={() => toggleLayer(layer.id, 'locked')} />)}</div>
         </section>
         {selected && <section>
           <h2>Selected artwork</h2>
@@ -299,7 +334,8 @@ export const Clothing = ({ openManual, brand, fonts, example }) => {
           {selected.locked && <p className="mockup__note">This layer is locked. Unlock it to change its placement or artwork.</p>}
           {!placementState.placed && <div role="status" className="mockup__warning"><p>{placementState.reason}</p></div>}
           <label className="field"><span className="field__label">Layer name</span><input aria-label="Layer name" type="text" maxLength={80} value={selected.name} disabled={selected.locked} onChange={(event) => updateLayer({ name: event.target.value })} /></label>
-          <label className="field"><span className="field__label">Brand artwork</span><Select aria-label="Garment brand artwork" value={selected.logo} disabled={selected.locked} onChange={(id) => { const logo = logos.find((entry) => entry.id === id); updateLayer({ logo: id, aspect: layerAspect(logo) }, true) }} options={logos.map((logo) => ({ value: logo.id, label: logo.label }))} /></label>
+          {selected.drawing ? <DrawnControls key={selected.id} drawing={selected.drawing} brand={brand} fonts={fonts} patterns={patterns} colours={swatches} disabled={selected.locked} change={changeDrawing} commit={endDrawingRun} />
+          : <label className="field"><span className="field__label">Brand artwork</span><Select aria-label="Garment brand artwork" value={selected.logo} disabled={selected.locked} onChange={(id) => { const logo = logos.find((entry) => entry.id === id); updateLayer({ logo: id, aspect: layerAspect(logo) }, true) }} options={logos.map((logo) => ({ value: logo.id, label: logo.label }))} /></label>}
           <div className="mockup__grid2">
             <label className="field"><span className="field__label">Decoration area</span><Select aria-label="Decoration area" value={selected.area} disabled={selected.locked} onChange={setArea} placeholder="Choose a new area" options={Object.entries(areas).map(([value, area]) => ({ value, label: area.label }))} /></label>
             <label className="field"><span className="field__label">Method</span><Select aria-label="Decoration method" value={selected.method} disabled={selected.locked} onChange={(method) => updateLayer({ method })} options={Object.entries(APPAREL_METHODS).map(([value, label]) => ({ value, label }))} /></label>

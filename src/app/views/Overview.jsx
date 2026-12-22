@@ -4,7 +4,7 @@ import { colour, colourName, isDark, rgb } from '../../engine/brand.js'
 import { aboutOf, SOCIAL_KIND_LABELS, SOCIAL_KINDS, socialCounts, socialOf, storyOf } from '../../engine/guidelines.js'
 import { clearSpaceOf, guidanceOf, minimumSizesOf, sizeInWords } from '../../engine/guidance.js'
 import { changesArtwork, mergePatch } from '../../engine/revisions.js'
-import { colourEntries } from '../colours.js'
+import { colourEntries, evenColumns } from '../colours.js'
 import { copyText, Downloads, Field, Fold, Segmented, Select, SvgImage, useShort } from '../ui.jsx'
 import '../guidelines.css'
 import { pickupExample } from '../../mockups/province-fleet.js'
@@ -302,7 +302,7 @@ export const Overview = ({ brand, base = brand, fonts, source, revision, onRevis
       <section className="split">
         <div className="panel">
           <PartHead title="Colour" view="colour" link="Print values, tints and contrast" go={go} />
-          <div className="palette">
+          <div className="palette" style={{ '--columns': evenColumns(swatches.length, 5) }}>
             {swatches.map(({ key, name, hex, roles, own }) => (
               <button key={`${own ? 'role' : 'colour'}-${key}`} type="button" className="swatch" onClick={() => copyText(hex)} title="Copy hex value">
                 <span className="swatch__fill" style={{ background: hex, color: isDark(hex) ? '#fff' : '#000' }}>{roles.join(' · ')}</span>

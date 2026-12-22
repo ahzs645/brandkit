@@ -22,10 +22,7 @@
 .vehicles__fieldset { min-width: 0; padding: 0; margin: 0; border: 0; display: grid; gap: 24px; }
 .vehicles__fieldset:disabled { opacity: .65; }
 .vehicles__layer-group { display: grid; gap: 6px; }
-.vehicles__layer-group:empty { display: none; }
 .vehicles__layer-group h3 { font-size: 12px; margin: 8px 0 3px; color: var(--ink-muted); }
-.vehicles__layer-symbol { font-size: 22px; }
-.vehicles__layer-flags { display: flex; gap: 24px; }
 
 
 .vehicle-drawing { width: min(1080px, 94vw); max-height: 95dvh; padding: clamp(14px, 3vw, 28px); border: 1px solid var(--line); border-radius: var(--radius); color: var(--ink); background: var(--surface); }
@@ -191,3 +188,11 @@
   .brand-vehicle__base, .brand-vehicle__from { grid-template-columns: 1fr; }
   .brand-vehicle__areas fieldset { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+
+.print-panels[open] { display: grid; gap: 14px; align-content: start; }
+.print-panels > * { margin: 0; }
+.print-panels__settings { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; }
+.print-panels__settings .field__label { white-space: nowrap; }
+.print-panels > img { margin: 0; }
+.print-panels .vehicle-drawing__actions { margin: 0; justify-content: flex-start; }
+.print-panels .vehicle-drawing__actions > * { flex: none; max-width: none; }

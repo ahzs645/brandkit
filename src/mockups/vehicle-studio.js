@@ -4,6 +4,7 @@
 // returned here; the editor reports every change through `onChange`. Loaded only when the
 // Vehicles tab opens.
 
+import { drawnName } from './drawn-artwork.js'
 import * as THREE from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
@@ -1632,6 +1633,42 @@ export const createVehicleStudio = ({ container, project: initial, fallback, art
         return layer.id
       } catch (error) { state = before; changed(); status(error.message, true); return false }
     },
+    /** Artwork drawn on the page (drawn-artwork.js), as a layer of its own. The camera stays. */
+    async draw (drawing, { area = state.area, placement, aspect: ratio = 1 } = {}) {
+      if (!ready || busy || !areas()[area]) return false
+      cancelGesture()
+      const before = snapshot()
+      try {
+        const artwork = { kind: 'drawn', logo: state.artwork.logo, tagline: '', website: '', upload: null, file: '', drawing: { ...drawing } }
+        const layer = createVehicleLayer(state, area, artwork, { aspect: ratio, name: drawnName(drawing), ...(placement && { placement: clampPlacement(placement, area, ratio, areas()) }) })
+        state.layers.push(layer)
+        state.selectedLayerId = layer.id
+        syncSelection()
+        const result = await updateArtwork()
+        if (result === false) { state = before; changed(); return false }
+        remember(before)
+        changed()
+        status(`${layer.name} added to ${areas()[area].label.toLowerCase()}.`)
+        return layer.id
+      } catch (error) { state = before; changed(); status(error.message, true); return false }
+    },
+    /** The selected drawing's settings and, in the same step, where it sits. */
+    async setDrawing (drawing, { live = false, placement, aspect: ratio } = {}) {
+      if (busy || !canEditLayer(state) || selection().artwork.kind !== 'drawn') return false
+      cancelGesture()
+      const before = live ? (fieldStart ??= snapshot()) : fieldStart ?? snapshot()
+      const layer = selection()
+      if (layer.name === drawnName(layer.artwork.drawing)) layer.name = drawnName(drawing)
+      layer.artwork = { ...layer.artwork, drawing: { ...drawing } }
+      if (placement) layer.placement = { ...layer.placement, ...placement }
+      if (validAspect(ratio)) layer.aspect = ratio
+      syncSelection()
+      emit()
+      const result = await updateArtwork()
+      if (result === false && !live) { fieldStart = null; state = before; emit(); return false }
+      if (!live) { fieldStart = null; remember(before) }
+      return result
+    },
     async duplicateLayer (id = state.selectedLayerId) {
       if (busy || state.layers.length >= MAX_LAYERS) return false
       const original = state.layers.find((layer) => layer.id === id)
@@ -1664,11 +1701,11 @@ export const createVehicleStudio = ({ container, project: initial, fallback, art
       changed()
       return true
     },
-    updateLayer (changes) {
-      if (busy || !selection()) return false
+    updateLayer (changes, id = state.selectedLayerId) {
+      const layer = state.layers.find((item) => item.id === id)
+      if (busy || !layer) return false
       cancelGesture()
       const before = snapshot()
-      const layer = selection()
       if (typeof changes.name === 'string') layer.name = changes.name.slice(0, 100)
       if (typeof changes.visible === 'boolean') layer.visible = changes.visible
       if (typeof changes.locked === 'boolean') layer.locked = changes.locked

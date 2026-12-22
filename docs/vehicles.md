@@ -225,6 +225,10 @@ glass, tyres and trim, with the logos and lettering as vector groups on top.
   the round handle to turn it (Shift: 15° steps), or nudge it a centimetre with the arrow keys
   (Shift: 10 cm). The green outline is the panel it stays on. Each drag is one step of undo, and
   Escape puts it back. Choosing a layer in **Artwork** shows the side it is on.
+- **Drawing new artwork**: choose **Text**, **Shape** or **Pattern** below the drawing. The panels that
+  take artwork are outlined; drag on one, or tap it for a usual size. Shift keeps a shape even and a
+  line at 15° steps, and Escape puts the tool down. Text can be typed straight away. The bars on the edges of a shape
+  or a plain pattern stretch it one way, as far as the panel goes. Delete removes what is chosen.
 - **Looking around**: drag the paper to pan, scroll or pinch to zoom, **Fit** or `0` to see it all.
   **All views** has the five sides and the artwork sizes on one sheet.
 - **Outlines** shows the paths without their fills: the body in blue, artwork in red.
@@ -235,6 +239,32 @@ the other. `vehicle-drawing.js` returns each side's scale and axes with its SVG,
 `vector-view.js` turns a drag on paper into metres on the vehicle. The body is traced once for each
 shape of the vehicle; paint and artwork are drawn again around it as they change. Clothing has the
 same mode, drawn by `apparel-drawing.js`.
+
+### Drawn artwork
+
+Something drawn is an ordinary layer, so moving, locking, undo, saving, 3D and every export treat it
+like a logo. What it holds is a short description, not a picture:
+
+| Kind | What it can be | Settings |
+| --- | --- | --- |
+| Text | Up to 120 characters, in any of the brand's typefaces | Alignment, curve, letter spacing |
+| Shape | Rectangle, ellipse, line, slanted stripe, chevron, triangle, arrow, star | Solid or outline, thickness, corner radius, slant |
+| Pattern | Stripes, dots, halftone fade, grid, chevrons, or one of the brand's own patterns | Fineness, weight, angle |
+
+`drawnArtwork()` in `drawn-artwork.js` turns the description into filled outlines: no strokes, clipping or
+live text, so a cutter, a print shop and the 3D view get the same shapes and no font is needed. A new
+drawing takes the first brand colour that shows on the paint, and on the wrap where there is one.
+
+## Print panels
+
+**Review → Plan print panels** cuts the design to the width of the film. A wrapped side becomes even
+strips that lap over one another, with bleed round the outside; a mark goes on in one piece if it fits
+the roll either way round. The sheet numbers every panel on the flat drawing, lists its size with bleed,
+estimates the film and has a line each for who checked it, who approved it and when. Film width, overlap, bleed and the edge
+round a mark can be changed; the values it opens with are starting points for the print shop to correct.
+
+It is an estimate. The sizes come from the preview model, and a real side curves, so measure the vehicle.
+The arithmetic is in `print-panels.js`, without three.js.
 
 ## From the 3D design to a manual illustration
 
@@ -684,6 +714,9 @@ resolution pass. This cache is bounded by entry count, not a measured memory bud
 | [`src/mockups/camera-drawing.js`](../src/mockups/camera-drawing.js), [`camera-artwork.js`](../src/mockups/camera-artwork.js) | Camera projection, visible material contours and perspective artwork |
 | [`src/mockups/vehicle-drawing.js`](../src/mockups/vehicle-drawing.js) | Flat SVG elevations, artwork transforms and the five-view sheet |
 | [`src/mockups/VectorStage.jsx`](../src/mockups/VectorStage.jsx), [`vector-view.js`](../src/mockups/vector-view.js) | The vector drawing as a mode of the stage, shared with Clothing: editing, zoom, and the swing to and from 3D |
+| [`src/mockups/drawn-artwork.js`](../src/mockups/drawn-artwork.js), [`DrawnControls.jsx`](../src/mockups/DrawnControls.jsx) | Text, shapes and patterns drawn on the page, as filled paths, and their settings |
+| [`src/mockups/print-panels.js`](../src/mockups/print-panels.js), [`PrintPanels.jsx`](../src/mockups/PrintPanels.jsx) | The artwork cut to the width of the film, and its sheet |
+| [`src/mockups/LayerRow.jsx`](../src/mockups/LayerRow.jsx) | One line of the artwork list, shared with Clothing |
 | [`src/mockups/vehicle-layout.js`](../src/mockups/vehicle-layout.js) | Vehicles' areas and lengths, placement math, wrap window, mockup validation |
 | [`src/mockups/vehicle-models.js`](../src/mockups/vehicle-models.js) | Imported assets, source renders, material names, credits and version/checksum pins; legacy records for recovery |
 | [`src/mockups/brand-vehicles.js`](../src/mockups/brand-vehicles.js), [`vehicle-registry.js`](../src/mockups/vehicle-registry.js) | A brand's own vehicles: checks, areas, saving; and the open brand's, by id |

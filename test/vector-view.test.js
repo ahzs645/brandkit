@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { areaBox, drawnSize, facesSide, fitWindow, markBox, movePlacement, playSwing, pullPlacement, sideSeen, swingPose, turnPlacement, zoomWindow } from '../src/mockups/vector-view.js'
+import { areaBox, drawnPlacement, drawnSize, facesSide, fitWindow, groundAt, markBox, movePlacement, playSwing, pointOnArea, pullPlacement, sideSeen, stretchPlacement, swingPose, turnPlacement, zoomWindow } from '../src/mockups/vector-view.js'
 import { apparelFrames, apparelLayerFrom, apparelPlacementOf, createApparelLayer, createApparelProject, fitApparelLayer } from '../src/mockups/apparel-layout.js'
 
 const near = (a, b, tolerance = 1e-6) => assert.ok(Math.abs(a - b) <= tolerance, `${a} is not ${b}`)
@@ -106,4 +106,50 @@ test('a swing covers before it is done, and can be cut short once', async () => 
     await cut.over
     assert.equal(done, 1)
   } finally { delete globalThis.requestAnimationFrame }
+})
+
+test('pulling an edge moves that edge only, also on turned artwork and on the other side', () => {
+  for (const [side, area] of [[left, door], [right, otherDoor]]) for (const rotation of [0, 30]) {
+    const placement = { u: 0.1, v: -0.05, width: 0.6, rotation }
+    const before = markBox(side, area, placement, 3)
+    const turn = before.angle * Math.PI / 180
+    // The middle of the left edge, which has to stay where it is.
+    const fixed = (box) => [box.x - Math.cos(turn) * box.width / 2, box.y - Math.sin(turn) * box.width / 2]
+    const to = { x: before.x + Math.cos(turn) * before.width, y: before.y + Math.sin(turn) * before.width }
+    const next = stretchPlacement(side, area, placement, 3, [1, 0], to)
+    const after = markBox(side, area, next.placement, next.aspect)
+    near(after.width, before.width * 1.5)
+    near(after.height, before.height)
+    fixed(after).forEach((value, i) => near(value, fixed(before)[i]))
+  }
+  const far = stretchPlacement(left, door, { u: 0, v: 0, width: 0.6, rotation: 0 }, 3, [1, 0], { x: 1e4, y: 0 })
+  near(far.placement.u + far.placement.width / 2, door.width / 2)
+  near(far.placement.width / far.aspect, 0.2)
+  const { aspect, placement } = stretchPlacement(left, door, { u: 0, v: 0, width: 0.6, rotation: 0 }, 3, [1, 0], { x: -1e4, y: 0 })
+  assert.ok(placement.width > 0 && aspect >= 0.1, 'it cannot be pulled inside out')
+})
+
+test('a drawing starts on the biggest panel under the pointer', () => {
+  const grounds = [{ id: 'door', side: left, area: door }, { id: 'side', side: left, area: { ...door, width: 4, height: 1 } }]
+  const middle = areaBox(left, door)
+  near(pointOnArea(left, door, middle).u, 0)
+  near(pointOnArea(left, door, { x: middle.x + 30, y: middle.y - 30 }).v, 0.1)
+  assert.equal(groundAt(grounds, middle).id, 'side')
+  assert.equal(groundAt([grounds[0]], { x: middle.x + 400, y: middle.y }), null)
+})
+
+test('a drag draws a box, a line or words on the panel and stays on it', () => {
+  const from = { u: -0.3, v: 0.1 }
+  const box = drawnPlacement(door, from, { u: 0.1, v: -0.1 })
+  near(box.placement.width, 0.4); near(box.placement.u, -0.1); near(box.placement.v, 0); near(box.aspect, 2)
+  const even = drawnPlacement(door, from, { u: 0.1, v: 0 }, { square: true })
+  near(even.aspect, 1)
+  assert.ok(even.placement.v - even.placement.width / 2 >= -door.height / 2 - 1e-9, 'an even box stops at the edge of the panel')
+  const line = drawnPlacement(door, from, { u: 0.1, v: 0.5 - 0.25 }, { as: 'line', aspect: 40, square: true })
+  near(line.placement.rotation % 15, 0)
+  near(line.placement.u - Math.cos(line.placement.rotation * Math.PI / 180) * line.placement.width / 2, from.u)
+  near(drawnPlacement(door, from, { u: 0.1, v: -0.1 }, { as: 'words', aspect: 8 }).aspect, 8)
+  assert.ok(drawnPlacement(door, from, { u: 99, v: -99 }).placement.width <= door.width)
+  const tap = drawnPlacement(door, from, from, { tapped: true })
+  assert.ok(tap.placement.width > 0.1 && tap.placement.u === from.u)
 })

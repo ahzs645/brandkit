@@ -158,10 +158,10 @@ try {
   const van = await save('van')
   assert.match(van.svg, /id="art-layer-legacy-left-body"/)
   await page.locator('#vehicle-tab-artwork').click()
-  await page.getByRole('checkbox', { name: 'Visible', exact: true }).uncheck()
+  await page.locator('.mockup__layer.is-selected').getByRole('button', { name: /^Hide / }).click()
   const hidden = await save('van-hidden')
   assert.doesNotMatch(hidden.svg, /id="art-layer-legacy-left-body"/)
-  await page.getByRole('checkbox', { name: 'Visible', exact: true }).check()
+  await page.locator('.mockup__layer.is-selected').getByRole('button', { name: /^Show / }).click()
   const upload = page.locator('#vehicle-panel-artwork input[type=file]')
   await upload.setInputFiles({
     name: 'flag.svg',

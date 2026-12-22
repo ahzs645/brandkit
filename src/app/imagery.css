@@ -6,7 +6,7 @@
 .imagery-stage--over { outline: 2px dashed var(--ink); outline-offset: -8px; }
 .imagery-stage__drop { position: absolute; inset: auto 16px 16px; margin: 0; padding: 8px 12px; border-radius: var(--radius-sm); background: var(--page); color: var(--ink); font-size: 13px; text-align: center; pointer-events: none; }
 
-.imagery__policy { margin: 0; padding: 2px 0 2px 14px; border-left: 3px solid var(--ink); font-size: 19px; line-height: 1.35; font-weight: 600; color: var(--ink); text-wrap: pretty; }
+.imagery__policy { margin: 0; font-size: 19px; line-height: 1.35; font-weight: 600; color: var(--ink); text-wrap: pretty; }
 .imagery__policy::before { content: '“'; }
 .imagery__policy::after { content: '”'; }
 

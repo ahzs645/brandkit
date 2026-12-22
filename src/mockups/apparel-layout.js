@@ -1,4 +1,5 @@
 import { validBackdrop } from './vehicle-layout.js'
+import { checkDrawing, drawnName } from './drawn-artwork.js'
 // Physical artwork dimensions are independent of the selected preview scale.
 // Each product binds an imported mesh to its own areas. Sizes are visual scales, not
 // supplier grading or measured production specifications.
@@ -99,7 +100,12 @@ export const createApparelProject = ({ logo = '', aspect = 3.5 } = {}) => {
   const layer = createApparelLayer({ logo, aspect })
   return { schema: APPAREL_SCHEMA, assetId: APPAREL_ASSET_ID, assetVersion: 1, surfaceVersion: 2, product: 'zip-hoodie', size: 'M', colour: '#162a49', backdrop: 'studio', layers: [layer], selectedLayerId: layer.id, view: 'angle', mode: '3d' }
 }
-export const validateApparelProject = (input, { logos } = {}) => {
+/** Artwork drawn on the page: a layer that carries its own drawing instead of a brand logo. */
+export const drawnApparelLayer = ({ drawing, aspect, area, product, placement }) => {
+  const layer = createApparelLayer({ aspect, area, product, name: drawnName(drawing).slice(0, 80) })
+  return fitApparelLayer({ ...layer, ...(placement && apparelLayerFrom(placement)), logo: `drawn:${layer.id}`, drawing: { ...drawing } }, product)
+}
+export const validateApparelProject = (input, { logos, patterns } = {}) => {
   if (record(input) && input.schema === 'brandkit-apparel-mockup/1') throw new Error('This draft uses the retired illustrative garment. Its artwork is preserved in the recovered JSON; it cannot be silently mapped onto the imported hoodie.')
   if (!record(input) || input.schema !== APPAREL_SCHEMA) throw new Error('Choose a clothing mockup saved by Brandkit for the imported garment.')
   if (!Object.hasOwn(APPAREL_PRODUCTS, input.product) || !Object.hasOwn(APPAREL_SIZES, input.size)) throw new Error('Unknown garment or preview size.')
@@ -113,11 +119,12 @@ export const validateApparelProject = (input, { logos } = {}) => {
     if (!record(layer) || !text(layer.id, 100) || !layer.id || ids.has(layer.id)) throw new Error('Every artwork layer needs a unique ID.')
     ids.add(layer.id)
     if (!text(layer.name, 80) || !text(layer.logo, 200) || !Object.values(APPAREL_PRODUCTS).some(({ areas }) => Object.hasOwn(areas, layer.area))) throw new Error('Invalid artwork name, reference or area.')
-    if (logos && layer.logo && !logos.includes(layer.logo)) throw new Error('This mockup uses artwork that is not in the open brand.')
+    if (logos && layer.logo && !layer.drawing && !logos.includes(layer.logo)) throw new Error('This mockup uses artwork that is not in the open brand.')
     if (!finite(layer.aspect) || layer.aspect < 0.1 || layer.aspect > 20 || !finite(layer.widthMm) || layer.widthMm <= 0 || layer.widthMm > 2000) throw new Error('Invalid artwork dimensions.')
     if (!finite(layer.xMm) || !finite(layer.yMm) || Math.abs(layer.xMm) > 2000 || Math.abs(layer.yMm) > 2000 || !finite(layer.rotation) || Math.abs(layer.rotation) > 180) throw new Error('Invalid artwork position.')
     if (!Object.hasOwn(APPAREL_METHODS, layer.method) || typeof layer.visible !== 'boolean' || typeof layer.locked !== 'boolean') throw new Error('Invalid decoration method or layer state.')
-    return { id: layer.id, name: layer.name, logo: layer.logo, area: layer.area, aspect: layer.aspect, widthMm: layer.widthMm, xMm: layer.xMm, yMm: layer.yMm, rotation: layer.rotation, method: layer.method, visible: layer.visible, locked: layer.locked }
+    const drawing = layer.drawing == null ? null : checkDrawing(layer.drawing, { patterns })
+    return { id: layer.id, name: layer.name, logo: drawing ? `drawn:${layer.id}` : layer.logo, ...(drawing && { drawing }), area: layer.area, aspect: layer.aspect, widthMm: layer.widthMm, xMm: layer.xMm, yMm: layer.yMm, rotation: layer.rotation, method: layer.method, visible: layer.visible, locked: layer.locked }
   })
   const selectedLayerId = input.selectedLayerId === null && !layers.length ? null : input.selectedLayerId
   if (selectedLayerId !== null && !ids.has(selectedLayerId)) throw new Error('The selected artwork layer is missing.')
@@ -129,7 +136,10 @@ export const apparelPlacement = (project, layer) => {
   const area = apparelAreas(project.product)[layer.area]
   return { surface: area.surface, x: area.x + layer.xMm, y: area.y + layer.yMm, width: layer.widthMm, height: layer.widthMm / layer.aspect, rotation: layer.rotation }
 }
-export const copyApparelLayer = (layer) => ({ ...layer, id: apparelLayerId(), name: `${layer.name.slice(0, 70)} copy`, locked: false })
+export const copyApparelLayer = (layer) => {
+  const id = apparelLayerId()
+  return { ...layer, id, name: `${layer.name.slice(0, 70)} copy`, locked: false, ...(layer.drawing && { logo: `drawn:${id}`, drawing: { ...layer.drawing } }) }
+}
 
 /** The four sides as they are drawn flat: out of the paper, along it and up it. */
 export const APPAREL_SIDES = Object.freeze({

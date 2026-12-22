@@ -68,11 +68,10 @@ export const BrandLibrary = ({ current, builtIn, installed, saved, catalog, upda
       </header>
       {problem && <p className="notice notice--error" role="alert">{problem}</p>}
 
-      <section className="panel">
+      {(installed.length > 0 || madeHere.length > 0) && <section className="panel">
         <h2>In this browser</h2>
         <Usage installed={installed} />
-        {installed.length || madeHere.length ? (
-          <ul className="brand-library__list">
+        <ul className="brand-library__list">
             {installed.map((record) => {
               const update = updateFor(record)
               return (
@@ -105,11 +104,10 @@ export const BrandLibrary = ({ current, builtIn, installed, saved, catalog, upda
                 </div>
               </li>
             ))}
-          </ul>
-        ) : <p className="muted">No installed packs or saved brands yet. The built-in example is listed below.</p>}
-      </section>
+        </ul>
+      </section>}
 
-      <section className="panel">
+      {(catalog.loading || catalog.catalogs.length > 0) && <section className="panel">
         <h2>Available to add</h2>
         {catalog.loading ? <p className="muted">Reading the catalogs…</p> : offered.length ? (
           <ul className="brand-library__list">
@@ -127,9 +125,23 @@ export const BrandLibrary = ({ current, builtIn, installed, saved, catalog, upda
               </li>
             ))}
           </ul>
-        ) : <p className="muted">{catalog.catalogs.length ? 'Every brand the catalogs offer is already here.' : 'No catalog is set up for this site. Add one below to see the brands it offers.'}</p>}
+        ) : <p className="muted">Every brand the catalogs offer is already here.</p>}
+      </section>}
+
+      <section className="panel">
+        <h2>Built in</h2>
+        <ul className="brand-library__list">
+          {builtIn.map((entry) => (
+            <li key={entry.id} className="brand-library__row">
+              <span className="brand-library__logo" aria-hidden="true"><MenuLogo id={entry.id} url={menuLogoUrl(entry.id)} name="" /></span>
+              <div><strong>{entry.name}</strong>{entry.id === current && <span className="badge">open</span>}<span className="muted brand-library__meta">ships with brandkit</span></div>
+              {entry.id !== current && <div className="brand-library__actions"><button type="button" className="button button--quiet" onClick={() => onOpen(entry.id)}>Open</button></div>}
+            </li>
+          ))}
+        </ul>
       </section>
 
+      <div className="split brand-library__ways">
       <section className="panel">
         <h2>Add a brand</h2>
         <div className="brand-library__dropzone">
@@ -142,10 +154,10 @@ export const BrandLibrary = ({ current, builtIn, installed, saved, catalog, upda
           <button type="submit" className="button button--quiet" disabled={busy !== null}>{busy === 'link' ? 'Adding…' : 'Add from link'}</button>
         </form>
       </section>
-
       <section className="panel">
         <h2>Catalogs</h2>
-        <ul className="brand-library__list">
+        <p className="muted">A catalog is a list of brands on a site. Its brands appear here to add.</p>
+        {catalog.catalogs.length > 0 && <ul className="brand-library__list">
           {catalog.catalogs.map((entry) => (
             <li key={entry.url} className="brand-library__row">
               <div>
@@ -160,25 +172,13 @@ export const BrandLibrary = ({ current, builtIn, installed, saved, catalog, upda
               </div>}
             </li>
           ))}
-        </ul>
+        </ul>}
         <form className="brand-library__form" onSubmit={(event) => { event.preventDefault(); if (catalogLink.trim()) { addCatalog(catalogLink.trim()); setCatalogLink(''); onCatalogsChanged() } }}>
           <input type="url" required placeholder="https://…/catalog.json" value={catalogLink} onChange={(event) => setCatalogLink(event.target.value)} aria-label="A catalog’s address" />
           <button type="submit" className="button button--quiet">Add catalog</button>
         </form>
       </section>
-
-      <section className="panel">
-        <h2>Built in</h2>
-        <ul className="brand-library__list">
-          {builtIn.map((entry) => (
-            <li key={entry.id} className="brand-library__row">
-              <span className="brand-library__logo" aria-hidden="true"><MenuLogo id={entry.id} url={menuLogoUrl(entry.id)} name="" /></span>
-              <div><strong>{entry.name}</strong>{entry.id === current && <span className="badge">open</span>}<span className="muted brand-library__meta">ships with brandkit</span></div>
-              {entry.id !== current && <div className="brand-library__actions"><button type="button" className="button button--quiet" onClick={() => onOpen(entry.id)}>Open</button></div>}
-            </li>
-          ))}
-        </ul>
-      </section>
+      </div>
     </div>
   )
 }

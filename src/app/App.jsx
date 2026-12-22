@@ -1,6 +1,7 @@
 // brandkit's app: pick or open a brand, look through it, fill in its templates, read its guide,
 // and download the whole kit. Everything is made in the browser from the brand's definition.
 
+import { manualsOf } from './brand-manuals.js'
 import { studyForTemplate, pickupExample } from '../mockups/province-fleet.js'
 import { hasProvinceFleet } from '../engine/workspace-sections.js'
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
@@ -466,6 +467,8 @@ export const App = () => {
     if (typeof ResizeObserver === 'undefined') return
     const observer = new ResizeObserver(centre)
     observer.observe(row)
+    // The labels change width once the interface font has loaded.
+    for (const tab of row.children) observer.observe(tab)
     row.addEventListener('scroll', edges, { passive: true })
     return () => { observer.disconnect(); row.removeEventListener('scroll', edges) }
     // motionLink: the Motion tab joins the row once the brand's motion library is known.
@@ -611,7 +614,9 @@ export const App = () => {
     writeUrl({ brand: made.id })
     go('overview')
   }
-  const directory = SHARED ? entries : [...entries, ...OTHER_VIEWS]
+  // Another organization's manuals are not this brand's: only a brand rebuilt from some lists them.
+  const others = useMemo(() => OTHER_VIEWS.filter(({ id }) => id !== 'manuals' || manualsOf(base).length), [base])
+  const directory = SHARED ? entries : [...entries, ...others, ...(view === 'manuals' && !others.some(({ id }) => id === view) ? OTHER_VIEWS.filter(({ id }) => id === view) : [])]
   const activeSection = entries.find((entry) => entry.id === view)?.within ?? view
   const primary = directory.filter((entry) => !entry.within && (PRIMARY.includes(entry.id) || entry.id === activeSection))
   // The page's own title, for the tab, bookmarks and history; views that head themselves keep theirs.
@@ -661,7 +666,7 @@ export const App = () => {
             {/* The workshop's actions, one menu at every width: the brand stays the loudest thing here. */}
             <MoreMenu items={[
               { label: 'Open a brand…', onSelect: () => fileInput.current?.click() },
-              ...OTHER_VIEWS.map((entry) => ({ label: entry.label, current: view === entry.id, onSelect: () => go(entry.id) })),
+              ...others.map((entry) => ({ label: entry.label, current: view === entry.id, onSelect: () => go(entry.id) })),
               { label: 'GitHub', href: 'https://github.com/ahzs645/brandkit' },
               { label: 'brandkit home', href: import.meta.env.BASE_URL }
             ]} />

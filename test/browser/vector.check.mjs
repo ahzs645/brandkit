@@ -141,7 +141,7 @@ const vehicles = async () => {
     await page.locator(`[data-layer-id="${before.layers.find((item) => item.area.startsWith('right')).id}"]`).click()
     await page.locator('.vector-stage[data-view=right]').waitFor()
     // A locked layer can be chosen and not moved.
-    await page.getByRole('checkbox', { name: 'Lock artwork' }).check()
+    await page.locator('.mockup__layer.is-selected').getByRole('button', { name: /^Lock / }).click()
     await page.waitForTimeout(400)
     const locked = await app.saved()
     assert.equal(await page.locator('.vector-stage__handle').count(), 0)

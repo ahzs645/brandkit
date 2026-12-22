@@ -237,6 +237,7 @@ const elevation = ({ name, model, contours, bounds, face, extent, project, areas
   const side = { name, width, height, density, u: face.u, v: face.v, n: face.n, centre: [centre.dot(u), centre.dot(v)] }
   const marks = []
   const placed = []
+  let vinyl = null
   if (wrap && (project.wrap.coverage === 'full' || ['left', 'right'].includes(name))) {
     let [u0, u1] = extent.u
     const [v0, v1] = extent.v
@@ -249,6 +250,7 @@ const elevation = ({ name, model, contours, bounds, face, extent, project, areas
         ...project.wrap, artAspect: wrap.aspect, faceAspect: (u1 - u0) / (v1 - v0), mirror: name === 'right' && project.wrap.mirror
       })
       const w = (u1 - u0) * density / du, h = (v1 - v0) * density / dv
+      vinyl = { x: Number(x(u0)), y: Number(y(v1)), width: (u1 - u0) * density, height: (v1 - v0) * density }
       placed.push(`<clipPath id="${name}-coverage"><rect x="${x(u0)}" y="${y(v1)}" width="${number(w * du)}" height="${number(h * dv)}"/></clipPath>
         <g id="${name}-wrap" clip-path="url(#${name}-coverage)"><g transform="translate(${number(x(u0) - a * w)} ${number(y(v0) - (1 - b) * h)}) scale(${Math.sign(w)} 1)">${artwork(wrap.url, name + '-vinyl', Math.abs(w), h)}</g></g>`)
     }
@@ -265,7 +267,7 @@ const elevation = ({ name, model, contours, bounds, face, extent, project, areas
   const mask = analytic?.mask ?? paintPaths.map(([, d]) => `<path clip-rule="evenodd" d="${d}"/>`).join('')
   const art = placed.length ? `<clipPath id="${name}-panels">${mask}</clipPath><g id="${name}-artwork" clip-path="url(#${name}-panels)">${placed.join('')}</g>` : ''
   const content = `<g id="${name}" fill="#000"><title>${titles[name]}</title><g id="${name}-vehicle" fill-rule="evenodd" stroke-linejoin="round" stroke="#242d32" stroke-width="1.45">${body}${outline}</g>${art}${analytic?.detail ?? ''}</g>`
-  return { ...side, marks, content }
+  return { ...side, marks, wrap: vinyl, content }
 }
 
 // The outlines traced from each loaded model, for as long as it is loaded.

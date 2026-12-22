@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import { BC_BOOKS, BC_FAMILIES, BC_FOOTNOTE } from '../../../manuals/bc/index.js'
 import { ManualLibrary, pageUrlFrom } from '../../manuals/ManualLibrary.jsx'
+import { manualsOf } from '../brand-manuals.js'
 import { manualVehicles } from '../manual-vehicles.js'
 import { GuideLinks, GuideSpots } from './GuideLinks.jsx'
 import { BuiltFrom } from './Sources.jsx'
@@ -8,24 +9,6 @@ import { BuiltFrom } from './Sources.jsx'
 const pageUrl = pageUrlFrom(`${import.meta.env.BASE_URL}manuals/bc/`)
 const builderUrl = (brand, book, page) => `?${new URLSearchParams({ brand: brand?.id ?? (book.id === 'hydro' ? 'bc-hydro-1983' : 'bc-province-1977'), view: 'guide', builder: 'manual', guide: book.id, ...(page && { page: page.id }) })}`
 
-/** Every manual book a brand cites: the `book` of each `{ book, page }` source anywhere in it. */
-const citedBooks = (brand) => {
-  const books = new Set()
-  const walk = (value) => {
-    if (Array.isArray(value)) return value.forEach(walk)
-    if (!value || typeof value !== 'object') return
-    if (typeof value.book === 'string' && 'page' in value) books.add(value.book)
-    Object.values(value).forEach(walk)
-  }
-  walk(brand)
-  return books
-}
-
-/**
- * Historical manuals, rebuilt as drawings. For a brand built from them, the shelf shows that
- * brand's own manuals (every book of each family it cites), with the rest a click away; a brand
- * built from none sees the whole library.
- */
 const vehicleStudy = {
   G16: ['semi', 'tractor and trailer'],
   G17: ['g17-box', 'box truck'],
@@ -34,15 +17,26 @@ const vehicleStudy = {
   V15: ['v15-trailer', 'trailer']
 }
 
+/**
+ * Historical manuals, rebuilt as drawings: the brand's own (every book of each family it cites), with
+ * the rest a click away. A brand built from none is not shown another's unless asked, by a link to a
+ * page or the button here.
+ */
 export const Manuals = ({ brand, fonts, openBuilt, brandIndex, openStudy, inspect }) => {
   const vehicles = openStudy && inspect ? manualVehicles(brand,fonts) : null
   const [everything, setEverything] = useState(false)
-  const own = useMemo(() => {
-    const cited = brand ? citedBooks(brand) : new Set()
-    return BC_FAMILIES.filter((family) => family.books.some((id) => cited.has(id)))
-  }, [brand])
+  const own = useMemo(() => manualsOf(brand), [brand])
   // A studio can open a historical example outside the current brand’s family.
   const requested = new URLSearchParams(globalThis.location?.search).get('guide')
+  if (!own.length && !requested && !everything) return (
+    <div className="view">
+      <section className="panel">
+        <h2>Manual library</h2>
+        <p className="muted">{brand?.name ?? 'This brand'} has no historical manuals. The library holds other organizations’ manuals, for reference.</p>
+        <button type="button" className="button button--quiet" onClick={() => setEverything(true)}>Browse the library</button>
+      </section>
+    </div>
+  )
   const filtered = own.length > 0 && !everything && (!requested || own.some((family) => family.books.includes(requested)))
   const families = filtered ? own : BC_FAMILIES
   const books = filtered ? BC_BOOKS.filter((book) => own.some((family) => family.books.includes(book.id))) : BC_BOOKS

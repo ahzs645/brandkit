@@ -7,10 +7,6 @@
 .apparel__fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
 
 /* A layer row: the name selects it; visibility and lock sit at its right. */
-.apparel__layer { padding: 0 4px 0 0; gap: 0; }
-.apparel__layer-select { background: transparent; border: 0; padding: 11px; text-align: left; flex: 1; min-width: 0; display: grid; gap: 4px; cursor: pointer; font: inherit; color: inherit; }
-.apparel__layer-toggle { border: 0; background: transparent; font: inherit; font-size: 12px; padding: 8px 6px; cursor: pointer; color: var(--ink-faint); }
-.apparel__layer-toggle[aria-pressed=true] { color: var(--ink); }
 
 .apparel__number { position: relative; display: block; }
 .apparel__number input { width: 100%; padding-right: 32px !important; }

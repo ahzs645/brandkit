@@ -30,8 +30,12 @@ import { vehicleModels, withBrandVehicle, withoutBrandVehicle } from '../../mock
 import { BrandVehicleForm } from '../../mockups/BrandVehicleForm.jsx'
 import { RigTurner } from '../../mockups/RigTurner.jsx'
 import { CameraControls, VehicleGuideForm, ExactValue } from '../../mockups/VehicleSetup.jsx'
+import { PrintPanels } from '../../mockups/PrintPanels.jsx'
 import { VehicleDrawing } from '../../mockups/VehicleDrawing.jsx'
 import { VectorStage } from '../../mockups/VectorStage.jsx'
+import { LayerRow } from '../../mockups/LayerRow.jsx'
+import { DrawButtons, DrawnControls, drawingChange, drawingFor, drawingTools } from '../../mockups/DrawnControls.jsx'
+import { TEXT_LIMIT, drawnArtwork, showsOn, stretches } from '../../mockups/drawn-artwork.js'
 import { sideSeen } from '../../mockups/vector-view.js'
 import { VehicleCatalog } from '../../mockups/VehicleCatalog.jsx'
 import { stageStyle } from '../../mockups/stage-backdrop.js'
@@ -170,6 +174,7 @@ export const Vehicles = ({ openManual, brand, fonts, source, requestedStudy, onS
     model: (path) => source.read(path),
     artwork: (artwork) => {
       if (artwork.kind === 'file') return fileUrl(source, artwork.file)
+      if (artwork.kind === 'drawn') return svgUrl(drawnArtwork(artwork.drawing, { brand, fonts, patterns }).svg)
       const logo = logos.find((entry) => entry.id === artwork.logo) ?? logos[0]
       if (!logo) throw new Error(`${brand.name} has no logo to place. Upload artwork instead.`)
       if (artwork.kind === 'unit') return svgUrl(unitSvg({ brand, fonts, text: artwork.tagline, ink: logo.ink }))
@@ -447,13 +452,32 @@ export const Vehicles = ({ openManual, brand, fonts, source, requestedStudy, onS
       setMessage({ text: 'Four-view review sheet exported with artwork dimensions.', error: false })
     } catch (error) { setMessage({ text: error.message, error: true }) } finally { studio.current?.restoreCamera(originalCamera); setReviewBusy(false) }
   }
+  // --- Artwork drawn here: words, shapes and patterns ---
+  const drawn = kind === 'drawn' ? selectedLayer?.artwork.drawing : null
+  const drawContext = { brand, fonts, patterns }
+  const changeDrawing = (changes, { live = false } = {}) => {
+    const next = drawingChange(drawn, changes, selectedLayer.placement, drawContext)
+    return run('setDrawing')(next.drawing, { live, placement: next.placement, aspect: next.aspect })
+  }
+  const addDrawing = ({ type, choice, area = project.area, placement, aspect }) => {
+    const paint = project.configuration?.cargoPaint && (area.endsWith('-body') || area === 'rear') ? project.configuration.cargoPaint : project.paint
+    const wrapped = wrap?.coverage === 'full' || (wrap?.coverage !== 'none' && /^(left|right)/.test(area))
+    const drawing = drawingFor({ type, choice, aspect }, showsOn(brandColours(brand), [paint, ...(wrapped ? wrap.colours : [])]))
+    const { width, height } = drawnArtwork(drawing, drawContext)
+    setPanel('artwork')
+    return run('draw')(drawing, { area, placement: placement ?? { u: 0, v: 0, rotation: 0, width: Math.min(areas[area].width * 0.4, areas[area].height * 0.6 * width / height) }, aspect: width / height })
+  }
+  const drawTools = useMemo(() => drawingTools(patterns), [patterns])
+  const textAspect = useMemo(() => { const { width, height } = drawnArtwork(drawingFor({ type: 'text' }, '#000000'), drawContext); return width / height }, [brand, fonts])
   // --- 3D, its parallel views, or the drawing ---
   const vectorView = useRef('sheet')
   const vectorEdit = {
     select: (id) => { if (snap?.selectedLayer?.id !== id) run('selectLayer')(id, { keepCamera: true }); setPanel('artwork') },
     place: (placement) => run('setPlacement')(placement, { live: true }),
     commit: run('commit'),
-    cancel: (placement) => { run('setPlacement')(placement, { live: true }); run('commit')() }
+    cancel: (placement) => { run('setPlacement')(placement, { live: true }); run('commit')() },
+    reshape: (placement, ratio) => run('setDrawing')({ ...drawn, ratio }, { placement, aspect: ratio }),
+    remove: () => run('removeLayer')()
   }
   const chooseProjection = (value) => {
     if (value === 'vector') {
@@ -490,7 +514,8 @@ export const Vehicles = ({ openManual, brand, fonts, source, requestedStudy, onS
     <div className="view mockup vehicles">
       {form && <BrandVehicleForm brand={brand} initial={form.id} startFrom={shapeOf(project?.model)} onSave={vehicleSaved} onClose={() => setForm(null)} />}
       {drawing === 'manual' && <ManualDrawing label={snap.model.label} model={project.model} initial={plateId} onCamera={matchCamera} onApply={applyPeriod} onClose={() => setDrawing(false)}/>}
-      {drawing && drawing !== 'manual' && <VehicleDrawing parallel={snap?.projection==='orthographic'} brand={brand} studio={studio} model={project.model} onClose={() => setDrawing(false)} />}
+      {drawing === 'panels' && <PrintPanels studio={studio} brand={brand} project={project} model={vehicleModel(project.model).label} configuration={configurationSummary(project.model, project.configuration)} areas={areas} onClose={() => setDrawing(false)} />}
+      {drawing === 'camera' && <VehicleDrawing parallel={snap?.projection==='orthographic'} brand={brand} studio={studio} model={project.model} onClose={() => setDrawing(false)} />}
       <section className="panel mockup__stage-panel" aria-label="Vehicle mockup">
         <div className="mockup__toolbar">
           <div className="mockup__title"><strong>{project ? vehicleModel(project.model)?.label : 'Vehicle'}</strong><span>{project ? `${configurationSummary(project.model, project.configuration) || project.paint.toUpperCase()} · ${project.layers?.length ?? 0} artwork ${project.layers?.length === 1 ? 'layer' : 'layers'}${vehicleModel(project.model)?.legacy ? ' · legacy asset' : ''}` : 'Preparing the vehicle…'}</span></div>
@@ -542,14 +567,16 @@ export const Vehicles = ({ openManual, brand, fonts, source, requestedStudy, onS
             {VIEWS.filter(([id]) => snap?.projection !== 'orthographic' || id !== 'angle').map(([id, label]) => <button key={id} type="button" disabled={!editable} aria-pressed={snap?.view === id} onClick={() => run('cameraView')(id, null, { keepTurn: true })}>{label}</button>)}
           </div>
           {vector && project && <VectorStage name={brand.name} draw={() => studio.current.drawing(brand.name, { live: true })} swing={run('swing')} waiting="Drawing the five sides…"
-            version={project} ready={snap.ready && !snap.busy} layers={project.layers} areas={areas} selectedId={snap.selectedLayer?.id} edit={vectorEdit}
+            version={project} ready={snap.ready && !snap.busy} layers={project.layers.map((layer) => ({ ...layer, stretches: stretches(layer.artwork.drawing) }))} areas={areas} selectedId={snap.selectedLayer?.id} edit={vectorEdit}
+            tools={drawTools} onDraw={addDrawing} textAspect={textAspect}
+            words={drawn?.type === 'text' && !drawn.text.includes('\n') ? { value: drawn.text, limit: TEXT_LIMIT, change: (text) => changeDrawing({ text }, { live: true }), done: commit } : null}
             side={snap.projection === 'orthographic' ? snap.view : sideSeen(snap.camera)} disabled={!editable} leaving={vector === 'leaving'} onView={(value) => { vectorView.current = value }}
             onError={(error) => { setVector(false); setMessage({ text: error.message, error: true }) }} onLeft={() => setVector((now) => now === 'leaving' ? false : now)} />}
         </div>
         </div></StagePeek>
         <p className={`mockup__status vehicle-stage__status${message.error ? ' mockup__status--error vehicle-stage__status--error' : ''}`} role={message.error ? 'alert' : 'status'}>{message.text}</p>
         <div className="mockup__footer">
-          <span className="mockup__hint">{vector ? 'Drag a mark to move it here and in 3D · drag the paper to pan · scroll or pinch to zoom' : snap?.projection === 'orthographic' ? 'Parallel views · select a mark to edit it' : snap?.mode === 'view' ? 'Select a mark to edit · drag to turn · scroll or pinch to zoom' : 'Drag the logo · corners resize · the round handle turns it (Shift: 15° steps) · arrow keys nudge'}</span>
+          <span className="mockup__hint">{vector ? 'Drag artwork to move it here and in 3D · draw text, shapes and patterns with the tools below · scroll or pinch to zoom' : snap?.projection === 'orthographic' ? 'Parallel views · select a mark to edit it' : snap?.mode === 'view' ? 'Select a mark to edit · drag to turn · scroll or pinch to zoom' : 'Drag the logo · corners resize · the round handle turns it (Shift: 15° steps) · arrow keys nudge'}</span>
           {snap?.model && <span className="mockup__credits">{snap.model.fidelity === 'reference'
             ? reference && openManual ? <span>Brandkit study · <button type="button" className="link" onClick={()=>openManual(bookFor(reference.page),reference.page)}>BC {reference.page.startsWith('V')?'Vehicle':'General'} Manual · {reference.page}</button></span>
             : snap.model.manualPage ? <span>{snap.model.own ? `${brand.name}’s own vehicle, on a brandkit study` : 'Brandkit study'}</span>
@@ -698,7 +725,9 @@ export const Vehicles = ({ openManual, brand, fonts, source, requestedStudy, onS
           {snap?.preview && <div className="mockup__preview" style={{background: panelPaint}}><img src={snap.preview} alt="The logo artwork being placed" /></div>}
           {selectedLayer.locked && <button type="button" disabled={!editable} className="button button--quiet" onClick={() => run('updateLayer')({locked:false})}>Unlock artwork</button>}
           {!selectedLayer.visible && <button type="button" disabled={!editable} className="button button--quiet" onClick={() => run('updateLayer')({visible:true})}>Show artwork</button>}
-          <fieldset className="vehicles__fieldset" disabled={!layerEditable}>
+          {drawn ? <fieldset className="vehicles__fieldset" disabled={!layerEditable}>
+            <DrawnControls key={selectedLayer.id} drawing={drawn} brand={brand} fonts={fonts} patterns={patterns} colours={swatches} disabled={!layerEditable} change={changeDrawing} commit={commit} />
+          </fieldset> : <fieldset className="vehicles__fieldset" disabled={!layerEditable}>
             <div className="mockup__heading">
               <span className="field__label">Artwork colour</span>
               {project.artwork.ink
@@ -711,23 +740,32 @@ export const Vehicles = ({ openManual, brand, fonts, source, requestedStudy, onS
               <ArtworkHex key={selectedLayer.id} value={project.artwork.ink} onChange={ink => run('setArtwork')({ ink })} />
               <span className="field__hint">This layer only</span>
             </div>
-          </fieldset>
+          </fieldset>}
         </section>}
         <section className="vehicles__layers" aria-label="Artwork layers">
           <div className="mockup__heading"><h2>Artwork layers</h2><button type="button" className="button button--quiet" disabled={!editable} onClick={() => run('addLayer')()}>+ Add layer</button></div>
-          {[false, true].map((unplaced) => <div key={String(unplaced)} className="vehicles__layer-group">{unplaced && project?.layers?.some((layer) => layer.unplaced) && <h3>Unplaced artwork</h3>}{project?.layers?.filter((layer) => Boolean(layer.unplaced) === unplaced).map((layer) => <button type="button" className="mockup__layer vehicles__layer" key={layer.id} data-layer-id={layer.id} aria-pressed={project.selectedLayerId === layer.id} disabled={!editable} onClick={() => run('selectLayer')(layer.id)}><span className="vehicles__layer-symbol">{layer.unplaced ? '↪' : layer.visible ? '◈' : '○'}</span><span><strong>{layer.name}</strong><small>{layer.unplaced ? layer.unplacedReason : `${areas[layer.area]?.label ?? layer.area} · ${Math.round(layer.placement.width * 1000)} mm`}{!layer.visible ? ' · Hidden' : ''}{layer.locked ? ' · Locked' : ''}</small></span></button>)}</div>)}
+          <DrawButtons disabled={!editable} onDraw={(type) => addDrawing({ type, choice: drawTools[type]?.[0].value })} />
+          {[false, true].map((unplaced) => {
+            const layers = project?.layers?.filter((layer) => Boolean(layer.unplaced) === unplaced) ?? []
+            return layers.length > 0 && <div key={String(unplaced)} className="vehicles__layer-group">
+              {unplaced && <h3>Unplaced artwork</h3>}
+              <div className="mockup__layers" role="list" aria-label={unplaced ? 'Unplaced artwork' : 'Placed artwork'}>{layers.map((layer) => <LayerRow key={layer.id} id={layer.id} name={layer.name}
+                type={layer.artwork?.drawing?.type ?? (layer.artwork?.kind === 'unit' ? 'text' : 'logo')} visible={layer.visible} locked={layer.locked} selected={project.selectedLayerId === layer.id} disabled={!editable}
+                detail={layer.unplaced ? layer.unplacedReason : `${areas[layer.area]?.label ?? layer.area} · ${Math.round(layer.placement.width * 1000)} mm`}
+                onSelect={() => run('selectLayer')(layer.id)} onVisible={() => run('updateLayer')({ visible: !layer.visible }, layer.id)} onLock={() => run('updateLayer')({ locked: !layer.locked }, layer.id)} />)}</div>
+            </div>
+          })}
           {selectedLayer && <>
             <Field label="Layer name"><input type="text" maxLength={100} value={selectedLayer.name} disabled={!editable} onChange={(event) => run('updateLayer')({ name: event.target.value })} /></Field>
-            <div className="vehicles__layer-flags"><label className="mockup__check"><input type="checkbox" checked={selectedLayer.visible} disabled={!editable} onChange={(event) => run('updateLayer')({ visible: event.target.checked })} /><span>Visible</span></label><label className="mockup__check"><input type="checkbox" checked={selectedLayer.locked} disabled={!editable} onChange={(event) => run('updateLayer')({ locked: event.target.checked })} /><span>Lock artwork</span></label></div>
             <div className="mockup__row"><button type="button" className="button button--quiet" disabled={!editable} onClick={() => run('duplicateLayer')()}>Duplicate</button><button type="button" className="button button--quiet" disabled={!editable} onClick={() => run('moveLayer')(-1)}>Move down</button><button type="button" className="button button--quiet" disabled={!editable} onClick={() => run('moveLayer')(1)}>Move up</button><button type="button" className="button button--quiet" disabled={!editable} onClick={() => run('removeLayer')()}>Remove layer</button></div>
             {selectedLayer.unplaced && <div className="mockup__warning"><strong>Original placement preserved</strong><p>Stored artwork: {selectedLayer.placement.width.toFixed(2)} × {(selectedLayer.placement.width / (selectedLayer.aspect || 1)).toFixed(2)} m.</p><p>{selectedLayer.unplacedReason} Restore that configuration to recover it automatically, or place it on a chosen surface.</p><label className="field"><span className="field__label">New surface</span><Select aria-label="New surface" value={Object.hasOwn(areas, remapArea) ? remapArea : 'left'} onChange={setRemapArea} options={Object.entries(areas).map(([value, area]) => ({ value, label: area.label }))} /></label><button type="button" className="button" disabled={!editable || selectedLayer.locked} onClick={() => run('remapLayer')(selectedLayer.id, Object.hasOwn(areas, remapArea) ? remapArea : 'left')}>Place on selected surface</button></div>}
           </>}
         </section>
         {selectedLayer && !selectedLayer.unplaced && <fieldset className="vehicles__fieldset" disabled={!layerEditable}>
         <section>
-          <h2>Selected artwork</h2>
+          <h2>{drawn ? 'Placement' : 'Selected artwork'}</h2>
           {kind === 'fleet' && <p className="field__hint">Fleet combines the logo with optional supporting text and a website.</p>}
-          <Segmented label="Logo" value={kind ?? 'fleet'} onChange={chooseKind} options={kindOptions} />
+          {!drawn && <Segmented label="Logo" value={kind ?? 'fleet'} onChange={chooseKind} options={kindOptions} />}
           {kind === 'unit' && <Field label="Unit number">
             <input type="text" maxLength={20} value={project.artwork.tagline} onChange={event => studio.current?.setArtwork({ tagline: event.target.value }, { live: true })} onBlur={commit} />
           </Field>}
@@ -824,6 +862,9 @@ export const Vehicles = ({ openManual, brand, fonts, source, requestedStudy, onS
           <h3>Flat drawing</h3>
           <p className="field__hint">All five elevations or a single view, with the body and markings as editable vector paths.{isArticulated(project?.model) && wrap?.coverage !== 'none' && ' The trailer in perspective is drawn when Wrap coverage is None.'}</p>
           <button type="button" className="button" disabled={!editable || vector === true} onClick={() => chooseProjection('vector')}>Open the vector drawing</button>
+          <h3>Print panels</h3>
+          <p className="field__hint">The wrap and marks cut to the width of the film, numbered on the vehicle, with an estimate of the film and room to sign.</p>
+          <button type="button" className="button button--quiet" onClick={() => setDrawing('panels')}>Plan print panels</button>
           {snap?.model?.fidelity === 'reference' && <>
             <h3>3D model</h3>
             <p className="field__hint">The GLB includes paint and visible artwork as textures. Save the mockup separately to edit placements in Brandkit.</p>

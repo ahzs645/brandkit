@@ -21,7 +21,7 @@ try {
   await open()
   const dialog = page.getByRole('dialog', { name: 'All sections' })
   const sections = await dialog.locator('strong').allTextContents()
-  assert.equal(sections.length, 22)
+  assert.equal(sections.length, 21)
   await page.screenshot({ path: output + '/directory.jpg' })
   await dialog.getByRole('searchbox').fill('wrap')
   assert.deepEqual(await dialog.locator('strong').allTextContents(), ['Vehicles'])

@@ -1,5 +1,7 @@
 import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { areaBox, drawnSize, fitWindow, markBox, movePlacement, noMotion, pullPlacement, turnPlacement, zoomWindow } from './vector-view.js'
+import { areaBox, drawnPlacement, drawnSize, facesSide, fitWindow, groundAt, markBox, movePlacement, noMotion, pointOnArea, pullPlacement, stretchPlacement, turnPlacement, zoomWindow } from './vector-view.js'
+import { DRAWN_LABELS } from './drawn-artwork.js'
+import { DrawnIcon } from './DrawnControls.jsx'
 import './vector-stage.css'
 
 const SHORT = { sheet: 'All views', left: 'Left', right: 'Right', front: 'Front', rear: 'Rear', top: 'Above', back: 'Back' }
@@ -19,9 +21,14 @@ const Drawing = memo(({ svg }) => <g className="vector-stage__drawing" dangerous
  * the studio's. `layers` are `{ id, name, visible, locked, unplaced, area, placement }` with sizes
  * in metres, on `areas` in vehicle-layout.js's form. `side` is the one the 3D view faces. `edit` is
  * `{ select(id), place(placement), commit(), cancel(placement) }` for the selected layer: `place`
- * while it is dragged, then one of the others.
+ * while it is dragged, then one of the others; `reshape(placement, aspect)` when an edge of a layer
+ * marked `stretches` is pulled, and `remove()` for the Delete key.
+ *
+ * `tools` are what can be drawn: `{ shape: [{ value, label }], pattern: [...] }`, with text always
+ * there. `onDraw({ type, choice, area, placement, aspect })` adds it and resolves to its layer's id.
+ * `words` is the selected text, `{ value, limit, change(text), done() }`, edited on the page.
  */
-export const VectorStage = ({ name, draw, swing, version, layers, areas, selectedId, side: facing, edit, waiting = 'Drawing the vectors…', ready = true, disabled, leaving, onView, onError, onLeft }) => {
+export const VectorStage = ({ name, draw, swing, version, layers, areas, selectedId, side: facing, edit, waiting = 'Drawing the vectors…', ready = true, disabled, leaving, onView, onError, onLeft, tools, onDraw, words, textAspect = 3 }) => {
   const paper = useRef(null)
   const art = useRef(null)
   const [choices, setChoices] = useState([])
@@ -34,6 +41,12 @@ export const VectorStage = ({ name, draw, swing, version, layers, areas, selecte
   const pointers = useRef(new Map())
   const flight = useRef(0)
   const selected = layers.find((layer) => layer.id === selectedId)
+  // The tool in hand (`{ type, choice }`), what it was last used for, and what is being drawn.
+  const [tool, setTool] = useState(null)
+  const lastChoice = useRef({})
+  const [ghost, setGhost] = useState(null)
+  const wordsInput = useRef(null)
+  const typeNext = useRef(null)
   const choice = choices.find((item) => item.value === view) ?? choices[0]
 
   useEffect(() => { if (choice) onView(choice.value) }, [choice?.value])
@@ -82,6 +95,8 @@ export const VectorStage = ({ name, draw, swing, version, layers, areas, selecte
       const layer = layers.find((item) => item.id === mark.layer)
       const node = art.current.querySelector('#' + mark.id)
       if (!layer || !node || !areas[layer.area]) continue
+      // Redrawn in another shape: the new drawing is on its way.
+      if (layer.aspect && Math.abs(layer.aspect / mark.aspect - 1) > 0.01) continue
       const at = markBox(side, areas[layer.area], layer.placement, mark.aspect)
       // Coordinates inside the drawing are the side's own.
       if (!drawn.has(mark.id)) {
@@ -175,9 +190,45 @@ export const VectorStage = ({ name, draw, swing, version, layers, areas, selecte
     return () => element.removeEventListener('wheel', turn)
   }, [])
 
+  // --- Drawing new artwork --------------------------------------------------------------------
+  const grounds = tool ? (choice?.views ?? []).flatMap((side) => Object.entries(areas).filter(([, area]) => facesSide(side, area)).map(([id, area]) => ({ id, side, area }))) : []
+  const take = (type, value) => {
+    const next = tools[type]?.length ? value ?? lastChoice.current[type] ?? tools[type][0].value : undefined
+    lastChoice.current[type] = next
+    setTool({ type, choice: next })
+  }
+  const shapeOf = (now, to, square) => {
+    const { side, area } = now.ground, point = pointOnArea(side, area, to)
+    return drawnPlacement(area, now.start, point, { square, tapped: !now.moved, ...(tool.type === 'text' ? { as: 'words', aspect: textAspect } : tool.choice === 'line' ? { as: 'line', aspect: 20 } : { aspect: tool.type === 'pattern' ? 2 : 1.3 }) })
+  }
+  const putDown = async (now, to, square) => {
+    const drawn = { ...shapeOf(now, to, square), ground: now.ground }
+    setGhost(drawn)
+    setTool(null)
+    const id = await onDraw({ ...tool, area: now.ground.id, placement: drawn.placement, aspect: drawn.aspect })
+    if (!live.current) return
+    if (!id) { setGhost(null); return }
+    if (tool.type === 'text') typeNext.current = id
+    setGhost((held) => held === drawn ? { ...drawn, id } : held)
+  }
+  // What was drawn is held on the page until the drawing itself has it.
+  useEffect(() => { if (ghost?.id && choices.some((item) => holds(item, ghost.id))) setGhost(null) }, [choices, ghost])
+  useEffect(() => {
+    if (!words || typeNext.current !== selected?.id) return
+    typeNext.current = null
+    wordsInput.current?.focus({ preventScroll: true })
+    wordsInput.current?.select()
+  }, [Boolean(words), selected?.id, ghost])
+
   const endGesture = (cancelled) => {
     const now = gesture.current
     gesture.current = null
+    if (now?.kind === 'stretch') {
+      if (!cancelled && now.to) edit.reshape(now.to.placement, now.to.aspect)
+      setGhost(null)
+      return
+    }
+    if (now?.kind === 'draw') { setGhost(null); return }
     if (!now?.placement) return
     if (cancelled) edit.cancel(now.placement)
     else if (now.moved) edit.commit()
@@ -195,10 +246,17 @@ export const VectorStage = ({ name, draw, swing, version, layers, areas, selecte
     }
     flight.current++
     const from = pointAt(event)
+    if (tool) {
+      // The mouse press a phone sends after a tap would take the focus from the words just begun.
+      event.preventDefault()
+      const ground = groundAt(grounds, from)
+      if (ground) { gesture.current = { kind: 'draw', id: event.pointerId, from, ground, start: pointOnArea(ground.side, ground.area, from) }; return }
+      kind = 'pan'
+    }
     if (kind === 'pan') { gesture.current = { kind, id: event.pointerId, window: shownFrame, x: event.clientX, y: event.clientY }; return }
     const layer = mark.of
     edit.select(layer.id)
-    gesture.current = { kind, id: event.pointerId, from, ...(canEdit(layer) ? { placement: { ...layer.placement }, area: areas[layer.area], side: mark.side, aspect: mark.aspect } : { kind: 'none' }) }
+    gesture.current = { kind, id: event.pointerId, from, ...(canEdit(layer) ? { placement: { ...layer.placement }, area: areas[layer.area], side: mark.side, aspect: mark.box.width / mark.box.height, edge: mark.edge } : { kind: 'none' }) }
   }
   const move = (event) => {
     if (!pointers.current.has(event.pointerId)) return
@@ -218,11 +276,23 @@ export const VectorStage = ({ name, draw, swing, version, layers, areas, selecte
       setFrame({ ...now.window, x: now.window.x - (event.clientX - now.x) * scale, y: now.window.y - (event.clientY - now.y) * scale })
       return
     }
+    if (now.kind === 'draw') {
+      const to = pointAt(event)
+      if (!now.moved && Math.hypot(to.x - now.from.x, to.y - now.from.y) < 6 * shownFrame.width / size.width) return
+      now.moved = true
+      setGhost({ ...shapeOf(now, to, event.shiftKey), ground: now.ground })
+      return
+    }
     if (!now.placement) return
     const to = pointAt(event)
     // A tap that slips a little selects without moving.
     if (!now.moved && Math.hypot(to.x - now.from.x, to.y - now.from.y) < 3 * shownFrame.width / size.width) return
     now.moved = true
+    if (now.kind === 'stretch') {
+      now.to = stretchPlacement(now.side, now.area, now.placement, now.aspect, now.edge, to)
+      setGhost({ ...now.to, ground: { side: now.side, area: now.area } })
+      return
+    }
     const box = markBox(now.side, now.area, now.placement, now.aspect)
     edit.place(now.kind === 'move' ? movePlacement(now.side, now.area, now.placement, to.x - now.from.x, to.y - now.from.y)
       : now.kind === 'turn' ? turnPlacement(box, now.placement, now.from, to, event.shiftKey ? 15 : 0)
@@ -231,10 +301,17 @@ export const VectorStage = ({ name, draw, swing, version, layers, areas, selecte
   const up = (event) => {
     if (!pointers.current.delete(event.pointerId)) return
     if (gesture.current?.kind === 'pinch') { if (!pointers.current.size) gesture.current = null; return }
+    if (gesture.current?.kind === 'draw' && event.type !== 'pointercancel') {
+      const now = gesture.current
+      gesture.current = null
+      putDown(now, pointAt(event), event.shiftKey)
+      return
+    }
     endGesture(event.type === 'pointercancel')
   }
   const keys = (event) => {
     if (event.key === 'Escape' && gesture.current) { endGesture(true); return }
+    if (event.key === 'Escape' && tool) { setTool(null); return }
     if (disabled || !fit || event.ctrlKey || event.metaKey || event.altKey) return
     const step = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[event.key]
     const mark = marks.find((item) => item.key === event.target.dataset?.mark)
@@ -243,6 +320,7 @@ export const VectorStage = ({ name, draw, swing, version, layers, areas, selecte
       edit.place(movePlacement(mark.side, areas[selected.area], selected.placement, step[0] * metres * mark.side.density, step[1] * metres * mark.side.density))
       edit.commit()
     } else if (step) { flight.current++; setFrame({ ...shownFrame, x: shownFrame.x + step[0] * shownFrame.width / 12, y: shownFrame.y + step[1] * shownFrame.width / 12 }) }
+    else if ((event.key === 'Delete' || event.key === 'Backspace') && canEdit(selected) && edit.remove) edit.remove()
     else if (event.key === '+' || event.key === '=') zoom(1.3)
     else if (event.key === '-') zoom(1 / 1.3)
     else if (event.key === '0' || event.key === 'f') flyTo(fit)
@@ -253,16 +331,17 @@ export const VectorStage = ({ name, draw, swing, version, layers, areas, selecte
 
   const marks = (choice?.views ?? []).flatMap((side) => side.marks.flatMap((mark) => {
     const of = layers.find((item) => item.id === mark.layer)
-    return of?.visible && areas[of.area] ? [{ ...mark, key: mark.id, of, side, box: markBox(side, areas[of.area], of.placement, mark.aspect) }] : []
+    return of?.visible && areas[of.area] ? [{ ...mark, key: mark.id, of, side, box: markBox(side, areas[of.area], of.placement, of.aspect ?? mark.aspect) }] : []
   }))
   const px = shownFrame && size ? shownFrame.width / size.width : 1
   const place = ({ x, y, angle }) => `translate(${x} ${y}) rotate(${angle})`
 
   return <>{!shown && !leaving && <p className="vector-stage__wait" role="status">{waiting}</p>}
-  <div className="vector-stage" data-shown={shown} data-leaving={Boolean(leaving)} data-view={choice?.value} data-outlines={outlines} inert={!shown || leaving}>
+  <div className="vector-stage" data-shown={shown} data-leaving={Boolean(leaving)} data-view={choice?.value} data-outlines={outlines} data-tool={tool?.type} inert={!shown || leaving}>
     <div ref={paper} className="vector-stage__paper" tabIndex={0} role="group" aria-label={`${name} vector drawing. Arrow keys move it, plus and minus zoom, 0 fits it.`} onPointerDown={(event) => press(event)} onPointerMove={move} onPointerUp={up} onPointerCancel={up} onKeyDown={keys}>
       {shownFrame && <svg ref={art} viewBox={`${shownFrame.x} ${shownFrame.y} ${shownFrame.width} ${shownFrame.height}`}>
         <Drawing svg={choice.svg} />
+        {grounds.map(({ id, side, area }) => { const box = areaBox(side, area); return <rect key={`${side.name}-${id}`} className="vector-stage__ground" transform={place(box)} x={-box.width / 2} y={-box.height / 2} width={box.width} height={box.height} /> })}
         {marks.map(({ key, of, box, ...mark }) => {
           const chosen = selected?.id === of.id
           // Handles stand clear of artwork that is small on screen, so it can still be seen and held.
@@ -275,20 +354,34 @@ export const VectorStage = ({ name, draw, swing, version, layers, areas, selecte
             })()}
             <g transform={place(box)}>
               <rect className="vector-stage__box" data-mark={key} role="button" tabIndex={0} aria-pressed={chosen} aria-label={`${of.name} on the ${choices.find((item) => item.value === mark.side.name)?.label.toLowerCase() ?? 'drawing'}`} x={-box.width / 2} y={-box.height / 2} width={box.width} height={box.height}
-                onPointerDown={(event) => press(event, 'move', { ...mark, key, of })} />
-              {chosen && canEdit(of) && !disabled && <>
+                onPointerDown={(event) => press(event, 'move', { ...mark, key, of, box })} />
+              {chosen && canEdit(of) && !disabled && !tool && <>
+                {of.stretches && [[0, -1], [1, 0], [0, 1], [-1, 0]].map((edge) => <rect key={edge.join()} className="vector-stage__handle vector-stage__handle--edge" data-handle="stretch" data-edge={edge[0] ? 'x' : 'y'} x={edge[0] * across - (edge[0] ? 3.5 : 8) * px} y={edge[1] * down - (edge[1] ? 3.5 : 8) * px} width={(edge[0] ? 7 : 16) * px} height={(edge[1] ? 7 : 16) * px} onPointerDown={(event) => press(event, 'stretch', { ...mark, key, of, box, edge })} />)}
                 <line className="vector-stage__stem" y1={-down} y2={-stem} />
-                {[[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([x, y]) => <circle key={`${x}${y}`} className="vector-stage__handle" data-handle="scale" r={6 * px} cx={x * across} cy={y * down} onPointerDown={(event) => press(event, 'pull', { ...mark, key, of })} />)}
-                <circle className="vector-stage__handle vector-stage__handle--turn" data-handle="rotate" r={7 * px} cy={-stem} onPointerDown={(event) => press(event, 'turn', { ...mark, key, of })} />
+                {[[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([x, y]) => <circle key={`${x}${y}`} className="vector-stage__handle" data-handle="scale" r={6 * px} cx={x * across} cy={y * down} onPointerDown={(event) => press(event, 'pull', { ...mark, key, of, box })} />)}
+                <circle className="vector-stage__handle vector-stage__handle--turn" data-handle="rotate" r={7 * px} cy={-stem} onPointerDown={(event) => press(event, 'turn', { ...mark, key, of, box })} />
               </>}
             </g>
           </g>
         })}
+        {ghost && (() => { const box = markBox(ghost.ground.side, ghost.ground.area, ghost.placement, ghost.aspect); return <rect className="vector-stage__ghost" transform={place(box)} x={-box.width / 2} y={-box.height / 2} width={box.width} height={box.height} /> })()}
       </svg>}
     </div>
     <div className="mockup__views" role="group" aria-label="Drawing view">
       {choices.map((item) => <button key={item.value} type="button" title={item.label} aria-pressed={choice.value === item.value} onClick={() => show(item.value)}>{SHORT[item.value] ?? item.label}</button>)}
     </div>
+    {tools && <div className="vector-stage__draw">
+      {tool ? <div className="vector-stage__strip" role="group" aria-label={`${DRAWN_LABELS[tool.type]} options`}>
+        {tools[tool.type]?.map((item) => <button key={item.value} type="button" aria-pressed={tool.choice === item.value} onClick={() => take(tool.type, item.value)}>{item.label}</button>)}
+        <span>{grounds.length ? 'Drag inside a dashed panel, or tap for a usual size' : 'This view has no panel to draw on. Choose another view.'}</span>
+      </div>
+        : words && canEdit(selected) && <div className="vector-stage__strip">
+          <input ref={wordsInput} type="text" aria-label="Text on the drawing" maxLength={words.limit} value={words.value} disabled={disabled} onChange={(event) => words.change(event.target.value)} onBlur={words.done} onKeyDown={(event) => { if (event.key === 'Enter' || event.key === 'Escape') event.currentTarget.blur() }} />
+        </div>}
+      <div className="vector-stage__tray" role="group" aria-label="Draw">
+        {Object.entries(DRAWN_LABELS).map(([type, label]) => <button key={type} type="button" disabled={disabled} aria-pressed={tool?.type === type} title={`Draw ${label.toLowerCase()} on a panel`} onClick={() => (tool?.type === type ? setTool(null) : take(type))}><DrawnIcon type={type} />{label}</button>)}
+      </div>
+    </div>}
     <div className="vector-stage__tools">
       <button type="button" aria-pressed={outlines} onClick={() => setOutlines(!outlines)}>Outlines</button>
       <span role="group" aria-label="Zoom">

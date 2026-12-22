@@ -6,7 +6,8 @@
 import { useState } from 'react'
 import { isDark, rgb } from '../../engine/brand.js'
 import { download } from '../../export/render.js'
-import { colourEntries, contrast, grade, paletteShades, printValues, ratioLabel, rolePairs, tintsOf } from '../colours.js'
+import { colourEntries, contrast, evenColumns, grade, paletteShades, printValues, ratioLabel, rolePairs, tintsOf } from '../colours.js'
+import { COLOUR_VISION, closePairs, mergedPairs, seenAs } from '../../engine/colour-vision.js'
 import { SHADE_STOPS } from '../../engine/guidelines.js'
 import { ColourChips, copyText as copy, PageNav, Segmented, usePhone, useShort } from '../ui.jsx'
 import '../guidelines.css'
@@ -62,7 +63,7 @@ const Palette = ({ brand, entries }) => {
         </div>
         <button type="button" className="button button--quiet" onClick={() => download(paletteCsv(brand, entries), `${brand.id}-colours.csv`)}>↓ CSV</button>
       </div>
-      <div className="colour-cards">
+      <div className="colour-cards" style={{ '--columns': evenColumns(shown.length, 7) }}>
         {shown.map((entry) => <ColourCard key={`${entry.own ? 'role' : 'colour'}-${entry.key}`} brand={brand} entry={entry} />)}
       </div>
       {more}
@@ -226,6 +227,28 @@ const Shades = ({ brand, entries }) => {
   )
 }
 
+/** The palette as people who tell fewer colours apart see it, and the colours that then look the same. */
+const Vision = ({ entries }) => (
+  <section id="colour-vision" className="panel panel--anchor">
+    <div className="panel__head">
+      <h2>Colour blindness</h2>
+      <p className="muted">The palette as people who tell fewer colours apart see it. Where two colours look alike, add a label, an icon or a difference in brightness.</p>
+    </div>
+    <div className="vision">
+      {[{ id: 'all', label: 'Most people', name: 'Full colour vision' }, ...COLOUR_VISION].map(({ id, label, name }) => {
+        const alike = id === 'all' ? closePairs(entries) : mergedPairs(entries, id)
+        return (
+          <div key={id} className="vision__row">
+            <span className="vision__name"><strong>{label}</strong><small>{name}</small></span>
+            <span className="vision__colours" role="img" aria-label={`The palette, ${name}`}>{entries.map((entry) => <i key={`${entry.own}-${entry.key}`} title={entry.name} style={{ background: seenAs(entry.hex, id) }} />)}</span>
+            <span className={`vision__merged${alike.length ? '' : ' vision__merged--none'}`}>{alike.length ? <><b>{id === 'all' ? 'Close for everyone:' : 'Now look alike too:'}</b> {alike.slice(0, 3).map(([a, b]) => `${a.name} and ${b.name}`).join(', ')}{alike.length > 3 ? ` and ${alike.length - 3} more` : ''}</> : id === 'all' ? 'No two are close' : 'No others run together'}</span>
+          </div>
+        )
+      })}
+    </div>
+  </section>
+)
+
 export const Colour = ({ brand }) => {
   const entries = paletteShades(brand, colourEntries(brand))
   const parts = [
@@ -233,7 +256,8 @@ export const Colour = ({ brand }) => {
     rolePairs(brand).length > 0 && { id: 'colour-text', label: 'Text on grounds' },
     entries.length > 0 && { id: 'colour-tints', label: 'Tints' },
     entries.some((entry) => !entry.own && entry.shades.length) && { id: 'colour-shades', label: 'Shades' },
-    { id: 'colour-pairs', label: 'Every pair' }
+    { id: 'colour-pairs', label: 'Every pair' },
+    entries.length > 1 && { id: 'colour-vision', label: 'Colour blindness' }
   ].filter(Boolean)
   return (
     <div className="view">
@@ -245,6 +269,7 @@ export const Colour = ({ brand }) => {
       </div>
       <Shades brand={brand} entries={entries} />
       <Matrix entries={entries} />
+      {entries.length > 1 && <Vision entries={entries} />}
     </div>
   )
 }

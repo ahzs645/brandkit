@@ -3,6 +3,7 @@ import { bookFor } from '../../mockups/manual-fleet.js'
 import { productDocument } from '../../engine/products.js'
 import { guidePages, guideSheets } from '../../engine/guide.js'
 import { componentKey, guideTargets, pageConnections, withGuideLinks } from '../guide-components.js'
+import { manualsOf } from '../brand-manuals.js'
 import { guideExamples } from '../guide-examples.js'
 import { Select, SvgImage } from '../ui.jsx'
 import { GuideLinks, OpenArrow } from './GuideLinks.jsx'
@@ -217,9 +218,9 @@ export const Setup = ({ brand, fonts, entries, open, read, go, saveBrand }) => {
           <button className="button button--quiet" type="button" onClick={() => go('brand')}>
             Brand settings
           </button>
-          <button className="button button--quiet" type="button" onClick={() => go('manuals')}>
+          {manualsOf(brand).length > 0 && <button className="button button--quiet" type="button" onClick={() => go('manuals')}>
             Manual library
-          </button>
+          </button>}
           {entries.some((e) => e.id === 'vehicles') && (
             <button className="button" type="button" onClick={() => go('vehicles')}>
               Set up a vehicle

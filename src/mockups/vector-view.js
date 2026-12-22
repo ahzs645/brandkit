@@ -45,6 +45,58 @@ export const turnPlacement = (box, placement, from, to, step = 0) => {
   return { ...placement, rotation: step ? Math.round(rotation / step) * step : rotation }
 }
 
+/** A point in the drawing as metres from the middle of a panel. */
+export const pointOnArea = (side, area, { x, y }) => {
+  const box = areaBox(side, area)
+  const { u, v } = movePlacement(side, area, { u: 0, v: 0 }, x - box.x, y - box.y)
+  return { u, v }
+}
+const holdTo = (area, { u, v }) => ({ u: Math.max(-area.width / 2, Math.min(area.width / 2, u)), v: Math.max(-area.height / 2, Math.min(area.height / 2, v)) })
+/** The placement an edge is pulled to, as far as the panel goes: one side of the box moves and the others stay. */
+export const stretchPlacement = (side, area, placement, aspect, [ex, ey], pointer) => {
+  const to = markBox(side, area, { ...holdTo(area, pointOnArea(side, area, pointer)), width: 0, rotation: 0 }, 1)
+  const box = markBox(side, area, placement, aspect)
+  const turn = box.angle * Math.PI / 180, cos = Math.cos(turn), sin = Math.sin(turn)
+  const across = (to.x - box.x) * cos + (to.y - box.y) * sin, down = (to.y - box.y) * cos - (to.x - box.x) * sin
+  const least = Math.min(box.width, box.height, 0.02 * side.density)
+  let { width, height } = box
+  if (ex) width = Math.min(height * 20, Math.max(height / 10, least, ex * across + box.width / 2))
+  if (ey) height = Math.min(width * 10, Math.max(width / 20, least, ey * down + box.height / 2))
+  const dx = ex * (width - box.width) / 2, dy = ey * (height - box.height) / 2
+  return { placement: { ...movePlacement(side, area, placement, dx * cos - dy * sin, dx * sin + dy * cos), width: width / side.density }, aspect: width / height }
+}
+
+const holds = (area, { u, v }) => Math.abs(u) <= area.width / 2 && Math.abs(v) <= area.height / 2
+/** The panel a drawing starts on: the biggest one there, so there is the most room to draw. */
+export const groundAt = (grounds, point) => grounds.filter(({ side, area }) => holds(area, pointOnArea(side, area, point)))
+  .sort((a, b) => b.area.width * b.area.height - a.area.width * a.area.height)[0] ?? null
+
+/**
+ * What a drag from one point to another draws on a panel: `{ placement, aspect }`, in metres. A
+ * `line` runs between the points; a `box` spans them (`square` keeps it even); `words` start where
+ * the drag did and are as wide as it, `aspect` being theirs. A tap draws it at a usual size.
+ */
+export const drawnPlacement = (area, from, to, { as = 'box', aspect = 1.6, square = false, tapped = false } = {}) => {
+  const a = holdTo(area, from)
+  if (tapped) {
+    const width = Math.min(area.width * 0.35, area.height * 0.6 * aspect)
+    return { placement: { ...a, width, rotation: 0 }, aspect }
+  }
+  let b = holdTo(area, to)
+  if (as === 'line') {
+    const width = Math.hypot(b.u - a.u, b.v - a.v)
+    let rotation = degrees(Math.atan2(b.v - a.v, b.u - a.u))
+    if (square) rotation = Math.round(rotation / 15) * 15
+    return { placement: { u: a.u + Math.cos(rotation * Math.PI / 180) * width / 2, v: a.v + Math.sin(rotation * Math.PI / 180) * width / 2, width, rotation }, aspect }
+  }
+  let width = Math.abs(b.u - a.u), height = Math.abs(b.v - a.v)
+  if (square) { width = height = Math.min(Math.max(width, height), area.width / 2 + Math.sign(b.u - a.u) * -a.u, area.height / 2 + Math.sign(b.v - a.v) * -a.v) }
+  if (as === 'words') height = width / aspect
+  else { height = Math.max(height, width / 20); width = Math.max(width, height / 10) }
+  b = { u: a.u + (Math.sign(b.u - a.u) || 1) * width, v: a.v + (Math.sign(b.v - a.v) || -1) * height }
+  return { placement: { u: (a.u + b.u) / 2, v: (a.v + b.v) / 2, width, rotation: 0 }, aspect: width / height }
+}
+
 /** The side of the vehicle a camera sees most of: the left while a vehicle loads and there is none. */
 export const sideSeen = (camera) => {
   const { azimuth = 0, elevation = 0 } = camera ?? {}

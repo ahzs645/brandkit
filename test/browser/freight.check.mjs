@@ -114,7 +114,7 @@ try {
   await input.blur()
   await ready()
   await page.locator('[data-layer-id="mark-7"]').click()
-  await page.getByRole('checkbox', { name: 'Visible', exact: true }).uncheck()
+  await page.locator('.mockup__layer.is-selected').getByRole('button', { name: /^Hide / }).click()
   await ready()
   const edit = JSON.parse(await download('Save mockup', 'edit.json'))
   assert.equal(edit.configuration.cargoPaint, '#4b4f56')

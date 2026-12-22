@@ -153,3 +153,35 @@
   /* A list inside a list traps the thumb: on a phone it runs its length. */
   .plan-list { max-height: none; overflow: visible; }
 }
+
+/* --- Even rows ------------------------------------------------------------------------------------ */
+/* Cards fill their rows: no single card left over on a line of its own. */
+@media (min-width: 1101px) {
+  .colour-cards { grid-template-columns: repeat(var(--columns), minmax(0, 1fr)); }
+  .overview .palette { grid-template-columns: repeat(var(--columns), minmax(0, 1fr)); }
+}
+@media (max-width: 600px) {
+  .logo-grid:not(.profile-pictures, .asset-grid--small) > .asset-card:last-child:nth-child(odd) { grid-column: 1 / -1; }
+  .logo-grid:not(.profile-pictures, .asset-grid--small) > .asset-card:last-child:nth-child(odd) .asset-card__art { aspect-ratio: 32 / 9; }
+  /* A colour, its value and its roles on one line. */
+  .colour-edit { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+  .colour-edit__item { grid-template-columns: 44px minmax(0, 1fr) auto; grid-template-areas: 'swatch text roles'; padding: 8px 10px; }
+  .colour-edit__roles { justify-content: flex-end; max-width: 46vw; }
+}
+
+/* --- Colour blindness ----------------------------------------------------------------------------- */
+.vision { display: grid; gap: 10px; }
+.vision__row { display: grid; grid-template-columns: 150px minmax(0, 1.4fr) minmax(0, 1fr); gap: 6px 18px; align-items: center; }
+.vision__name strong, .vision__name small { display: block; }
+.vision__name strong { font-size: 13.5px; }
+.vision__name small, .vision__merged { font-size: 12.5px; line-height: 1.45; color: var(--ink-muted); }
+.vision__merged b { font-weight: 600; color: var(--ink); }
+.vision__colours { display: flex; height: 48px; overflow: hidden; border: 1px solid var(--line); border-radius: var(--radius-sm); }
+.vision__colours i { flex: 1; }
+/* On a phone, a line for each kind of sight, and words only where colours run together. */
+@media (max-width: 760px) {
+  .vision__row { grid-template-columns: 92px minmax(0, 1fr); gap: 4px 12px; }
+  .vision__name small, .vision__merged--none { display: none; }
+  .vision__merged { grid-column: 2; }
+  .vision__colours { height: 34px; }
+}

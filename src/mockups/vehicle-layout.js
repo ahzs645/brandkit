@@ -3,6 +3,7 @@
 // the work truck 6.77 m); they place artwork in a visual mockup and are not measurements for
 // cutting vinyl.
 
+import { checkDrawing } from './drawn-artwork.js'
 import { PERIOD_BODIES, MANUAL_VIEWS, PREVIOUS_MESHES } from './manual-fleet.js'
 import { FREIGHT, freightSpec } from './freight.js'
 import { brandVehicle, brandVehicleIds } from './vehicle-registry.js'
@@ -152,7 +153,7 @@ const LEGACY_SCHEMAS = [OLD_SCHEMA, 'brandkit-vehicle-mockup/2']
 export const ASSET_VERSION = 'vehicle-assets/1'
 export const SURFACE_VERSION = 'vehicle-surfaces/2'
 export const MAX_LAYERS = 32
-export const ARTWORK_KINDS = Object.freeze(['logo', 'fleet', 'unit', 'upload', 'file', 'none'])
+export const ARTWORK_KINDS = Object.freeze(['logo', 'fleet', 'unit', 'upload', 'file', 'drawn', 'none'])
 export const WRAP_COVERAGE = Object.freeze(['none', 'sides', 'rear', 'full'])
 export const WRAP_SOURCES = Object.freeze(['graphic', 'pattern', 'upload', 'file'])
 export const WRAP_GRAPHICS = Object.freeze(['sweep', 'chevrons', 'stripes', 'two-tone'])
@@ -336,7 +337,7 @@ const wrapData = (input, { patterns, files } = {}) => {
 }
 
 /** Validated artwork, shared by legacy projects and every independent layer. */
-const artworkData = (input, { logos, files } = {}) => {
+const artworkData = (input, { logos, files, patterns } = {}) => {
   const artworkIn = record(input, 'artwork')
   const kind = choice(artworkIn, 'kind', ARTWORK_KINDS)
   let logo = text(artworkIn, 'logo', 200)
@@ -346,9 +347,9 @@ const artworkData = (input, { logos, files } = {}) => {
   const file = brandFile(artworkIn, files)
   if (kind === 'file' && !file) throw new Error('This mockup is missing its lettering artwork.')
   const ink = own(artworkIn, 'ink') && artworkIn.ink != null ? hexColour(artworkIn.ink, 'artwork colour') : null
-  return { kind, logo, ...(ink && { ink }), tagline: text(artworkIn, 'tagline', 100), website: text(artworkIn, 'website', 80), upload, file }
+  return { kind, logo, ...(ink && { ink }), tagline: text(artworkIn, 'tagline', 100), website: text(artworkIn, 'website', 80), upload, file, ...(kind === 'drawn' && { drawing: checkDrawing(artworkIn.drawing, { patterns }) }) }
 }
-const cloneArtwork = (artwork) => ({ ...artwork, upload: artwork.upload ? { ...artwork.upload } : null })
+const cloneArtwork = (artwork) => ({ ...artwork, upload: artwork.upload ? { ...artwork.upload } : null, ...(artwork.drawing && { drawing: { ...artwork.drawing } }) })
 const emptyArtwork = () => ({ kind: 'none', logo: '', tagline: '', website: '', upload: null, file: '' })
 
 /** A surface identity changes when its actual usable bounds or component changes. Paint does not. */
@@ -494,7 +495,7 @@ export const validateProject = (input, { logos, patterns, files, assets } = {}) 
       const placement = placementNumbers(source.placement)
       if (placement.width <= 0 || placement.width > 100 || Math.abs(placement.u) > 100 || Math.abs(placement.v) > 100) throw new Error('Invalid artwork dimensions.')
       if (typeof source.visible !== 'boolean' || typeof source.locked !== 'boolean') throw new Error('Invalid artwork visibility or lock.')
-      const artwork = artworkData(source.artwork, { logos, files })
+      const artwork = artworkData(source.artwork, { logos, files, patterns })
       const aspect = own(source, 'aspect') ? source.aspect : artwork.upload?.aspect ?? 3
       if (!validAspect(aspect)) throw new Error('Invalid artwork proportions.')
       project.layers.push({ id, name, model: targetModel, area, targetConfiguration, artwork, placement, visible: source.visible, locked: source.locked, aspect })

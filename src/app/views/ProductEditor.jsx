@@ -185,7 +185,7 @@ export const ProductEditor = ({ brand, draft, onDraft, problems, dirty, saveLabe
           {draft.items.map((item, index) => {
             const tones = resolved[index] ?? {}
             return (
-              <li key={`${item.id}-${index}`} className="product-editor__item" style={{ '--accent': tones.accent }}>
+              <li key={`${item.id}-${index}`} className="product-editor__item">
                 <div className="product-editor__grid">
                   <Text label="Name" value={item.name} onChange={(value) => edit((next) => { next.items[index].name = value })} />
                   <Text label="Id" value={item.id} hint="Names its files and CSS variables." onChange={(value) => edit((next) => { next.items[index].id = productSlug(value) })} />
