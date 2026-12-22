@@ -49,6 +49,7 @@ import { MockupProjects } from '../../mockups/MockupProjects.jsx'
 import { readMockupDraft } from '../../mockups/mockup-draft.js'
 import { vehicleReviewSheet } from '../../mockups/vehicle-review-sheet.js'
 import { VEHICLE_FILE_TYPES, liveryFiles, liveryProblems, liveryProject } from '../../mockups/vehicle-livery.js'
+import { Loading } from '../../ui/Loading.jsx'
 import '../../mockups/mockup-studio.css'
 import '../../mockups/vehicles.css'
 
@@ -154,6 +155,8 @@ export const Vehicles = ({ openManual, brand, fonts, source, requestedStudy, onS
   const wrapInput = useRef(null)
   const [snap, setSnap] = useState(null)
   const [message, setMessage] = useState({ text: 'Preparing the vehicle…', error: false })
+  // The first vehicle has nothing behind it while it loads; a later one keeps the last on show.
+  const seen = useRef(false)
   const [failed, setFailed] = useState(null)
   const [panel, setPanel] = useState(example?.task ?? 'product')
   // The vector drawing over the 3D stage: false, true, or 'leaving' while it hands back to 3D.
@@ -300,6 +303,7 @@ export const Vehicles = ({ openManual, brand, fonts, source, requestedStudy, onS
   const [manualPage, manualTitle] = reference && snap?.model?.category==='Equipment' ? [reference.page,'Equipment'] : project?.model?.startsWith('v15-')?['V15','Trailers']:freight ? (['box-truck','g17-box'].includes(project.model) ? fleetPages['Service vehicle'] : [project.model === 'tractor' ? 'V14' : 'V15', 'Tractors and trailers']) : fleetPages[snap?.model?.category] ?? fleetPages.Car
   const areas = project ? areasFor(project.model, project.configuration) : {}
   const placement = project?.placements[project.area]
+  if (snap?.ready) seen.current = true
   const editable = Boolean(snap?.ready && !snap.busy && !reviewBusy && !pendingStudy)
   const applyStudy = async (id, useBrand = false) => {
     const message = vehicleModel(id).label + ' applied. Choose Vector for the elevation sheet.'
@@ -565,6 +569,7 @@ export const Vehicles = ({ openManual, brand, fonts, source, requestedStudy, onS
             </svg>
             Convert to SVG
           </button>}
+          {!seen.current && !message.error && <Loading shape="stage" cover label="Preparing the vehicle…" />}
           <ViewCube camera={snap?.camera} turned={turned} disabled={!editable} onAim={run('aim')} onDrag={run('adjustCamera')} />
           <div className="mockup__views vehicle-stage__views" role="group" aria-label="Camera">
             {VIEWS.filter(([id]) => snap?.projection !== 'orthographic' || id !== 'angle').map(([id, label]) => <button key={id} type="button" disabled={!editable} aria-pressed={snap?.view === id} onClick={() => run('cameraView')(id, null, { keepTurn: true })}>{label}</button>)}

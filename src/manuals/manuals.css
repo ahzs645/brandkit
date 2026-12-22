@@ -22,7 +22,7 @@
   color: var(--ink-muted, #5b5f66);
 }
 .guides__crumbs > [aria-hidden='true'], .guides__step-crumb { flex: none; display: inline-flex; align-items: center; gap: 8px; }
-.guides__crumbs [aria-current='page'] { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.guides__crumbs [aria-current='page'] { flex: 1 1 0; min-width: 5em; overflow: hidden; text-overflow: ellipsis; }
 .guides__step-crumb { flex: 0 1 auto; min-width: 0; max-width: 40%; }
 .guides__back, .guides__crumb {
   border: 0;
@@ -32,6 +32,7 @@
   font: inherit;
   cursor: pointer;
 }
+.guides__back { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .guides__crumb { min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--ink, #16181c); }
 .guides__back:hover, .guides__crumb:hover { color: var(--ink, #16181c); }
 
@@ -72,6 +73,7 @@
   object-fit: contain;
   filter: drop-shadow(0 0 0.5px rgba(0, 0, 0, 0.3)) drop-shadow(0 4px 10px rgba(0, 0, 0, 0.08));
 }
+.guides__thumb-drawn { display: block; width: 100%; height: 100%; }
 .guides__book:hover .guides__thumb-page, .guides__thumb:hover .guides__thumb-page { transform: translateY(-2px); background: var(--mid, #e2e5e9); }
 .guides__book:focus-visible, .guides__thumb:focus-visible { outline: 2px solid var(--focus, #2f6fde); outline-offset: 4px; border-radius: var(--radius-sm, 8px); }
 .guides__book-title { font-weight: 650; font-size: 15px; }
@@ -122,9 +124,10 @@
   height: auto;
   background: #fff;
   box-shadow: 0 10px 40px rgba(0, 0, 0, 0.18);
-  transition: opacity 200ms;
   vertical-align: top;
 }
+/* A page that takes its time is shown to be on its way; one that is quick just appears. */
+.guides__page[data-loading] { opacity: 0.35; transition: opacity 200ms 180ms; }
 
 
 .guides__notes { margin: var(--gap, 16px) 0; padding: 14px 20px; background: var(--surface, #ffffff); border-radius: var(--radius, 14px); color: var(--ink-muted, #5b5f66); font-size: 13.5px; }

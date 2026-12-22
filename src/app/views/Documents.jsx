@@ -12,6 +12,7 @@ import { MenuButton } from '../../ui/MenuButton.jsx'
 import { useEditPreviewDock } from '../../ui/EditPreviewDock.jsx'
 import { PdfPages } from '../../ui/PdfPages.jsx'
 import { PdfThumb } from '../../ui/PdfThumb.jsx'
+import { Loading } from '../../ui/Loading.jsx'
 
 const DocumentChart = lazy(() => import('./DocumentChart.jsx'))
 const asJson = (value) => `${JSON.stringify(value, null, 2)}\n`
@@ -346,7 +347,7 @@ export const Documents = ({ brand, fonts, source }) => {
           <div className="documents-details__body">
             <button type="button" className="button button--quiet" disabled={Boolean(imported) || busy || !fonts}
               onClick={() => setEditingFigure(true)}>{values.figure?.chart ? 'Edit chart' : 'Add chart'}</button>
-            {editingFigure && <Suspense fallback={<p role="status">Loading chart editor…</p>}>
+            {editingFigure && <Suspense fallback={<Loading shape="line" label="Opening the chart editor…" />}>
               <DocumentChart ctx={ctx} chart={values.figure?.chart} onClose={() => setEditingFigure(false)}
                 onInsert={(figure) => {
                   setValues((current) => ({ ...current, figure }))
@@ -381,7 +382,7 @@ export const Documents = ({ brand, fonts, source }) => {
             <button className="link" type="button" onClick={() => setRecipeView(null)}>Back to the document</button>
           </span>
         </div>}
-        {!fonts ? <p className="muted">Loading the brand’s fonts…</p> : shown && <PdfPages snapshot={shown} label={`${recipeView?.label ?? designView?.doc.title.replace(/\*/g, '') ?? brand.name} pages as printed`} onView={() => setGalleryReady(true)} />}
+        {!fonts ? <Loading shape="page" ratio={0.707} label="Loading the brand’s fonts…" /> : shown && <PdfPages snapshot={shown} label={`${recipeView?.label ?? designView?.doc.title.replace(/\*/g, '') ?? brand.name} pages as printed`} onView={() => setGalleryReady(true)} />}
       </section>
       {dock.bar}
     </div>

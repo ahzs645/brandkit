@@ -1,12 +1,14 @@
-import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
-import { CHAPTERS, guideBook, guidebookFigures, guidebookLayouts, guidebookRecipe, guidebookSettingProblems, guidebookSnapshot, parseGuidebookRecipe } from '../../engine/guidebook/index.js'
+import { memo, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
+import { CHAPTERS, DEFAULT_GUIDEBOOK_LAYOUT, guideBook, guidebookFigures, guidebookLayouts, guidebookRecipe, guidebookSettingProblems, guidebookSnapshot, parseGuidebookRecipe } from '../../engine/guidebook/index.js'
 import { guideSnapshotFiles } from '../../export/guide-templates.js'
 import { download, rasterise, zip } from '../../export/render.js'
+import { later } from '../../ui/draw-queue.js'
 import { useEditPreviewDock } from '../../ui/EditPreviewDock.jsx'
 import { MenuButton } from '../../ui/MenuButton.jsx'
 import { useShared } from '../share.jsx'
 import { Field, Segmented, Select, SvgImage } from '../ui.jsx'
-import { LazyPage, useBookIssues } from './GuidebookPages.jsx'
+import { LazyPage, useDrawn, useNear } from '../../ui/LazyPage.jsx'
+import { useBookIssues } from './GuidebookPages.jsx'
 import './guidebook.css'
 
 const LAYOUTS = guidebookLayouts()
@@ -38,18 +40,21 @@ const readImage = (file) => new Promise((resolve, reject) => {
   reader.readAsDataURL(file)
 })
 
-/** Two pages of the brand's own book in a layout: enough to choose by. */
-const LayoutCard = ({ ctx, settings, layout, selected, onSelect }) => {
-  const pages = useMemo(() => {
-    const book = guideBook(ctx, { ...settings, layout: layout.id, sections: {} })
+/** Two pages of the brand's own book in a layout: enough to choose by. Planned once it is near. */
+const LayoutCard = memo(({ ctx, cover, layout, selected, onSelect }) => {
+  const [box, near] = useNear('200px')
+  const plan = useCallback(() => {
+    const book = guideBook(ctx, { ...cover, layout: layout.id, sections: {} })
     return [book.pages[0], book.pages.find((page) => page.section === 'palette') ?? book.pages.find((page) => page.kind === 'section')].filter(Boolean)
-  }, [ctx, settings, layout])
-  return <button type="button" className="layout-card" aria-pressed={selected} onClick={onSelect}>
-    <span className="layout-card__pages">{pages.map((page) => <LazyPage key={page.id} page={page} alt="" />)}</span>
+  }, [ctx, cover, layout])
+  const pages = useDrawn(plan, near)
+  return <button type="button" className="layout-card" aria-pressed={selected} onClick={() => onSelect(layout.id)}>
+    <span ref={box} className="layout-card__pages">{pages ? pages.map((page) => <LazyPage key={page.id} page={page} alt="" />)
+      : [0, 1].map((key) => <span key={key} className="book-page" style={{ aspectRatio: `${layout.width} / ${layout.height}` }} />)}</span>
     <strong>{layout.label}</strong>
     <span>{layout.description}</span>
   </button>
-}
+})
 
 const SectionWords = ({ book, id, settings, change }) => {
   const own = settings.sections?.[id] ?? {}
@@ -125,7 +130,8 @@ export const Guidebook = ({ brand, fonts, onSave, onRules }) => {
   const [images, setImages] = useState([])
   const [panel, setPanel] = useState('layout')
   const [view, setView] = useState('page')
-  const [at, setAt] = useState(0)
+  // `?page=` names the page that is open, so a link or a reload comes back to it.
+  const [at, setAt] = useState(() => Math.max(0, (Number(/^p(\d+)$/.exec(new URLSearchParams(globalThis.location?.search).get('page') ?? '')?.[1]) || 1) - 1))
   const [active, setActive] = useState(null)
   const [busy, setBusy] = useState('')
   const [message, setMessage] = useState(null)
@@ -137,9 +143,23 @@ export const Guidebook = ({ brand, fonts, onSave, onRules }) => {
   const plain = useMemo(() => ({ ...ctx, brand: without(brand, 'guidebook') }), [ctx, brand])
   const drawn = useDeferredValue(settings)
   const book = useMemo(() => guideBook(plain, drawn), [plain, drawn])
-  const { issues, done } = useBookIssues(book)
+  const { issues, done } = useBookIssues(book, !shared)
   const page = book.pages[Math.min(at, book.pages.length - 1)]
   const svg = useMemo(() => page.render(), [page])
+  // The pages either side are drawn while nothing else is going on, so turning is immediate.
+  useEffect(() => {
+    const undo = [at + 1, at - 1].map((index) => book.pages[index]).filter(Boolean).map((near) => later(() => near.render()))
+    return () => undo.forEach((take) => take())
+  }, [book, at])
+  useEffect(() => {
+    const url = new URL(globalThis.location.href)
+    if (at > 0) url.searchParams.set('page', page.id)
+    else url.searchParams.delete('page')
+    if (url.href !== globalThis.location.href) globalThis.history.replaceState(null, '', url)
+  }, [at, page.id])
+  // What a layout's card shows of the settings; the rest leaves the cards as they are.
+  const { title, edition, date } = drawn
+  const cover = useMemo(() => Object.fromEntries(Object.entries({ title, edition, date }).filter(([, value]) => value != null)), [title, edition, date])
   const saved = JSON.stringify(brand.guidebook ?? {}) === JSON.stringify(settings)
 
   useEffect(() => {
@@ -158,6 +178,9 @@ export const Guidebook = ({ brand, fonts, onSave, onRules }) => {
       return merged
     })
   }
+  const pick = useRef(null)
+  pick.current = (id) => { change({ layout: id }); if (dock.compact) dock.show('preview') }
+  const pickLayout = useCallback((id) => pick.current(id), [])
   const goTo = (next) => setAt(Math.max(0, Math.min(book.pages.length - 1, next)))
   const openSection = (id) => {
     setActive(id)
@@ -202,7 +225,7 @@ export const Guidebook = ({ brand, fonts, onSave, onRules }) => {
     <Segmented label="Settings" value={panel} onChange={setPanel} options={[{ value: 'layout', label: 'Layout' }, { value: 'sections', label: 'Sections' }, { value: 'cover', label: 'Cover & file' }]} />
     {panel === 'layout' && <>
       <p className="muted">Every layout takes every brand. The words and drawings stay; the page around them changes.</p>
-      <div className="layout-cards">{LAYOUTS.map((entry) => <LayoutCard key={entry.id} ctx={plain} settings={drawn} layout={entry} selected={entry.id === layout.id} onSelect={() => { change({ layout: entry.id }); if (dock.compact) dock.show('preview') }} />)}</div>
+      <div className="layout-cards">{LAYOUTS.map((entry) => <LayoutCard key={entry.id} ctx={plain} cover={cover} layout={entry} selected={entry.id === (settings.layout ?? DEFAULT_GUIDEBOOK_LAYOUT)} onSelect={pickLayout} />)}</div>
     </>}
     {panel === 'sections' && <>
       <p className="muted">Untick a section to leave it out. Open one to change its words or its drawing.</p>
@@ -243,34 +266,31 @@ export const Guidebook = ({ brand, fonts, onSave, onRules }) => {
     </div>
   </section>
 
-  return <div className="view">
-    {!fonts && <p className="notice">Loading the brand’s fonts: until they arrive, the pages use stand-in type.</p>}
-    <div ref={dock.ref} className={`guidebook ${shared ? 'guidebook--shared' : dock.className}`}>
-      {controls}
-      <section className="panel guidebook__reader" aria-label="Guidebook pages" {...(shared ? {} : dock.panel('preview'))} onKeyDown={turned}>
-        <div className="guidebook__bar">
-          <div className="guidebook__title"><strong>{book.title}</strong><span className="muted">{layout.label}, {book.pages.length} pages</span></div>
-          <Segmented label="View" value={view} onChange={setView} options={[{ value: 'page', label: 'Page' }, { value: 'all', label: 'All pages' }]} />
-          <MenuButton className="button" label={busy ? 'Preparing…' : 'Download'} disabled={Boolean(busy) || !fonts} items={[
-            { heading: 'Whole guidebook' }, ...FORMATS.map((format) => ({ label: format.label, hint: format.hint, onSelect: () => save(format.id) })),
-            { heading: 'This page' }, { label: 'PNG image', onSelect: () => png(page) }, { label: 'SVG drawing', onSelect: () => save('svg', page) }, { label: 'One-page PDF', onSelect: () => save('pdf', page) }, { label: 'One slide', onSelect: () => save('pptx', page) }
-          ]} />
+  return <div ref={dock.ref} className={`guidebook ${shared ? 'guidebook--shared' : dock.className}`}>
+    {controls}
+    <section className="panel guidebook__reader" aria-label="Guidebook pages" {...(shared ? {} : dock.panel('preview'))} onKeyDown={turned}>
+      <div className="guidebook__bar">
+        <div className="guidebook__title"><strong>{book.title}</strong><span className="muted">{layout.label}, {book.pages.length} pages</span></div>
+        <Segmented label="View" value={view} onChange={setView} options={[{ value: 'page', label: 'Page' }, { value: 'all', label: 'All pages' }]} />
+        <MenuButton className="button" label={busy ? 'Preparing…' : 'Download'} disabled={Boolean(busy) || !fonts} items={[
+          { heading: 'Whole guidebook' }, ...FORMATS.map((format) => ({ label: format.label, hint: format.hint, onSelect: () => save(format.id) })),
+          { heading: 'This page' }, { label: 'PNG image', onSelect: () => png(page) }, { label: 'SVG drawing', onSelect: () => save('svg', page) }, { label: 'One-page PDF', onSelect: () => save('pdf', page) }, { label: 'One slide', onSelect: () => save('pptx', page) }
+        ]} />
+      </div>
+      {message && <p className={`notice${message.bad ? ' notice--error' : ''}`} role={message.bad ? 'alert' : 'status'}>{message.text}</p>}
+      {!shared && done && issues.length > 0 && <details className="notice"><summary>{issues.length === 1 ? 'One thing' : `${issues.length} things`} to check in the text</summary>
+        <ul>{issues.slice(0, 20).map((issue) => <li key={issue.page + issue.message}><button type="button" className="link" onClick={() => { goTo(book.pages.findIndex((entry) => entry.id === issue.page)); setView('page') }}>{issue.title}</button>: {issue.message}</li>)}</ul></details>}
+      {view === 'page' ? <>
+        <div className="guidebook__stage" tabIndex={0} role="group" aria-label="Page. Use the left and right arrow keys to turn it" style={{ aspectRatio: `${page.width} / ${page.height}`, '--ratio': page.width / page.height }}><SvgImage svg={svg} alt={`${page.title}, page ${at + 1}`} /></div>
+        <div className="guidebook__turn">
+          <button type="button" className="button button--quiet" disabled={at <= 0} onClick={() => goTo(at - 1)} aria-label="Previous page">←<span> Previous</span></button>
+          <Select aria-label="Go to page" value={String(Math.min(at, book.pages.length - 1))} onChange={(value) => goTo(Number(value))} options={book.pages.map((entry, index) => ({ value: String(index), label: `${index + 1}. ${entry.title}` }))} />
+          <button type="button" className="button button--quiet" disabled={at >= book.pages.length - 1} onClick={() => goTo(at + 1)} aria-label="Next page"><span>Next </span>→</button>
         </div>
-        {message && <p className={`notice${message.bad ? ' notice--error' : ''}`} role={message.bad ? 'alert' : 'status'}>{message.text}</p>}
-        {!shared && done && issues.length > 0 && <details className="notice"><summary>{issues.length === 1 ? 'One thing' : `${issues.length} things`} to check in the text</summary>
-          <ul>{issues.slice(0, 20).map((issue) => <li key={issue.page + issue.message}><button type="button" className="link" onClick={() => { goTo(book.pages.findIndex((entry) => entry.id === issue.page)); setView('page') }}>{issue.title}</button>: {issue.message}</li>)}</ul></details>}
-        {view === 'page' ? <>
-          <div className="guidebook__stage" tabIndex={0} role="group" aria-label="Page. Use the left and right arrow keys to turn it" style={{ aspectRatio: `${page.width} / ${page.height}`, '--ratio': page.width / page.height }}><SvgImage svg={svg} alt={`${page.title}, page ${at + 1}`} /></div>
-          <div className="guidebook__turn">
-            <button type="button" className="button button--quiet" disabled={at <= 0} onClick={() => goTo(at - 1)} aria-label="Previous page">←<span> Previous</span></button>
-            <Select aria-label="Go to page" value={String(Math.min(at, book.pages.length - 1))} onChange={(value) => goTo(Number(value))} options={book.pages.map((entry, index) => ({ value: String(index), label: `${index + 1}. ${entry.title}` }))} />
-            <button type="button" className="button button--quiet" disabled={at >= book.pages.length - 1} onClick={() => goTo(at + 1)} aria-label="Next page"><span>Next </span>→</button>
-          </div>
-        </> : <div className="guidebook__all">{book.pages.map((entry, index) => <button key={entry.id} type="button" aria-current={index === at ? 'page' : undefined} onClick={() => { goTo(index); setView('page') }}>
-          <LazyPage page={entry} alt="" /><span>{index + 1}. {entry.title}</span>
-        </button>)}</div>}
-      </section>
-      {!shared && dock.bar}
-    </div>
+      </> : <div className="guidebook__all">{book.pages.map((entry, index) => <button key={entry.id} type="button" aria-current={index === at ? 'page' : undefined} onClick={() => { goTo(index); setView('page') }}>
+        <LazyPage page={entry} alt="" /><span>{index + 1}. {entry.title}</span>
+      </button>)}</div>}
+    </section>
+    {!shared && dock.bar}
   </div>
 }

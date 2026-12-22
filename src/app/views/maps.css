@@ -35,7 +35,6 @@
 
 .map-view-switch { margin: 0 0 10px; }
 .map-live { position: relative; height: clamp(320px, 62vw, 600px); border: 1px solid var(--line); border-radius: var(--radius-sm); overflow: hidden; margin: 0 0 16px; }
-.map-live--loading { display: grid; place-items: center; color: var(--ink-muted); font-size: 14px; }
 .map-live .geo-toolkit { height: 100%; }
 .map-live__symbol { display: block; line-height: 0; }
 .map-live__symbol svg { display: block; }

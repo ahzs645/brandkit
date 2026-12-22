@@ -101,6 +101,7 @@
     "test:camera:browser": "node test/browser/camera.check.mjs",
     "test:guide-builder:browser": "node test/browser/guide-builder.check.mjs",
     "test:guidebook:browser": "node test/browser/guidebook.check.mjs",
+    "test:smooth:browser": "node test/browser/smooth.check.mjs",
     "test:overview:browser": "node test/browser/overview.check.mjs",
     "test:brand-vehicles:browser": "node test/browser/brand-vehicles.check.mjs",
     "test:setup:browser": "node test/browser/setup.check.mjs",

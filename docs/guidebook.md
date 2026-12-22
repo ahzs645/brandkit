@@ -158,5 +158,5 @@ Rules that keep a layout usable for every brand:
 
 ## Topics and pages in the app
 
-The **Guidebook** view picks the layout, sections, figures and words and exports the book. The
+**Guide → Guidebook** (`?view=guide&book=guidebook`; the older `?view=guidebook` still opens it) picks the layout, sections, figures and words and exports the book. The
 **Brand rules** view shows and edits `brand.guidance`.

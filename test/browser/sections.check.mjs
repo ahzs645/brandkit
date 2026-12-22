@@ -21,7 +21,7 @@ try {
   await open()
   const dialog = page.getByRole('dialog', { name: 'All sections' })
   const sections = await dialog.locator('strong').allTextContents()
-  assert.equal(sections.length, 21)
+  assert.equal(sections.length, 20)
   await page.screenshot({ path: output + '/directory.jpg' })
   await dialog.getByRole('searchbox').fill('wrap')
   assert.deepEqual(await dialog.locator('strong').allTextContents(), ['Vehicles'])
@@ -30,10 +30,8 @@ try {
   for (const title of sections) {
     await open()
     await dialog.getByText(title, { exact: true }).click()
-    await page.waitForFunction(() => {
-      const text = document.querySelector('main')?.innerText.trim()
-      return text && text !== 'Loading…'
-    })
+    // The section being left stays until the next is ready: the page's title says which is shown.
+    await page.waitForFunction((name) => document.title.startsWith(name) && !document.querySelector('main .loading--section'), title)
     const id = new URL(page.url()).searchParams.get('view') ?? 'overview'
     if (id === 'vehicles') await page.locator('.vehicle-stage[data-preview=model]').waitFor()
     if (id === 'clothing') await page.locator('.apparel-stage[data-ready=true]').waitFor()

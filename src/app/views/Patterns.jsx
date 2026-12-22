@@ -4,6 +4,7 @@ import { patternLibrary } from '../../engine/pattern-catalog.js'
 import { renderTemplate } from '../../engine/templates.js'
 import { Downloads, Select, SvgImage } from '../ui.jsx'
 import { useShared } from '../share.jsx'
+import { Loading } from '../../ui/Loading.jsx'
 
 const FILTER_FROM = 12
 
@@ -48,7 +49,7 @@ const Application = ({ brand, fonts, item, relation, onTemplate, shared }) => {
   }
   return <article className="patterns-application" data-template-id={item.id}>
     <a className="patterns-application__art" href={href} onClick={open} aria-label={`Open ${item.label} in Templates`}>
-      {art.svg ? <SvgImage svg={art.svg} alt={`${item.label} template preview`} loading="lazy" /> : <span className="muted">{art.error ?? 'Loading brand fonts…'}</span>}
+      {art.svg ? <SvgImage svg={art.svg} alt={`${item.label} template preview`} loading="lazy" /> : art.error ? <span className="muted">{art.error}</span> : <Loading shape="stage" label="" />}
     </a>
     <div className="patterns-application__body">
       <h3><a href={href} onClick={open}>{item.label}</a></h3>

@@ -7,6 +7,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { setWorkerUrl } from 'maplibre-gl'
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url'
 import { Map, MapMarker, MarkerContent, MarkerTooltip } from '@pgmaps/geo-toolkit/map'
+import { Loading } from '../../ui/Loading.jsx'
 import '@pgmaps/geo-toolkit/styles.css'
 import { mapMarkerSvg, mapPoiSvg, mapTheme, themeMapStyle } from '../../engine/maps.js'
 
@@ -42,7 +43,7 @@ export default function LiveMap({ brand, themeId }) {
   const places = maps.preview?.places ?? []
 
   if (error) return <p className="notice notice--error" role="alert">The live map could not load {maps.basemap.name ?? 'its basemap'} ({error}). The schematic preview shows the same theme.</p>
-  if (!styles) return <div className="map-live map-live--loading" aria-busy="true">Loading {maps.basemap.name ?? 'the basemap'}…</div>
+  if (!styles) return <div className="map-live"><Loading shape="stage" label={`Loading ${maps.basemap.name ?? 'the basemap'}…`} /></div>
   return (
     <div className="map-live">
       <Map styles={styles} theme={theme.dark ? 'dark' : 'light'} center={maps.preview?.center ?? [0, 20]} zoom={maps.preview?.zoom ?? (maps.preview?.center ? 13 : 1.5)}

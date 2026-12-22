@@ -1,39 +1,24 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
-import { SvgImage } from '../ui.jsx'
+import { useEffect, useState } from 'react'
+import { later } from '../../ui/draw-queue.js'
 
-/** Drawn only once it is near the screen: a book is many pages, each a large drawing. */
-export const LazyPage = ({ page, alt = page.title }) => {
-  const box = useRef(null)
-  const [near, setNear] = useState(false)
-  useEffect(() => {
-    setNear(false)
-    const observer = new IntersectionObserver((entries) => { if (entries.some((entry) => entry.isIntersecting)) { setNear(true); observer.disconnect() } }, { rootMargin: '300px' })
-    observer.observe(box.current)
-    return () => observer.disconnect()
-  }, [page])
-  const svg = useMemo(() => (near ? page.render() : null), [near, page])
-  return <span ref={box} className="book-page" style={{ aspectRatio: `${page.width} / ${page.height}` }}>{svg && <SvgImage svg={svg} alt={alt} />}</span>
-}
+export { LazyPage } from '../../ui/LazyPage.jsx'
 
-const idle = (task) => (globalThis.requestIdleCallback ? requestIdleCallback(task, { timeout: 400 }) : setTimeout(task, 30))
-const cancelIdle = (id) => (globalThis.cancelIdleCallback ? cancelIdleCallback(id) : clearTimeout(id))
-
-/** Reads through a book in the background, a page at a time: the pages with something wrong. */
-export const useBookIssues = (book) => {
+/** Reads through a book while the browser is idle, a page at a time: the pages with something wrong. */
+export const useBookIssues = (book, wanted = true) => {
   const [found, setFound] = useState({ done: false, issues: [] })
   useEffect(() => {
+    if (!wanted) return undefined
     let at = 0
-    let handle
+    let stop
     const issues = []
-    setFound({ done: false, issues: [] })
     const next = () => {
       const page = book.pages[at++]
       if (!page) { setFound({ done: true, issues }); return }
       issues.push(...page.issues.map((issue) => ({ ...issue, page: page.id, title: page.title })))
-      handle = idle(next)
+      stop = later(next)
     }
-    handle = idle(next)
-    return () => cancelIdle(handle)
-  }, [book])
+    stop = later(next)
+    return () => stop()
+  }, [book, wanted])
   return found
 }

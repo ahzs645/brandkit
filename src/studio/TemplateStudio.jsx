@@ -26,22 +26,8 @@ import { PrinterWebsite } from './PrinterWebsite.jsx'
 import { Select } from '../ui/Select.jsx'
 import { MenuButton } from '../ui/MenuButton.jsx'
 import { useEditPreviewDock } from '../ui/EditPreviewDock.jsx'
+import { useSvgUrl } from '../ui/svg-url.js'
 import './studio.css'
-
-const useSvgUrl = (svg) => {
-  // Made and revoked in one effect: a memoised URL would be revoked by StrictMode's rehearsal
-  // unmount and then handed out again.
-  const [url, setUrl] = useState(null)
-  useEffect(() => {
-    if (!svg) { setUrl(null); return undefined }
-    const next = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml' }))
-    setUrl(next)
-    // Revoked a little later: an <img> still fetching the old URL when the art changes (switching
-    // brand or revision) would otherwise fail to load it.
-    return () => setTimeout(() => URL.revokeObjectURL(next), 5000)
-  }, [svg])
-  return url
-}
 
 const Preview = ({ svg, alt, className }) => {
   const url = useSvgUrl(svg)
@@ -121,6 +107,13 @@ export const TemplateStudio = ({
   const referenceUrl = template?.reference?.src ? (resolveAsset ? resolveAsset(template.reference.src) : template.reference.src) : null
   useEffect(() => { setOverlay(false); setOverlayOpacity(50); setReferenceError(false) }, [template?.id, referenceUrl])
   const ready = Boolean(fonts)
+  // Said only when it takes a while: most of the time the fonts are here before it could be read.
+  const [slow, setSlow] = useState(false)
+  useEffect(() => {
+    if (ready) { setSlow(false); return undefined }
+    const timer = setTimeout(() => setSlow(true), 1500)
+    return () => clearTimeout(timer)
+  }, [ready])
   const entries = useMemo(() => entriesOf(templates, brand.sets ?? []), [templates, brand.sets])
   const currentSet = entries.flatMap(([, list]) => list).find((entry) => entry.set?.variants.some((variant) => variant.template === template?.id))?.set ?? null
   const documents = template ? documentsFor(brand, template.id) : []
@@ -299,7 +292,7 @@ export const TemplateStudio = ({
           sourceUrl={brand.printer?.packages?.find((entry) => entry.id === template.printer?.packageId)?.sourceUrl}
           disabled={disabled} onDownload={() => run('printer-package', () => onPrinterPackage(template, values))} />}
         {error && <p className="studio__error" role="alert">{error}</p>}
-        {!ready && <p className="studio__note">Loading the brand’s fonts. Previews use stand-in type until they arrive.</p>}
+        {slow && <p className="studio__note" role="status">Loading the brand’s fonts. Previews use stand-in type until they arrive.</p>}
         {note && <p className="studio__note">{note}</p>}
         {aside?.(template)}
       </div>

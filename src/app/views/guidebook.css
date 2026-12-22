@@ -2,7 +2,7 @@
 .guidebook { display: grid; grid-template-columns: clamp(320px, 30vw, 400px) minmax(0, 1fr); gap: var(--gap); align-items: start; }
 .guidebook--shared { grid-template-columns: minmax(0, 1fr); }
 .guidebook > * { min-width: 0; }
-.guidebook__controls { position: sticky; top: calc(var(--masthead-h) + 12px); display: flex; flex-direction: column; gap: 14px; max-height: calc(100dvh - var(--masthead-h) - 28px); padding-bottom: 0; overflow: auto; scrollbar-width: thin; }
+.guidebook__controls { position: sticky; top: calc(var(--masthead-h) + 12px); display: flex; flex-direction: column; gap: 14px; max-height: calc(100dvh - var(--masthead-h) - 88px); padding-bottom: 0; overflow: auto; scrollbar-width: thin; }
 .guidebook__controls > * { flex: none; }
 .guidebook__controls > p, .book-empty { margin: 0; font-size: 13px; line-height: 1.45; }
 .guidebook__controls > .segmented { align-self: stretch; }
@@ -14,7 +14,7 @@
 .guidebook__bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
 .guidebook__title { display: grid; flex: 1 1 180px; min-width: 0; line-height: 1.35; }
 .guidebook__title span { font-size: 13px; }
-.guidebook__stage { justify-self: center; width: min(100%, calc((100dvh - var(--masthead-h) - 190px) * var(--ratio))); min-width: min(100%, 300px); overflow: hidden; border-radius: 6px; box-shadow: 0 0 0 1px var(--line); }
+.guidebook__stage { justify-self: center; width: min(100%, calc((100dvh - var(--masthead-h) - 240px) * var(--ratio))); min-width: min(100%, 300px); overflow: hidden; border-radius: 6px; box-shadow: 0 0 0 1px var(--line); }
 .guidebook__stage img, .book-page img { display: block; width: 100%; height: 100%; }
 .guidebook__stage:focus-visible { outline: 2px solid var(--focus); outline-offset: 3px; }
 .guidebook__turn { display: grid; grid-template-columns: auto minmax(0, 320px) auto; justify-content: center; gap: 8px; }

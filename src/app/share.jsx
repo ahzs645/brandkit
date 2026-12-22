@@ -16,8 +16,8 @@ export const Shared = createContext(false)
 export const useShared = () => useContext(Shared)
 
 // What a shared view offers, and where its link can open.
-export const SHARED_VIEWS = ['overview', 'logos', 'products', 'colour', 'typography', 'organization', 'patterns', 'imagery', 'rules', 'templates', 'web', 'maps', 'documents', 'guidebook', 'guide', 'motion', 'kit']
-const START_LABELS = { overview: 'Overview', logos: 'Logos', products: 'Products', colour: 'Colour', typography: 'Typography', organization: 'Departments', patterns: 'Patterns', imagery: 'Imagery', rules: 'Brand rules', templates: 'Templates', web: 'Web', maps: 'Maps', documents: 'Documents', guidebook: 'Guidebook', guide: 'Guide', motion: 'Motion', kit: 'Download kit' }
+export const SHARED_VIEWS = ['overview', 'logos', 'products', 'colour', 'typography', 'organization', 'patterns', 'imagery', 'rules', 'templates', 'web', 'maps', 'documents', 'guide', 'motion', 'kit']
+const START_LABELS = { overview: 'Overview', logos: 'Logos', products: 'Products', colour: 'Colour', typography: 'Typography', organization: 'Departments', patterns: 'Patterns', imagery: 'Imagery', rules: 'Brand rules', templates: 'Templates', web: 'Web', maps: 'Maps', documents: 'Documents', guide: 'Guide', motion: 'Motion', kit: 'Download kit' }
 
 export const shareUrl = (brandId, view = 'overview', packUrl = null) => {
   const url = new URL(import.meta.env.BASE_URL, globalThis.location.origin)
@@ -26,6 +26,7 @@ export const shareUrl = (brandId, view = 'overview', packUrl = null) => {
   url.searchParams.set('brand', brandId)
   if (view !== 'overview') url.searchParams.set('view', view)
   const current = new URLSearchParams(globalThis.location.search)
+  if (view === 'guide' && current.get('brand') === brandId && current.get('view') === 'guide' && current.get('book')) url.searchParams.set('book', current.get('book'))
   if (view === 'patterns' && current.get('brand') === brandId && current.get('view') === 'patterns' && current.get('pattern')) url.searchParams.set('pattern', current.get('pattern'))
   url.searchParams.set('share', '1')
   return url.href

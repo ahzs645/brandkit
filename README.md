@@ -61,7 +61,10 @@ brandkit draws the whole kit from it:
   icon, partner logos, colour proportions, hierarchy, grids,
   accessibility, legal lines and more. Each topic is a short form beside the guide page it makes,
   and can start from standard advice.
-- **Guidebook**: the whole guide as a book, set in one of sixteen layouts. Every layout takes every
+- **Guide**: everything there is to read about the brand, in one section. A switch at the top picks the
+  book: the **brand guide** it designed itself, its **logo sheets**, or the **guidebook**. Pages are drawn
+  as they come near the screen, and `?book=` and `?page=` link to any of them.
+- **Guidebook** (in Guide): the whole guide as a book, set in one of sixteen layouts. Every layout takes every
   brand, so a brand can change its book without rewriting it. Choose the sections, their order,
   words and drawings, then download PDF, PowerPoint, Word, a web page or SVG, or save the choices
   as a settings file for another brand. The PowerPoint is made of text boxes and shapes, with the
@@ -377,7 +380,7 @@ dependencies automatically; a source submodule host installs them itself.
 | `brandkit/fonts` | `loadBrandFonts`, `createFontProvider`: opentype.js faces as the measure-and-outline provider the engine takes. A host may pass its own provider instead. |
 | `brandkit/export` | `rasterise`, `pdf`, `ico`, `zip`, `download`, `createBrowserRenderer`. |
 | `brandkit/studio` | `<TemplateStudio brand fonts />`: the template list, preview, fields and downloads. |
-| `brandkit/manuals` | `<ManualLibrary books families pageUrl />`: families of books, a page grid, one page at a time. |
+| `brandkit/manuals` | `<ManualLibrary books families pageUrl />`: families of books, a page grid, one page at a time. A page is a file, or has `render()` and is drawn when it is near. |
 | `brandkit/manuals/bc` | The BC pack's books and families. |
 | `brandkit/vite` | `manualPages()`, the Vite plugin that serves and copies a pack's page files. |
 | `brandkit/printer` | Portable package import/export for native templates and imported card designs, in browsers and Node. |
@@ -391,6 +394,8 @@ The library components read the host page's custom properties (`--surface`, `--i
 `--radius`…) with neutral fallbacks, so they take on the host's theme.
 
 ## Development
+
+Rules for loading states, drawing and scrolling in the app are in [docs/interface.md](docs/interface.md).
 
 ```sh
 git submodule update --init --recursive

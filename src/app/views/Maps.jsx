@@ -7,6 +7,7 @@ import { Suspense, lazy, useMemo, useState } from 'react'
 import { MAP_SLOTS, defaultMapTheme, mapColour, mapIconMarkup, mapIconSvg, mapIcons, mapMarkerSvg, mapPreviewSvg, mapThemeModule, mapThemes, mapTokens, themeMapStyle } from '../../engine/maps.js'
 import { download } from '../../export/render.js'
 import { copyText as copy, Segmented } from '../ui.jsx'
+import { Loading } from '../../ui/Loading.jsx'
 import './maps.css'
 
 // geo-toolkit's MapLibre map, fetched only when the live map is opened.
@@ -89,7 +90,7 @@ export const Maps = ({ brand }) => {
           ]} />
         </div>}
         {shown === 'live' && maps.basemap?.style
-          ? <Suspense fallback={<div className="map-live map-live--loading">Loading the map…</div>}><LiveMap brand={brand} themeId={theme.id} /></Suspense>
+          ? <Suspense fallback={<div className="map-live"><Loading shape="stage" label="Loading the map…" /></div>}><LiveMap brand={brand} themeId={theme.id} /></Suspense>
           : <div className="map-theme">
         {/* Drawn inline so the preview's labels are set in the brand's faces the app has loaded. */}
         <div className="map-preview" dangerouslySetInnerHTML={{ __html: svg }} />

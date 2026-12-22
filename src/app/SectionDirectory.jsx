@@ -31,8 +31,7 @@ const groups = {
     pack: 'Prepare a welcome guide and brand reference for a client.',
     printer: 'Arrange cards on sheets and check print alignment.',
     extension: 'Open the custom tool supplied with this brand.',
-    guidebook: 'Set the whole guide in one of several layouts and export it.',
-    guide: 'Read the brand guide or generate a new edition.',
+    guide: 'Read the brand guide, or set it in another layout and export it.',
     kit: 'Choose a set of files to download together as a ZIP.'
   },
   Workshop: {

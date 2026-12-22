@@ -4,6 +4,7 @@ import { createStarterBrand, STARTER_DEFAULTS } from '../../engine/starter.js'
 import { renderTemplate } from '../../engine/templates.js'
 import { Field, Segmented, SvgImage } from '../ui.jsx'
 import { useEditPreviewDock } from '../../ui/EditPreviewDock.jsx'
+import { Loading } from '../../ui/Loading.jsx'
 
 const FACES = [
   { value: 'display', label: 'Medium' },
@@ -42,7 +43,7 @@ export const NewBrand = ({ fonts, onCreate, existing }) => {
   const set = (patch) => setOptions((current) => ({ ...current, ...patch }))
   const name = options.name.trim() || 'yourbrand'
   const result = useMemo(() => {
-    if (!fonts) return { error: 'Loading the faces…' }
+    if (!fonts) return {}
     if (!options.symbol.cells.length) return { error: 'Turn on at least one cell of the grid.' }
     try {
       return { brand: createStarterBrand({ ...options, id: name, name, tagline: options.tagline.trim() || 'Steady progress, clearly made.', wordmark: { ...options.wordmark, text: options.wordmark.text.trim() || name }, parent: options.parent?.trim() || null }, fonts) }
@@ -109,6 +110,7 @@ export const NewBrand = ({ fonts, onCreate, existing }) => {
         {clash && <p className="error">There is already a brand called {brand.id}. Choose another name.</p>}
       </section>
       <section className="panel new-brand__preview" aria-label="Preview" {...dock.panel('preview')}>
+        {!fonts && <Loading shape="pages" label="Loading the typefaces…" />}
         {result.error && <p className="muted">{result.error}</p>}
         {brand && (
           <>

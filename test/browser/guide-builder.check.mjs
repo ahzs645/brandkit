@@ -104,6 +104,8 @@ try {
   await page.setViewportSize({ width: 1360, height: 880 })
   const thumbs = page.locator('.guides__thumb')
   assert.equal(await thumbs.count(), 9)
+  // Each is drawn when its turn comes.
+  await page.waitForFunction(() => document.querySelectorAll('.guides__thumb img').length === 9)
   await thumbs.evaluateAll(buttons => Promise.all(buttons.map(b => b.querySelector('img').decode())))
   await shot('home')
   await thumbs.nth(7).click()

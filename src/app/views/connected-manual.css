@@ -59,7 +59,7 @@
 .cm-evidence { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; overflow-wrap: anywhere; }
 .cm-evidence p, .cm-evidence li { margin: 0 0 7px; }
 .cm-evidence ul { padding-left: 18px; margin: 0; }
-.cm-notice, .cm-error, .cm-load { padding: 12px; border-radius: var(--radius-sm, 9px); font-size: 13px; }
+.cm-notice, .cm-error { padding: 12px; border-radius: var(--radius-sm, 9px); font-size: 13px; }
 .cm-details summary { cursor: pointer; margin: 14px 0; }
 @media (min-width: 761px) {
   .cm-aside { position: sticky; top: calc(var(--masthead-h, 0px) + 12px); max-height: calc(100dvh - var(--masthead-h, 0px) - 28px); overflow: auto; scrollbar-width: thin; }

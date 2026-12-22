@@ -128,7 +128,7 @@ const TraceEntry = ({ brand }) => (
       <h2>Only have a picture of a logo?</h2>
       <p className="muted">Turn a PNG or JPEG into clean vector outlines, and download it as SVG or PDF.</p>
     </div>
-    <Suspense fallback={null}><PictureTracer brand={brand}>{(choose) => <button type="button" className="button button--quiet" onClick={choose}>Choose a picture…</button>}</PictureTracer></Suspense>
+    <Suspense fallback={<button type="button" className="button button--quiet" disabled>Choose a picture…</button>}><PictureTracer brand={brand}>{(choose) => <button type="button" className="button button--quiet" onClick={choose}>Choose a picture…</button>}</PictureTracer></Suspense>
   </section>
 )
 

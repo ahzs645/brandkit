@@ -1,132 +1,114 @@
-import { useEffect, useMemo, useState } from 'react'
+import { lazy, startTransition, Suspense, useEffect, useMemo, useState } from 'react'
 import { fill } from '../../engine/brand.js'
 import { guidePages, guideSheets } from '../../engine/guide.js'
-import { download, pdf, zip } from '../../export/render.js'
-import { MenuButton } from '../../ui/MenuButton.jsx'
-import { ManualLibrary } from '../../manuals/ManualLibrary.jsx'
-import { ManualSources } from './Sources.jsx'
-import { ConnectedManual } from './ConnectedManual.jsx'
-import { guideTargets, pageConnections } from '../guide-components.js'
-import { featuredPickup } from '../../mockups/province-fleet.js'
-import { guideExamples } from '../guide-examples.js'
-import { GuideLinks, GuideSpots } from './GuideLinks.jsx'
-import { GuideBuilder } from './GuideBuilder.jsx'
-import './guide-home.css'
+import { workspaceEnabled } from '../sections.js'
+import { later } from '../../ui/draw-queue.js'
+import { Loading } from '../../ui/Loading.jsx'
+import { useShared } from '../share.jsx'
+import { Segmented } from '../ui.jsx'
+import { GuidePages } from './GuidePages.jsx'
 
-const pdfPage = (svg, page) => ({ svg, width: page.width * 0.75, height: page.height * 0.75, unit: 'pt' })
+const loadGuidebook = () => import('./Guidebook.jsx').then((module) => ({ default: module.Guidebook }))
+const Guidebook = lazy(loadGuidebook)
+const GuideBuilder = lazy(() => import('./GuideBuilder.jsx').then((module) => ({ default: module.GuideBuilder })))
+const ConnectedManual = lazy(() => import('./ConnectedManual.jsx').then((module) => ({ default: module.ConnectedManual })))
 
-/** The brand's own guide, generated now, read in the same viewer as the historical manuals. */
-export const Guide = ({ brand, fonts, openManual, entries = [], openComponent, setup }) => {
-  const ctx = useMemo(() => ({ brand, fonts }), [brand, fonts])
-  const rendered = useMemo(() => {
-    const pages = guidePages(ctx).map((page) => ({ ...page, svg: page.render() }))
-    const sheets = guideSheets(ctx).map((page) => ({ ...page, svg: page.render() }))
-    return { pages, sheets }
-  }, [ctx])
-  const targets = useMemo(() => guideTargets(brand, entries, guideExamples(brand,fonts,entries)), [brand, fonts, entries])
-  const vehicleGuides = Array.from(targets.values()).filter(target => target.view === 'vehicles' && (target.design?.project || target.study === featuredPickup))
-  const connect = (book,page) => pageConnections(brand,book.id,page,targets)
-  const [busy, setBusy] = useState(null)
-  const [problem, setProblem] = useState(null)
-  const [connected, setConnected] = useState(() => new URLSearchParams(globalThis.location?.search).has('connected'))
-  const [builder, setBuilder] = useState(() => new URLSearchParams(globalThis.location?.search).get('builder'))
-  const hasConnectedManual = ['bc-hydro-1983', 'bc-province-1977'].includes(brand.id)
-  const province = brand.id === 'bc-province-1977'
-  const openConnected = () => {
-    setConnected(true)
-    const url = new URL(location.href)
-    url.searchParams.set('connected', province ? 'gu-card' : 'card')
-    history.replaceState(null, '', url)
+const HINTS = {
+  guide: 'The pages this brand designed for itself.',
+  sheets: 'Every logo on its grounds, and the brand on one page.',
+  guidebook: 'The whole guide written out, in the layout you choose.'
+}
+
+const params = () => new URLSearchParams(globalThis.location?.search)
+const address = (changes) => {
+  const url = new URL(globalThis.location.href)
+  for (const [key, value] of Object.entries(changes)) {
+    if (value == null) url.searchParams.delete(key)
+    else url.searchParams.set(key, value)
+  }
+  globalThis.history.replaceState(null, '', url)
+}
+
+// A page is drawn the first time it is looked at, and kept.
+const drawnOnce = (page) => {
+  let svg = null
+  return { ...page, render: () => (svg ??= page.render()) }
+}
+
+/**
+ * Everything there is to read about the brand, in one place: the guide it designed itself, its logo
+ * sheets, and the guidebook, which sets the whole guide in a layout of choice. `?book=` names the
+ * one that is open and `?page=` the page.
+ */
+export const Guide = ({ brand, fonts, openManual, entries = [], openComponent, setup, onSave, onRules }) => {
+  const shared = useShared()
+  // Nothing is drawn before the fonts are here: a page in stand-in type would only be drawn again.
+  const books = useMemo(() => {
+    if (!workspaceEnabled(brand, 'guide', shared)) return []
+    const ctx = { brand, fonts }
+    const edition = `v${brand.displayVersion ?? brand.version}`
+    const page = (entry, printed) => drawnOnce({
+      id: entry.id, title: entry.name ?? entry.title, printed, width: entry.width, height: entry.height,
+      sources: entry.sources, elements: entry.elements, render: entry.render
+    })
+    return [
+      { id: 'guide', label: 'Brand guide', title: fill(brand, brand.guide?.title ?? '{name} brand guide'), edition, pages: guidePages(ctx).map((entry) => page(entry, String(entry.number))) },
+      { id: 'sheets', label: 'Logo sheets', title: 'Logo sheets and overview', edition, pages: guideSheets(ctx).map((entry) => page(entry, null)) }
+    ].filter((book) => book.pages.length)
+  }, [brand, fonts, shared])
+  const choices = [
+    ...books.map(({ id, label }) => ({ value: id, label, title: HINTS[id] })),
+    ...(!shared || brand.guidebook ? [{ value: 'guidebook', label: 'Guidebook', title: HINTS.guidebook }] : [])
+  ]
+  const [asked, setAsked] = useState(() => params().get('book'))
+  const open = choices.some((choice) => choice.value === asked) ? asked : choices[0]?.value
+  const book = books.find((entry) => entry.id === open)
+  const choose = (next) => {
+    address({ view: 'guide', book: next, page: null })
+    startTransition(() => setAsked(next))
+  }
+  useEffect(() => later(loadGuidebook), [])
+
+  // The builder and the connected diagrams take the whole section, and lead back to the page they
+  // were opened from.
+  const [connected, setConnected] = useState(() => params().has('connected'))
+  const [builder, setBuilder] = useState(() => params().get('builder'))
+  const connects = ['bc-hydro-1983', 'bc-province-1977'].includes(brand.id)
+  const show = (tool, mode) => {
+    address({ builder: tool === 'builder' ? mode : null, connected: tool === 'connected' ? mode : null })
+    startTransition(() => { setBuilder(tool === 'builder' ? mode : null); setConnected(tool === 'connected') })
     globalThis.scrollTo({ top: 0 })
   }
   const closeTools = () => {
-    setConnected(false); setBuilder(null)
-    const url = new URL(location.href)
-    if (!url.searchParams.has('book')) url.searchParams.delete('page')
-    for (const key of ['builder', 'connected', 'guide']) url.searchParams.delete(key)
-    history.replaceState(null, '', url)
-    globalThis.scrollTo({ top: 0 })
-  }
-  const showBuilder = (mode = 'adaptive') => {
-    setBuilder(mode)
-    setConnected(false)
-    const url = new URL(location.href)
-    url.searchParams.set('builder', mode)
-    url.searchParams.delete('connected')
-    history.replaceState(null, '', url)
+    address({ builder: null, connected: null, guide: null, ...(params().has('book') ? {} : { page: null }) })
+    startTransition(() => { setConnected(false); setBuilder(null) })
     globalThis.scrollTo({ top: 0 })
   }
 
-  // Object URLs are made and revoked in one effect (see useSvgUrl in ../ui.jsx for why).
-  const [books, setBooks] = useState(null)
-  useEffect(() => {
-    const urls = []
-    const toPage = (page, printed) => {
-      const src = URL.createObjectURL(new Blob([page.svg], { type: 'image/svg+xml' }))
-      urls.push(src)
-      return { id: page.id, title: page.name ?? page.title, printed, width: page.width, height: page.height, src, sources: page.sources, elements: page.elements }
-    }
-    const out = []
-    if (rendered.pages.length) out.push({ id: 'guide', title: fill(brand, brand.guide?.title ?? '{name} brand guide'), edition: `v${brand.displayVersion ?? brand.version}`, pages: rendered.pages.map((page) => toPage(page, String(page.number))) })
-    if (rendered.sheets.length) out.push({ id: 'sheets', title: 'Logo sheets and overview', edition: `v${brand.displayVersion ?? brand.version}`, pages: rendered.sheets.map((page) => toPage(page, null)) })
-    setBooks(out)
-    return () => urls.forEach((url) => URL.revokeObjectURL(url))
-  }, [rendered, brand])
-
-  const run = async (label, task) => {
-    setBusy(label); setProblem(null)
-    try { await task() } catch (error) { setProblem(`The guide could not be downloaded: ${error.message}`) } finally { setBusy(null) }
-  }
-  const actions = (book) => {
-    const pages = book.id === 'guide' ? rendered.pages : rendered.sheets
-    const pdfFile = () => run('pdf', async () => {
-      const file = await pdf(pages.map(page => pdfPage(page.svg, page)), { title: book.title, author: brand.name })
-      download(file, `${brand.id}-${book.id === 'guide' ? 'brand-guide' : 'logo-sheets'}.pdf`)
-    })
-    const svgFiles = () => run('svg', async () => {
-      const files = new Map(pages.map(page => [page.id + '.svg', new TextEncoder().encode(page.svg)]))
-      download(await zip(files, book.id), `${brand.id}-${book.id}-svg.zip`)
-    })
-    return <>
-      {rendered.pages.length > 0 && <button type="button" className="button button--quiet" onClick={() => showBuilder()}>Guide builder</button>}
-      <MenuButton className="button" label={busy ? 'Preparing…' : 'Download'} disabled={Boolean(busy)}
-        items={[{ label: 'PDF', hint: 'All pages in one document', onSelect: pdfFile }, { label: 'SVG pages', hint: 'Individual vector files in a ZIP', onSelect: svgFiles }]} />
-      {hasConnectedManual && <button type="button" className="button button--quiet guide-home__diagrams" onClick={openConnected}>Connected diagrams</button>}
-    </>
-  }
-
-  if (!books) return null
   if (builder) {
-    const params = new URLSearchParams(location.search)
-    return <div className="view"><GuideBuilder key={brand.id} brand={brand} fonts={fonts} initialMode={builder}
-      initialSection={params.get('book') === 'guide' ? params.get('page') : null}
-      initialBookId={params.get('guide')} initialPageId={params.get('page')} openManual={openManual} onClose={closeTools} /></div>
+    const at = params()
+    return <div className="view"><Suspense fallback={<Loading label="Opening Guide builder…" />}>
+      <GuideBuilder key={brand.id} brand={brand} fonts={fonts} initialMode={builder}
+        initialSection={at.get('book') === 'guide' ? at.get('page') : null}
+        initialBookId={at.get('guide')} initialPageId={at.get('page')} openManual={openManual} onClose={closeTools} />
+    </Suspense></div>
   }
-  if (hasConnectedManual && connected) return <div className="view">
+  if (connects && connected) return <div className="view"><Suspense fallback={<Loading label="Opening the connected diagrams…" />}>
     <ConnectedManual onClose={closeTools} key={brand.id} brand={brand} fonts={fonts} openManual={openManual}
-      openVehicle={entries.some(entry => entry.id === 'vehicles') ? openComponent : null} />
+      openVehicle={entries.some((entry) => entry.id === 'vehicles') ? openComponent : null} />
+  </Suspense></div>
+  if (!open) return <div className="view"><p className="panel">This brand has no guide pages yet. {setup && <button type="button" className="link" onClick={setup}>Browse application guides in Setup</button>}</p></div>
+  return <div className="view guide">
+    {choices.length > 1 && <div className="section-switch guide__books">
+      <Segmented label="Which guide" value={open} onChange={choose} options={choices} />
+      <p className="muted">{HINTS[open]}</p>
+    </div>}
+    {!fonts ? <Loading shape="pages" label="Loading the brand’s fonts…" className="panel" /> : book
+      ? <GuidePages key={book.id} book={book} brand={brand} fonts={fonts} openManual={openManual} entries={entries} openComponent={openComponent} setup={setup}
+        onBuild={book.id === 'guide' ? (mode) => show('builder', mode) : null}
+        onConnected={connects ? () => show('connected', brand.id === 'bc-province-1977' ? 'gu-card' : 'card') : null} />
+      : <Suspense fallback={<Loading label="Opening the guidebook…" />}>
+        <Guidebook brand={brand} fonts={fonts} onSave={onSave} onRules={onRules} />
+      </Suspense>}
   </div>
-  if (!books.length) return <div className="view"><p className="panel">This brand has no guide pages yet. {setup && <button type="button" className="link" onClick={setup}>Browse application guides in Setup</button>}</p></div>
-  return (
-    <div className="view guide-home">
-      {!fonts && <p className="notice">Loading the brand’s fonts: until they arrive, the pages use stand-in type.</p>}
-      {problem && <p className="notice notice--error" role="alert">{problem}</p>}
-      <ManualLibrary key={`${brand.id}-${Boolean(fonts)}`} books={books} families={[{ id: 'brand', title: brand.name, books: books.map((book) => book.id) }]}
-        heading="All guides" urlState={{ set: { view: 'guide' }, book: 'book', page: 'page' }}
-        initialBook={books[0].id} bookActions={actions} label="Brand guide"
-        pageActions={book => book.id === 'guide' && <button type="button" className="button guide-home__edit" aria-label="Edit this page in Guide builder" onClick={() => showBuilder('authored')}>Edit page</button>}
-        pageOverlay={(book, page) => <GuideSpots page={page} spots={connect(book,page).spots} open={openComponent} />}
-        pageAside={(book, page) => <>
-          <GuideLinks links={connect(book,page).links} open={openComponent} />
-          <ManualSources brand={brand} sources={page.sources} openManual={openManual} heading="This page sums up" />
-        </>} />
-      {setup && <section className="panel setup-quick">
-        <div><h2>Application guides</h2><p className="muted">Open an example or manage its links to guide pages.</p></div>
-        <button type="button" className="button button--quiet" onClick={setup}>Guides in Setup</button>
-        {vehicleGuides.length > 0 && <div className="setup-quick__examples">
-          <GuideLinks compact links={vehicleGuides} open={openComponent} />
-        </div>}
-      </section>}
-    </div>
-  )
 }

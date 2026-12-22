@@ -5,6 +5,7 @@ import { connectedDiagramChoices, renderConnectedDiagram, connectedOptionsFrom, 
 import { download, pdf } from '../../export/render.js'
 import { useEditPreviewDock } from '../../ui/EditPreviewDock.jsx'
 import { GuideTitle } from './GuideTitle.jsx'
+import { Loading } from '../../ui/Loading.jsx'
 import './guide-tools.css'
 import './connected-manual.css'
 
@@ -142,7 +143,7 @@ export const ConnectedManual = ({ brand, fonts, sourceAssets, openManual, openVe
   }
 
   const title = <GuideTitle onClose={onClose}>Connected diagrams</GuideTitle>
-  if (result.loading) return <section className="connected-manual">{title}<p className="cm-load">Loading the actual brand fonts and connected elements…</p></section>
+  if (result.loading) return <section className="connected-manual">{title}<Loading label="Loading the brand’s fonts and the diagram’s parts…" /></section>
   if (result.error) return <section className="connected-manual">{title}<div className="cm-error">{result.error} <button type="button" className="button button--quiet" onClick={reset}>Reset diagram</button></div></section>
   const study = province && openVehicle && studyForTemplate(brand.templates?.find(t=>t.id===id))
   const displaySvg = diagram.svg.replace('</svg>', `${highlights(model, selected)}</svg>`)

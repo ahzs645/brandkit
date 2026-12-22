@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Downloads, Segmented } from '../app/ui.jsx'
 import { PRINT_SETTINGS, checkPrint, filmLayout, fittedPlan, metres, printDefaults, printPanels, printPanelSheet } from './print-panels.js'
+import { Loading } from '../ui/Loading.jsx'
 
 /** The picture of a mark in few pixels, enough to find the line round it. */
 const pixelsOf = async (url, aspect) => {
@@ -116,7 +117,7 @@ export const PrintPanels = ({ studio, brand, project, model, configuration, area
       <h2 id="panels-title">Print panels</h2>
       <button type="button" className="button button--quiet icon-button" aria-label="Close print panels" onClick={() => ref.current.close()}>×</button>
     </header>
-    {error ? <p role="alert">{error}</p> : !plan ? <p role="status">Measuring the artwork…</p> : !sheet ? <p>There is no artwork to print yet. Add a wrap in Configure, or a logo in Artwork.</p> : <>
+    {error ? <p role="alert">{error}</p> : !plan ? <Loading shape="line" label="Measuring the artwork…" /> : !sheet ? <p>There is no artwork to print yet. Add a wrap in Configure, or a logo in Artwork.</p> : <>
       <div className="print-panels__settings">{Object.entries(PRINT_SETTINGS).map(([key, { label, unit = ', mm', min, max }]) => <label className="field" key={key}>
         <span className="field__label">{label}{unit}</span>
         <input type="number" inputMode="numeric" min={min} max={max} value={typed[key]} onChange={(event) => setTyped({ ...typed, [key]: event.target.value === '' ? '' : Number(event.target.value) })} onBlur={() => setTyped(checkPrint(typed))} />

@@ -13,6 +13,7 @@ import { Segmented, Select } from '../ui.jsx'
 import { useEditPreviewDock } from '../../ui/EditPreviewDock.jsx'
 import { PdfPages } from '../../ui/PdfPages.jsx'
 import { DocumentFrame } from './Documents.jsx'
+import { Loading } from '../../ui/Loading.jsx'
 
 // A client pack, built as it is chosen: the brand open in the app is the client; another brand
 // (First Form) is the provider. Every choice (documents, sections, cover, tables, paper) and every
@@ -322,7 +323,7 @@ export const ClientPack = ({ onBrands, brand, fonts, brands, loadBrand }) => {
         {built.error && <p className="notice notice--error" role="alert">{built.error}</p>}
         {notice && <p className={`notice${notice.error ? ' notice--error' : ''}`} role={notice.error ? 'alert' : 'status'}>{notice.text}</p>}
         {choices && <p className="muted pack-summary">{[`${choices.documents.length} document${choices.documents.length === 1 ? '' : 's'}`, choices.coverVariant ? `${WELCOME_COVER_VARIANTS.find((item) => item.id === choices.coverVariant).label} cover` : 'no cover', `${choices.sections.length} guide sections`, choices.tableStyle ? `${TABLE_LABELS[choices.tableStyle].toLowerCase()} tables` : 'each brand’s tables', paper === 'a4' ? 'A4' : 'US Letter', issue ? 'final' : 'draft'].join(' · ')}{built.busy ? ' · updating…' : ''}</p>}
-        {!provider || !client ? <p className="muted">Loading both brands and their fonts…</p>
+        {!provider || !client ? <Loading shape="page" ratio={0.707} label="Loading both brands and their fonts…" />
           : visible === 'index' ? built.index && <DocumentFrame frame={frame} title="Pack index preview" html={built.index} />
             : visible && built.snapshots[visible] && <PdfPages key={visible} snapshot={built.snapshots[visible]} label={`${documents.find((item) => item.id === visible)?.label} pages as printed`} />}
       </section>

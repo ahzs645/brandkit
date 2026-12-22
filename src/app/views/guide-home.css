@@ -44,3 +44,10 @@
   .guide-home .guides__toolbar .ui-menu .button { width: 100%; }
   .guide-home .guide-home__diagrams { grid-column: 1 / -1; background: var(--page); }
 }
+
+/* Which of the brand's books is open, above whichever it is. */
+.guide-home { display: grid; gap: var(--gap); }
+.guide-home > * { min-width: 0; }
+.guide__books { margin-bottom: 0; }
+.guide__books p { margin: 0; font-size: 13.5px; }
+.guide .guides__crumbs:first-child { margin-top: 2px; }

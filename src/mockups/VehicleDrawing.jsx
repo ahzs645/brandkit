@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { download } from '../export/render.js'
+import { Loading } from '../ui/Loading.jsx'
 
 // The vehicle as the camera sees it, drawn once as vector paths while the dialog prevents further
 // edits. The flat elevations are a view of the stage instead: see VectorStage.jsx.
@@ -18,7 +19,7 @@ export const VehicleDrawing = ({ studio, brand, model, parallel, onClose }) => {
       <h2 id="drawing-title">Current view as SVG</h2>
       <button type="button" className="button button--quiet icon-button" aria-label="Close drawing" onClick={() => ref.current.close()}>×</button>
     </header>
-    {error ? <p role="alert">{error}</p> : !drawing ? <p role="status">Drawing the visible panels and artwork…</p> : <>
+    {error ? <p role="alert">{error}</p> : !drawing ? <Loading shape="page" ratio={1.9} label="Drawing the visible panels and artwork…" /> : <>
       <div className="vehicle-drawing__actions">
         <button type="button" className="button button--quiet" onClick={() => ref.current.close()}>{parallel ? 'Back to 2D views' : 'Back to 3D'}</button>
         <button type="button" className="button" onClick={() => download(drawing.svg, `${brand.id}-${model}-camera.svg`, 'image/svg+xml')}>Download SVG</button>

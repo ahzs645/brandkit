@@ -153,7 +153,7 @@
 @media (min-width: 1001px) {
   .mockup { grid-template-columns: minmax(0, 1fr) clamp(350px, 28vw, 422px); }
   .mockup__stage3d { height: clamp(320px, calc(100dvh - var(--masthead-h) - 244px), 680px); }
-  .mockup__controls--tabs { grid-template-rows: auto 1fr; scrollbar-gutter: stable; }
+  .mockup__controls--tabs { grid-template-rows: auto 1fr; }
 }
 @media (max-width: 600px) {
   .mockup__tools-note { display: none; }

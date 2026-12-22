@@ -11,6 +11,7 @@ import { PdfPages } from '../../ui/PdfPages.jsx'
 import { documentSnapshot, pdfFor, wordFor } from '../../export/document-pdf.js'
 import { brandFaces } from '../../export/brand-faces.js'
 import { BuilderHeader, DocumentPreview, LayoutPicker, PagePreview, SelectPages, Settings, guideModes } from './GuideWorkspace.jsx'
+import { Loading } from '../../ui/Loading.jsx'
 import './guide-tools.css'
 import './guide-builder.css'
 
@@ -305,7 +306,7 @@ const ManualGuide = ({ ctx, header, initialBookId, initialPageId, manualBase, re
         </details>
       </aside>
       <section className="panel gb-preview" {...dock.panel('preview')}>
-        {loading && <p role="status" className="gb-notice">Loading page…</p>}
+        {loading && !master && <Loading shape="page" ratio={0.773} label="Loading the page…" />}
         {(loadError || result.error || preview?.error) && <p className="gb-error" role="alert">{loadError || result.error || preview?.error}</p>}
         {Boolean(rendered?.warnings.length) && <details className="gb-notice gb-issues">
           <summary>Check the fit of {rendered.warnings.length} edited {rendered.warnings.length === 1 ? 'field' : 'fields'}</summary>
@@ -335,7 +336,7 @@ export const GuideBuilder = ({ brand, fonts, initialMode = 'adaptive', initialSe
   }
   const header = { mode, onClose, chooseMode }
   return <section className="guide-builder" aria-label="Guide builder">
-    {!fonts && mode !== 'manual' && <><BuilderHeader {...header} /><p className="gb-notice" role="status">Loading brand fonts…</p></>}
+    {!fonts && mode !== 'manual' && <><BuilderHeader {...header} /><Loading label="Loading the brand’s fonts…" /></>}
     {fonts && visited.includes('adaptive') && <div hidden={mode !== 'adaptive'}><AdaptiveGuide key={brand.id} ctx={ctx} header={header} /></div>}
     {fonts && visited.includes('authored') && <div hidden={mode !== 'authored'}><AuthoredGuide initialSection={initialSection} key={brand.id} ctx={ctx} header={header} /></div>}
     {visited.includes('manual') && <div hidden={mode !== 'manual'}><ManualGuide key={`${brand.id}:${base}`} ctx={ctx} header={header} initialBookId={initialBookId} initialPageId={initialPageId} manualBase={base} readPage={readPage} openManual={openManual} /></div>}

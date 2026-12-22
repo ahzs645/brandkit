@@ -5,23 +5,9 @@ import { download, pdf, rasterise } from '../export/render.js'
 import { physicalSize } from '../engine/templates.js'
 import { aspectOf, mastheadArt } from './masthead.js'
 import { Select } from '../ui/Select.jsx'
+import { useSvgUrl } from '../ui/svg-url.js'
 
-/** An object URL for an SVG string, revoked when the string changes or the component goes. */
-export const useSvgUrl = (svg) => {
-  // Made and revoked in one effect: a memoised URL would be revoked by StrictMode's rehearsal
-  // unmount and then handed out again.
-  const [url, setUrl] = useState(null)
-  useEffect(() => {
-    if (!svg) { setUrl(null); return undefined }
-    const next = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml' }))
-    setUrl(next)
-    // Revoked a little later: an <img> still fetching the old URL when the art changes (switching
-    // brand or revision) would otherwise fail to load it.
-    return () => setTimeout(() => URL.revokeObjectURL(next), 5000)
-  }, [svg])
-  return url
-}
-
+/** A drawing shown as an image, so nothing in it can reach the page. */
 export const SvgImage = ({ svg, alt = '', ...props }) => {
   const url = useSvgUrl(svg)
   return url ? <img src={url} alt={alt} draggable={false} {...props} /> : null

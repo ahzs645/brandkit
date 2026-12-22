@@ -22,35 +22,50 @@ const parse = opentype.parse ?? opentype.default.parse
 
 const DECIMALS = 2
 
-/** Shears outline commands by `degrees` about the baseline, for a face that has no italic. */
-const slant = (commands, baseline, degrees) => {
-  if (!degrees) return commands
-  const k = Math.tan(degrees * Math.PI / 180)
-  const shear = (x, y) => x + (baseline - y) * k
-  return commands.map((command) => {
-    const next = { ...command }
-    if ('x' in next) next.x = shear(next.x, next.y)
-    if ('x1' in next) next.x1 = shear(next.x1, next.y1)
-    if ('x2' in next) next.x2 = shear(next.x2, next.y2)
-    return next
-  })
-}
+const SCALE = 10 ** DECIMALS
+// What follows a whole number for each hundredth: '' for .00, '.5' for .50, '.07' for .07.
+const DECIMAL = Array.from({ length: SCALE }, (_, index) => String(index / SCALE).slice(1))
 
-const toPathData = (commands) => {
-  const f = (value) => {
+/**
+ * A coordinate as it is written: two decimals, without trailing zeros. A page is tens of thousands
+ * of these, so the usual case is arithmetic; a value on the edge between two roundings goes through
+ * toFixed, which decides on its exact decimal value.
+ */
+const f = (value) => {
+  const scaled = value * SCALE
+  const low = Math.floor(scaled)
+  const rest = scaled - low
+  if ((rest > 0.499999 && rest < 0.500001) || !(scaled < 1e9 && scaled > -1e9)) {
     const fixed = value.toFixed(DECIMALS).replace(/\.?0+$/, '')
     return fixed === '-0' ? '0' : fixed
   }
-  return commands.map((c) => {
+  const near = rest < 0.5 ? low : low + 1
+  const size = near < 0 ? -near : near
+  const whole = Math.floor(size / SCALE)
+  return (near < 0 ? '-' : '') + whole + DECIMAL[size - whole * SCALE]
+}
+
+/** One glyph's outline at a place and size, as path data; `lean` shears it about the baseline. */
+const glyphPath = (glyph, x, y, size, lean) => {
+  const { commands, unitsPerEm, stroke, strokeWidth } = glyph.path
+  const scale = 1 / (unitsPerEm || 1000) * size
+  const up = (value) => y + -value * scale
+  const across = lean
+    ? (px, py) => { const over = x + px * scale; return over + (y - (y + -py * scale)) * lean }
+    : (px) => x + px * scale
+  let d = ''
+  for (const c of commands) {
     switch (c.type) {
-      case 'M': return `M${f(c.x)} ${f(c.y)}`
-      case 'L': return `L${f(c.x)} ${f(c.y)}`
-      case 'Q': return `Q${f(c.x1)} ${f(c.y1)} ${f(c.x)} ${f(c.y)}`
-      case 'C': return `C${f(c.x1)} ${f(c.y1)} ${f(c.x2)} ${f(c.y2)} ${f(c.x)} ${f(c.y)}`
-      case 'Z': return 'Z'
-      default: return ''
+      case 'M': d += `M${f(across(c.x, c.y))} ${f(up(c.y))}`; break
+      case 'L': d += `L${f(across(c.x, c.y))} ${f(up(c.y))}`; break
+      case 'Q': d += `Q${f(across(c.x1, c.y1))} ${f(up(c.y1))} ${f(across(c.x, c.y))} ${f(up(c.y))}`; break
+      case 'C': d += `C${f(across(c.x1, c.y1))} ${f(up(c.y1))} ${f(across(c.x2, c.y2))} ${f(up(c.y2))} ${f(across(c.x, c.y))} ${f(up(c.y))}`; break
+      // As opentype.js writes it: a filled outline needs no closing line, a stroked one does.
+      case 'Z': if (stroke && strokeWidth) d += 'Z'; break
+      default:
     }
-  }).join('')
+  }
+  return d
 }
 
 /**
@@ -58,7 +73,18 @@ const toPathData = (commands) => {
  * @param {Record<string, {font: import('opentype.js').Font, slant?: number}>} faces
  */
 export const createFontProvider = (faces) => {
-  const glyphsOf = (font, text) => Array.from(String(text)).map((char) => font.charToGlyph(char))
+  // Looking a character up in a font is a search; wrapping a paragraph asks for the same few again
+  // and again.
+  const known = new Map()
+  const glyphsOf = (font, text) => {
+    let glyphs = known.get(font)
+    if (!glyphs) known.set(font, glyphs = new Map())
+    return Array.from(String(text), (char) => {
+      let glyph = glyphs.get(char)
+      if (!glyph) glyphs.set(char, glyph = font.charToGlyph(char))
+      return glyph
+    })
+  }
 
   const width = (text, key, size, tracking = 0) => {
     const face = faces[key]
@@ -73,13 +99,13 @@ export const createFontProvider = (faces) => {
     const face = faces[key]
     if (!face) return ''
     const { font } = face
+    const lean = face.slant ? Math.tan(face.slant * Math.PI / 180) : 0
     let cursor = x
     if (anchor === 'end') cursor -= width(text, key, size, tracking)
     else if (anchor === 'middle') cursor -= width(text, key, size, tracking) / 2
     let d = ''
     for (const glyph of glyphsOf(font, text)) {
-      const commands = glyph.getPath(cursor, y, size).commands
-      if (commands.length) d += toPathData(slant(commands, y, face.slant))
+      d += glyphPath(glyph, cursor, y, size, lean)
       cursor += (glyph.advanceWidth ?? 0) * size / font.unitsPerEm + size * tracking
     }
     return d

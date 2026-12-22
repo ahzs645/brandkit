@@ -9,6 +9,7 @@ import { PRINTER_WEBSITE, printerWebsiteUrl } from '../../printer/bridge.js'
 import { createPrinterPackage } from '../../printer/package.js'
 import { Field, Segmented, Select, useStored } from '../ui.jsx'
 import { MenuButton } from '../../ui/MenuButton.jsx'
+import { Loading } from '../../ui/Loading.jsx'
 
 const KINDS = [
   { value: 'card', label: 'One card', hint: 'A page the size of the card, for a card printer' },
@@ -112,7 +113,7 @@ export const TemplatePrinter = ({ brand, source, request, onImport }) => {
         {card?.missingFonts.length > 0 && <p className="notice">This card asks for {card.missingFonts.join(', ')}, which its package does not include; those lines print in a stand-in typeface.</p>}
       </section>
 
-      {!card ? <section className="panel"><p className="muted">{loading || packageBytes.bytes ? 'Opening the card…' : 'This brand has no card set up for printing.'}</p></section> : (
+      {!card ? loading || packageBytes.bytes ? <Loading label="Opening the card…" /> : <section className="panel"><p className="muted">This brand has no card set up for printing.</p></section> : (
         <div className="printer__layout">
           <section className="panel printer__stage" aria-label="Preview">
             {people.length > 1 && (

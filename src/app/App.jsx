@@ -4,7 +4,7 @@
 import { manualsOf } from './brand-manuals.js'
 import { studyForTemplate, pickupExample } from '../mockups/province-fleet.js'
 import { hasProvinceFleet } from '../engine/workspace-sections.js'
-import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { startTransition, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useOptimistic, useRef, useState } from 'react'
 import { loadBrandFonts } from '../fonts/provider.js'
 import { STARTER_FONTS } from '../engine/starter.js'
 import { validateBrand } from '../engine/brand.js'
@@ -39,31 +39,36 @@ import { NewBrand } from './views/NewBrand.jsx'
 import { ManualSources } from './views/Sources.jsx'
 import { BrandLogo, CopyStatus, MenuLogo, Segmented } from './ui.jsx'
 import './views/setup.css'
+import { later } from '../ui/draw-queue.js'
+import { Loading } from '../ui/Loading.jsx'
+import { SectionError } from './SectionError.jsx'
+import { prepare, section } from './sections-loader.js'
 import { SectionDirectory } from './SectionDirectory.jsx'
 import { BrandMenu, MoreMenu } from './BrandMenu.jsx'
 import { isSharedView, Shared, SHARED_VIEWS, ShareDialog, SharedMark } from './share.jsx'
 
+// Sections outside the first download, fetched when they are opened, or a moment before: when a
+// pointer or the keyboard reaches their tab (see ./sections-loader.js).
+const Setup = section('setup', () => import('./views/Setup.jsx'), 'Setup')
 // The guide pulls in the manual viewer; the manual library pulls in 156 pages' worth of data.
-const Setup = lazy(() => import('./views/Setup.jsx').then(module => ({ default: module.Setup })))
-const Guide = lazy(() => import('./views/Guide.jsx').then((module) => ({ default: module.Guide })))
-const Guidebook = lazy(() => import('./views/Guidebook.jsx').then((module) => ({ default: module.Guidebook })))
-const BrandRules = lazy(() => import('./views/BrandRules.jsx').then((module) => ({ default: module.BrandRules })))
-const Manuals = lazy(() => import('./views/Manuals.jsx').then((module) => ({ default: module.Manuals })))
-const TemplatePrinter = lazy(() => import('./views/TemplatePrinter.jsx').then((module) => ({ default: module.TemplatePrinter })))
-const Documents = lazy(() => import('./views/Documents.jsx').then((module) => ({ default: module.Documents })))
+const Guide = section('guide', () => import('./views/Guide.jsx'), 'Guide')
+const BrandRules = section('rules', () => import('./views/BrandRules.jsx'), 'BrandRules')
+const Manuals = section('manuals', () => import('./views/Manuals.jsx'), 'Manuals')
+const TemplatePrinter = section('printer', () => import('./views/TemplatePrinter.jsx'), 'TemplatePrinter')
+const Documents = section('documents', () => import('./views/Documents.jsx'), 'Documents')
 // A client pack: this brand as the client, another (First Form) as the provider.
-const ClientPack = lazy(() => import('./views/ClientPack.jsx').then((module) => ({ default: module.ClientPack })))
-const Patterns = lazy(() => import('./views/Patterns.jsx').then((module) => ({ default: module.Patterns })))
-const Products = lazy(() => import('./views/Products.jsx').then((module) => ({ default: module.Products })))
-const Web = lazy(() => import('./views/Web.jsx').then((module) => ({ default: module.Web })))
-const Organization = lazy(() => import('./views/Organization.jsx').then((module) => ({ default: module.Organization })))
-const BrandLibrary = lazy(() => import('./views/BrandLibrary.jsx').then((module) => ({ default: module.BrandLibrary })))
+const ClientPack = section('pack', () => import('./views/ClientPack.jsx'), 'ClientPack')
+const Patterns = section('patterns', () => import('./views/Patterns.jsx'), 'Patterns')
+const Products = section('products', () => import('./views/Products.jsx'), 'Products')
+const Web = section('web', () => import('./views/Web.jsx'), 'Web')
+const Organization = section('organization', () => import('./views/Organization.jsx'), 'Organization')
+const BrandLibrary = section('brands', () => import('./views/BrandLibrary.jsx'), 'BrandLibrary')
 // Three.js and the vehicle models load only when the tab opens.
-const Vehicles = lazy(() => import('./views/Vehicles.jsx').then((module) => ({ default: module.Vehicles })))
-const Clothing = lazy(() => import('./views/Clothing.jsx').then((module) => ({ default: module.Clothing })))
-const Devices = lazy(() => import('./views/Devices.jsx').then((module) => ({ default: module.Devices })))
-const Maps = lazy(() => import('./views/Maps.jsx').then((module) => ({ default: module.Maps })))
-const Imagery = lazy(() => import('./views/Imagery.jsx').then((module) => ({ default: module.Imagery })))
+const Vehicles = section('vehicles', () => import('./views/Vehicles.jsx'), 'Vehicles')
+const Clothing = section('clothing', () => import('./views/Clothing.jsx'), 'Clothing')
+const Devices = section('devices', () => import('./views/Devices.jsx'), 'Devices')
+const Maps = section('maps', () => import('./views/Maps.jsx'), 'Maps')
+const Imagery = section('imagery', () => import('./views/Imagery.jsx'), 'Imagery')
 
 const VIEWS = [
   { id: 'overview', label: 'Overview' },
@@ -96,8 +101,8 @@ const VIEWS = [
   { id: 'printer', label: 'Template Printer' },
   // A brand extension's own tab (UNBC's door signs), named by the extension.
   { id: 'extension', label: 'Extension' },
-  // The whole guide set in a layout of choice (brand.guidebook).
-  { id: 'guidebook', label: 'Guidebook' },
+  // The brand's own guide pages and logo sheets, and its whole guide set in a layout of choice
+  // (brand.guidebook): one section, whose `?book=` says which is open.
   { id: 'guide', label: 'Guide' },
   { id: 'motion', label: 'Motion' },
   { id: 'kit', label: 'Download kit' }
@@ -123,7 +128,7 @@ const hasPatterns = (brand) => { try { return patternLibrary(brand).patterns.len
 // Until the brand arrives only the tabs every brand has are shown, so the row does not fill with
 // tabs the brand turns out not to have and then lose them.
 const ALWAYS = ['overview', 'logos', 'colour', 'kit']
-const PRIMARY = [...ALWAYS, 'typography', 'templates', 'guidebook', 'guide', 'vehicles', 'clothing', 'devices']
+const PRIMARY = [...ALWAYS, 'typography', 'templates', 'guide', 'vehicles', 'clothing', 'devices']
 const offers = (view, { brand, motionLink, extensionView, hasProvider, shared = SHARED }) => {
   if (!brand) return ALWAYS.includes(view)
   switch (view) {
@@ -139,7 +144,8 @@ const offers = (view, { brand, motionLink, extensionView, hasProvider, shared = 
     case 'devices':
     case 'vehicles':
     case 'clothing': return workspaceEnabled(brand, view, shared)
-    case 'guide': return workspaceEnabled(brand, 'guide', shared)
+    // A guidebook can be made for any brand; a shared view shows one the brand has settled on.
+    case 'guide': return brand.workspaceSections?.guide !== false && (!shared || Boolean(brand.guidebook) || workspaceEnabled(brand, 'guide', shared))
     // The printer is for card designs: a brand with a printer package (a card set up) has it.
     case 'printer': return Boolean(brand.printer?.packages?.length)
     case 'extension': return extensionView !== null
@@ -147,7 +153,6 @@ const offers = (view, { brand, motionLink, extensionView, hasProvider, shared = 
     case 'imagery': return imageryOf(brand).given
     // A shared view shows only what the brand has settled on.
     case 'rules': return !shared || Object.keys(brand.guidance ?? {}).length > 0
-    case 'guidebook': return !shared || Boolean(brand.guidebook)
     case 'typography': return Object.keys(brand.fonts ?? {}).length > 0
     case 'maps': return hasMaps(brand)
     default: return true
@@ -160,6 +165,17 @@ const unitsLabel = (brand) => {
   return /[^aeiou]y$/.test(word) ? `${word.slice(0, -1)}ies` : `${word}s`
 }
 const params = () => new URLSearchParams(globalThis.location?.search ?? '')
+/** The place the address names. The guidebook had a section of its own before it joined Guide. */
+const arrive = () => {
+  if (params().get('view') === 'guidebook') {
+    const url = new URL(globalThis.location.href)
+    url.searchParams.set('view', 'guide')
+    url.searchParams.set('book', 'guidebook')
+    globalThis.history.replaceState(null, '', url)
+  }
+  const view = params().get('view')
+  return OPEN_VIEWS.includes(view) ? view : 'overview'
+}
 const megabytes = (bytes) => `${(bytes / 1024 / 1024).toFixed(bytes < 10 * 1024 * 1024 ? 1 : 0)} MB`
 const svgDataUrl = (svg) => (svg ? `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}` : null)
 
@@ -197,10 +213,18 @@ const useWebFonts = (brand, source) => {
   }, [brand?.id, brand?.fonts, source])
 }
 
+/** The tabs. The pressed one is marked at once, while its section is still being made ready. */
+const SectionTabs = ({ entries, active, go }) => {
+  const [marked, mark] = useOptimistic(active)
+  return entries.map(({ id, label }) => <button key={id} type="button" aria-current={marked === id ? 'page' : undefined}
+    onPointerEnter={() => prepare(id)} onPointerDown={() => prepare(id)} onFocus={() => prepare(id)}
+    onClick={() => startTransition(() => { mark(id); go(id) })}>{label}</button>)
+}
+
 export const App = () => {
   const [inspection, setInspection] = useState(null)
   const [requestedStudy, setRequestedStudy] = useState(null)
-  const [view, setView] = useState(() => (OPEN_VIEWS.includes(params().get('view')) ? params().get('view') : 'overview'))
+  const [view, setView] = useState(arrive)
   // A proposed revision, shown everywhere in place of the approved identity while it is chosen.
   const [revisionId, setRevisionId] = useState(() => (SHARED ? null : params().get('revision')))
   const [opened, setOpened] = useState({})
@@ -437,12 +461,25 @@ export const App = () => {
   const extensionView = extension.id === (brand?.extension ?? null) ? extension.value?.view ?? null : undefined
   const ExtensionView = useMemo(() => (extensionView ? lazy(extensionView.load) : null), [extensionView])
 
-  const go = (next, options = {}) => {
-    setInspection(null)
-    setView(next)
-    writeUrl({ view: next === 'overview' ? null : next, ...options })
-    globalThis.scrollTo?.({ top: 0 })
+  // The section being left stays until the next one can be shown whole, so a switch never passes
+  // through an empty page.
+  const show = (next, inspected = null) => {
+    startTransition(() => { setInspection(inspected); setView(next) })
+    if (next === view) globalThis.scrollTo?.({ top: 0 })
   }
+  const go = (next, options = {}, inspected) => {
+    writeUrl({ view: next === 'overview' ? null : next, ...options })
+    show(next, inspected)
+  }
+  // Guide is what most people open next, and the slowest to fetch of the sections they do.
+  useEffect(() => (brand && !globalThis.navigator?.connection?.saveData ? later(() => prepare('guide')) : undefined), [Boolean(brand)])
+  // A new section starts at its top.
+  const last = useRef(view)
+  useLayoutEffect(() => {
+    if (last.current === view) return
+    last.current = view
+    globalThis.scrollTo?.({ top: 0 })
+  }, [view])
   // Motion only exists for a brand (or a chosen revision) with a motion library: arriving on it, or
   // switching brand or revision while on it, without one goes to the overview.
   const motionLink = brand ? motionUrl(brand, source) : undefined
@@ -492,31 +529,27 @@ export const App = () => {
     const origin = { view, ...Object.fromEntries(params()) }
     const label = view === 'setup' ? 'Guides' : view === 'manuals' ? 'Manual' : view === 'templates' ? 'Templates' : view === 'overview' ? 'Overview' : 'Brand guide'
     const key = { templates: 'template', patterns: 'pattern', products: 'product', logos: 'logo' }[target.view]
-    go(target.view, key && target.id ? { [key]: target.id } : {})
-    setInspection({ brand: brand.id, target, origin, label })
+    go(target.view, key && target.id ? { [key]: target.id } : {}, { brand: brand.id, target, origin, label })
   }
   const openSetup = (section) => go('setup', { section })
 
   // Between a brand and its manuals: a template's source page, and back from a page to a template.
   // A manual action is consumed once. Revisiting a URL must never replace a draft.
   const openStudy = (model) => {
-    setRequestedStudy({ model, brand: brand.id })
+    startTransition(() => setRequestedStudy({ model, brand: brand.id }))
     go('vehicles')
   }
   useEffect(() => {
     if (view !== 'vehicles' || requestedStudy?.brand !== brand?.id) setRequestedStudy(null)
   }, [view, brand?.id, requestedStudy])
   const openManual = (book, page) => {
-    setInspection(null)
     writeUrl({ view: 'manuals', guide: book, page })
-    setView('manuals')
-    globalThis.scrollTo?.({ top: 0 })
+    show('manuals')
   }
   const openBuilt = (brandId, kind, id) => {
     const place = kind === 'template' ? { view: 'templates', template: id } : kind === 'signature' ? { view: 'logos', signature: id } : { view: 'guide', book: 'guide', page: id }
     writeUrl({ brand: brandId, ...place })
-    setView(place.view)
-    globalThis.scrollTo?.({ top: 0 })
+    show(place.view)
     if (brandId !== base?.id) select(brandId, { keepView: true })
   }
 
@@ -676,9 +709,7 @@ export const App = () => {
         )}
         {(!SHARED || brand) && <div ref={tabs} className="sections-row">
           <nav className="tabs" aria-label="Sections">
-            {primary.map((entry) => <button key={entry.id} type="button"
-              aria-current={activeSection === entry.id ? 'page' : undefined}
-              onClick={() => go(entry.id)}>{entry.label}</button>)}
+            <SectionTabs entries={primary} active={activeSection} go={go} />
           </nav>
           {brand && <SectionDirectory entries={directory} view={view} go={go} />}
         </div>}
@@ -705,8 +736,9 @@ export const App = () => {
           <strong>{inspecting.target.label}</strong>
           {example && <span className="muted">Editing a copy. Save the mockup to keep your changes.</span>}
         </div>}
-        {!brand ? !error && !progress && <p className="muted">Loading…</p> : (
-          <Suspense fallback={<p className="muted">Loading…</p>}>
+        {!brand ? !error && <Loading label="Opening the brand…" /> : (
+          <SectionError view={view}>
+          <Suspense fallback={<Loading label={`Opening ${title}…`} />}>
             {!SELF_TITLED.includes(view) && <h1 className="visually-hidden">{brand.name}: {title}</h1>}
             {view === 'overview' && <Overview key={brand.id} brand={brand} base={base} fonts={fonts} source={source} revision={activeRevision} onRevision={chooseRevision} openManual={openManual} go={go}
               openFleet={!SHARED && available.has('vehicles') && hasProvinceFleet(brand) ? () => inspect(pickupExample) : null} />}
@@ -749,9 +781,8 @@ export const App = () => {
             {view === 'imagery' && <Imagery key={brand.id} brand={brand} fonts={fonts} />}
             {view === 'documents' && available.has('documents') && <Documents key={brand.id} brand={brand} fonts={fonts} source={source} />}
             {view === 'pack' && available.has('pack') && <ClientPack onBrands={() => go('brands')} key={brand.id} brand={brand} fonts={fonts} brands={providers.map((id) => ({ id, name: brandName(id) }))} loadBrand={loadBrand} />}
-            {view === 'guide' && <Guide entries={entries} openComponent={inspect} setup={SHARED ? null : () => openSetup()} key={brand.id} brand={brand} fonts={fonts} openManual={openManual} />}
+            {view === 'guide' && <Guide entries={entries} openComponent={inspect} setup={SHARED ? null : () => openSetup()} onSave={saveSetup} onRules={SHARED ? null : () => go('rules')} key={brand.id} brand={brand} fonts={fonts} openManual={openManual} />}
             {view === 'rules' && available.has('rules') && <BrandRules key={brand.id} brand={brand} fonts={fonts} onSave={saveSetup} initialTopic={params().get('topic')} onTopic={(id) => writeUrl({ topic: id })} />}
-            {view === 'guidebook' && available.has('guidebook') && <Guidebook key={brand.id} brand={brand} fonts={fonts} onSave={saveSetup} onRules={SHARED ? null : () => go('rules')} />}
             {view === 'motion' && <Motion key={brand.id} brand={brand} source={source} initialStudy={params().get('study')} onSelect={(id) => writeUrl({ study: id })} />}
             {view === 'kit' && <Kit brand={brand} fonts={fonts} source={source} />}
             {view === 'setup' && !SHARED && <Setup brand={brand} fonts={fonts} entries={entries} go={go} open={inspect} read={(book, page) => go('guide', { book, page })} saveBrand={saveSetup} />}
@@ -764,6 +795,7 @@ export const App = () => {
               onUpdate={async (entry) => { await downloadPack({ url: entry.url, name: entry.name, catalog: entry.catalog }); if (brand.id === entry.id) select(entry.id) }}
               onCatalogsChanged={refreshCatalog} />}
           </Suspense>
+          </SectionError>
         )}
         {view === 'brand' && (saved[brand?.id] || installedIds.includes(brand?.id)) && !BUILT_IN.includes(brand?.id) && (
           <p className="muted footnote"><button type="button" className="link" onClick={() => forget(brand.id)}>Remove {brand.id} from this browser</button></p>

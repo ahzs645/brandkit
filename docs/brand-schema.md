@@ -39,7 +39,7 @@ Each optional entry is a boolean. A value of `true` lets someone start in an emp
 
 | Key | Shown automatically for |
 | --- | --- |
-| `guide` | Brand guide pages or reference sheets |
+| `guide` | Every brand, for its guidebook. The brand guide and logo sheets join it when the brand has guide pages or reference sheets. A shared view shows the section only for those, or for a saved `guidebook` |
 | `vehicles` | Vehicles, vehicle liveries or a local vehicle draft |
 | `clothing` | Apparel designs or a local clothing draft |
 | `devices` | Device mockups, custom frames or a local device draft |
@@ -1444,8 +1444,7 @@ These keys are checked with the rest of the brand (`brandkit check`).
 `guidance` holds what a brand book says beyond the artwork: tone of voice, clear space, partner logos,
 colour proportions, grids, accessibility and so on, one optional entry per topic. `guidebook` holds how
 the brand's whole guide is set: the layout, the title, the order, what is hidden and any rewritten words.
-Both are described in [`guidebook.md`](guidebook.md), edited in the **Brand rules** and **Guidebook**
-views, and checked by `validateBrand`.
+Both are described in [`guidebook.md`](guidebook.md), edited in **Brand rules** and **Guide → Guidebook**, and checked by `validateBrand`.
 
 ```json
 "guidance": {

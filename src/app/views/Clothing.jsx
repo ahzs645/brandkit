@@ -18,6 +18,7 @@ import { DesignLibrary, ReviewSummary, StagePeek, StudioTabs, Swatches } from '.
 import { apparelDesignProject, apparelDesigns } from '../../mockups/apparel-design.js'
 import { Segmented } from '../ui.jsx'
 import { readMockupDraft } from '../../mockups/mockup-draft.js'
+import { Loading } from '../../ui/Loading.jsx'
 import '../../mockups/mockup-studio.css'
 import '../../mockups/apparel.css'
 
@@ -50,8 +51,10 @@ export const Clothing = ({ openManual, brand, fonts, example }) => {
   const garments = useMemo(() => Object.entries(APPAREL_PRODUCTS).map(([id, spec]) => ({ id, label: spec.label, category: spec.category, detail: spec.detail, creator: spec.creator, thumbnail: spec.thumbnail })), [])
   const [section, setSection] = useState(example?.task ?? 'product')
   const [message, setMessage] = useState({ text: 'Preparing the garment preview…', error: false })
+  const seen = useRef(false)
   const [previewReady, setPreviewReady] = useState(false)
   const [modelReady, setModelReady] = useState(false)
+  if (modelReady) seen.current = true
   const [renderError, setRenderError] = useState('')
   const [exporting, setExporting] = useState(false)
   const [historyVersion, setHistoryVersion] = useState(0)
@@ -289,6 +292,7 @@ export const Clothing = ({ openManual, brand, fonts, example }) => {
       {restored.recovery && <div className="mockup__recovery" role="status"><p>{restored.recovery.message}</p>{restored.recovery.raw !== null && <button type="button" className="button button--quiet" disabled={exporting} onClick={() => download(restored.recovery.raw, `${brand.id}-clothing-recovered-draft.json`, 'application/json')}>Download recovered draft</button>}</div>}
       <StagePeek><div className="mockup__stage3d apparel__preview" data-backdrop={project.backdrop} style={stageStyle(backdrop(project.backdrop, brand))}>
         <div ref={stage} className="apparel-stage" />
+        {!seen.current && !renderError && <Loading shape="stage" cover label="Preparing the garment…" />}
         {!renderError && <div className="mockup__views" role="group" aria-label="Garment view">{views.map(([id, label]) => <button key={id} type="button" disabled={exporting} aria-pressed={project.view === id || (project.mode === 'flat' && project.view === 'angle' && id === 'front')} onClick={() => change((next) => ({ ...next, view: id, mode: id === 'angle' ? '3d' : next.mode }), false)}>{label}</button>)}</div>}
         {vector && !renderError && <VectorStage name={brand.name} draw={() => editor.current.drawing(brand.name)} swing={(...args) => editor.current?.swing(...args)} waiting="Drawing the four sides…"
           version={project} ready={modelReady && !held} layers={flatLayers} areas={frames} selectedId={project.selectedLayerId} edit={vectorEdit} side={project.view === 'angle' ? 'front' : project.view}

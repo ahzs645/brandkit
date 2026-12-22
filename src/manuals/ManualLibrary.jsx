@@ -1,8 +1,9 @@
 // A library of manuals: families of books, a book's pages as a grid, and one page at a time.
 //
 // The books can be finished drawings on disk (the BC manuals: each page an SVG file with a WebP
-// thumbnail) or generated (a brand guide: each page an object URL the app made a moment ago).
-// A page names its own `src` and `thumb`, or the library's `pageUrl` finds them.
+// thumbnail) or generated (a brand guide). A page names its own `src` and `thumb`, or the library's
+// `pageUrl` finds them, or it has `render()`, which gives its SVG: then it is drawn when it comes
+// near the screen. `render()` is asked more than once, so a slow one should keep its answer.
 //
 // The place can live in the address (`?view=guides&guide=sign&page=S05`) so a page can be linked
 // to: pass `urlState` to choose the parameter names, or `urlState={null}` to keep it in memory.
@@ -11,6 +12,9 @@
 // outlined), and nothing in one can reach the rest of the page.
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { later } from '../ui/draw-queue.js'
+import { LazyImage, useNear } from '../ui/LazyPage.jsx'
+import { useSvgUrl } from '../ui/svg-url.js'
 import './manuals.css'
 
 const ZOOMS = [
@@ -37,10 +41,18 @@ const usualShape = (pages) => {
 
 const DefaultLink = ({ link }) => <a href={link.href}>{link.label} <span aria-hidden="true">→</span></a>
 
+/** A page's small picture: its file, or the page itself, drawn when it is near. */
+const Picture = ({ page, src, ...props }) => {
+  const [box, near] = useNear()
+  return page.render
+    ? <span ref={box} className="guides__thumb-drawn"><LazyImage page={page} near={near} {...props} /></span>
+    : <img src={src} alt="" loading="lazy" {...props} />
+}
+
 const Thumb = ({ src, page, onOpen, buttonRef, shape }) => (
   <button type="button" className="guides__thumb" onClick={onOpen} ref={buttonRef}>
     <span className="guides__thumb-page" style={{ aspectRatio: shape }}>
-      <img src={src} alt="" loading="lazy" width="320" height={Math.round(320 * page.height / page.width)} />
+      <Picture page={page} src={src} width="320" height={Math.round(320 * page.height / page.width)} />
     </span>
     <span className="guides__thumb-title">{page.title}</span>
     {pageLabel(page) && pageLabel(page).toLowerCase() !== page.title.toLowerCase() && <span className="guides__thumb-meta">{pageLabel(page)}</span>}
@@ -65,7 +77,7 @@ const Families = ({ families, findBook, thumbOf, open, heading, intro, footnote,
           {family.books.map(findBook).filter(Boolean).map((book) => (
             <button key={book.id} type="button" className="guides__book" onClick={() => open({ book: book.id, page: null })}>
               <span className="guides__thumb-page">
-                <img src={thumbOf(book, book.pages[0])} alt="" loading="lazy" />
+                <Picture page={book.pages[0]} src={thumbOf(book, book.pages[0])} />
               </span>
               <span className="guides__book-title">{book.title}</span>
               <span className="guides__thumb-meta">{[book.edition, `${book.pages.length} pages`].filter(Boolean).join(' · ')}</span>
@@ -132,8 +144,18 @@ const Page = ({ book, page, srcOf, open, aside, overlay, actions, showBack, back
   const [loaded, setLoaded] = useState(false)
   const title = useRef(null)
   const scale = ZOOMS.find((entry) => entry.id === zoom).scale
-  const src = srcOf(book, page)
-  useEffect(() => { setLoaded(false); title.current?.focus() }, [page.id])
+  const drawn = useSvgUrl(useMemo(() => page.render?.() ?? null, [page]))
+  const src = drawn ?? srcOf(book, page)
+  useEffect(() => { setLoaded(false); title.current?.focus({ preventScroll: true }) }, [page.id])
+  // The pages either side are made ready while nothing else is going on, so turning is immediate.
+  useEffect(() => {
+    const undo = [next, previous].filter(Boolean).map((near) => later(() => {
+      if (near.render) near.render()
+      else new Image().src = srcOf(book, near)
+    }))
+    return () => undo.forEach((take) => take())
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [page])
 
   useEffect(() => {
     const onKey = (event) => {
@@ -179,7 +201,8 @@ const Page = ({ book, page, srcOf, open, aside, overlay, actions, showBack, back
           alt={`${book.title}: ${page.title}`}
           width={page.width}
           height={page.height}
-          style={{ aspectRatio: `${page.width} / ${page.height}`, opacity: loaded ? 1 : 0.35 }}
+          data-loading={loaded ? undefined : ''}
+          style={{ aspectRatio: `${page.width} / ${page.height}` }}
           onLoad={() => setLoaded(true)}
         />
         {overlay}
@@ -220,7 +243,7 @@ export const pageUrlFrom = (base) => (book, page, ext = 'svg') => `${base}${book
 
 /**
  * @param {object} props
- * @param {Array} props.books      `{ id, title, edition?, pages: [{ id, title, printed?, width, height, notes?, src?, thumb? }] }`
+ * @param {Array} props.books      `{ id, title, edition?, pages: [{ id, title, printed?, width, height, notes?, src?, thumb?, render? }] }`
  * @param {Array} [props.families] `{ id, title, kind?, books: [bookId], links?: [{ label, href | to }] }`; one family per book if omitted
  * @param {(book, page, ext) => string} [props.pageUrl]   where a page's files are, when it does not say
  * @param {object|null} [props.urlState]   parameter names for the address; null keeps the place in memory
@@ -237,8 +260,8 @@ export const ManualLibrary = ({
   const findBook = useCallback((id) => books.find((book) => book.id === id) ?? null, [books])
   const groups = useMemo(() => families ?? books.map((book) => ({ id: book.id, title: book.title, books: [book.id] })), [families, books])
   const familyOf = (bookId) => groups.find((family) => family.books.includes(bookId)) ?? null
-  const srcOf = (book, page) => page.src ?? pageUrl(book, page, 'svg')
-  const thumbOf = (book, page) => page.thumb ?? page.src ?? pageUrl(book, page, 'webp')
+  const srcOf = (book, page) => page.src ?? pageUrl?.(book, page, 'svg')
+  const thumbOf = (book, page) => page.thumb ?? page.src ?? pageUrl?.(book, page, 'webp')
   const Link = renderLink ? ({ link }) => renderLink(link) : DefaultLink
   const single = books.length === 1 && !families
 

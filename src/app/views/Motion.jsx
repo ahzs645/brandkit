@@ -10,6 +10,7 @@ import { easingPath, motionGroups, motionUrl, tokenRows, tokensCss, tokensJson }
 import { animatedSvg, CssStage, StudyStage, useMotionLibrary, useReducedMotion } from '../motion-player.jsx'
 import { MotionExport } from '../MotionExport.jsx'
 import { Field, Select } from '../ui.jsx'
+import { Loading } from '../../ui/Loading.jsx'
 
 export { motionUrl }
 
@@ -149,7 +150,7 @@ export const Motion = ({ brand, source, initialStudy, onSelect }) => {
             </Field>
           </div>
           <div className="motion-canvas">
-            {!library ? <p className="muted">Loading the motion library…</p> : study && (
+            {!library ? <Loading shape="stage" label="Loading the motion library…" /> : study && (
               <StudyStage key={library.mode === 'css' ? study.id : 'frame'} library={library} id={study.id} play={play} paused={paused} loop={loop && !reduced} design={720} label={`${study.name}: ${study.description}`} />
             )}
           </div>

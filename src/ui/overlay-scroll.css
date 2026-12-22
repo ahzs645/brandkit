@@ -1,0 +1,37 @@
+/* Scrollbars over the content (overlay-scroll.js). The class is only set where the system's own take
+   up width, and only once the script that replaces them is running. */
+.overlay-scroll, .overlay-scroll * { scrollbar-width: none !important; scrollbar-gutter: auto !important; }
+.overlay-scroll ::-webkit-scrollbar { display: none; }
+/* Something that must keep the system's bar (an editor from elsewhere) says so. */
+.overlay-scroll [data-plain-scroll], .overlay-scroll [data-plain-scroll] * { scrollbar-width: thin !important; }
+
+/* The thumb is 14px to take hold of and 6px to look at, 10px while it is held or pointed at. */
+.overlay-thumb {
+  position: fixed;
+  inset: 0 auto auto 0;
+  z-index: 2147483000;
+  margin: 0;
+  opacity: 0;
+  pointer-events: none;
+  touch-action: none;
+  user-select: none;
+  transition: opacity .25s;
+}
+.overlay-thumb--y { width: 14px; height: var(--length); }
+.overlay-thumb--x { width: var(--length); height: 14px; }
+.overlay-thumb::before {
+  content: '';
+  position: absolute;
+  inset: 2px 2px 2px 6px;
+  border-radius: 99px;
+  background: color-mix(in srgb, var(--ink, #16181c) 46%, transparent);
+  /* An outline in the page's colour keeps it visible over a picture of any tone. */
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--surface, #fff) 55%, transparent);
+  transition: inset .12s, background-color .12s;
+}
+.overlay-thumb--x::before { inset: 6px 2px 2px 2px; }
+.overlay-thumb[data-on] { opacity: 1; pointer-events: auto; transition-duration: .08s; }
+.overlay-thumb--y:is(:hover, [data-held])::before { inset: 2px 2px 2px 3px; background: color-mix(in srgb, var(--ink, #16181c) 68%, transparent); }
+.overlay-thumb--x:is(:hover, [data-held])::before { inset: 3px 2px 2px 2px; background: color-mix(in srgb, var(--ink, #16181c) 68%, transparent); }
+@media (prefers-reduced-motion: reduce) { .overlay-thumb, .overlay-thumb::before { transition: none; } }
+@media print { .overlay-thumb { display: none; } }

@@ -7,6 +7,7 @@ import { storageUsage } from '../pack-store.js'
 import { menuLogoUrl } from '../brands.js'
 import { MenuLogo } from '../ui.jsx'
 import { addCatalog, addedCatalogs, removeCatalog, siteCatalogs } from '../catalog.js'
+import { Loading } from '../../ui/Loading.jsx'
 
 const size = (bytes) => (bytes >= 1024 ** 3 ? `${(bytes / 1024 ** 3).toFixed(bytes < 10 * 1024 ** 3 ? 1 : 0)} GB` : bytes >= 1024 * 1024 ? `${(bytes / 1024 / 1024).toFixed(1)} MB` : `${Math.max(1, Math.round(bytes / 1024))} KB`)
 const host = (url) => { try { return new URL(url).host } catch { return url } }
@@ -109,7 +110,7 @@ export const BrandLibrary = ({ current, builtIn, installed, saved, catalog, upda
 
       {(catalog.loading || catalog.catalogs.length > 0) && <section className="panel">
         <h2>Available to add</h2>
-        {catalog.loading ? <p className="muted">Reading the catalogs…</p> : offered.length ? (
+        {catalog.loading ? <Loading shape="line" label="Reading the catalogs…" /> : offered.length ? (
           <ul className="brand-library__list">
             {offered.map((entry) => (
               <li key={entry.id} className="brand-library__row">

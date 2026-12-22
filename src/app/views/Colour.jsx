@@ -10,6 +10,7 @@ import { colourEntries, contrast, evenColumns, grade, paletteShades, printValues
 import { COLOUR_VISION, closePairs, mergedPairs, seenAs } from '../../engine/colour-vision.js'
 import { SHADE_STOPS } from '../../engine/guidelines.js'
 import { ColourChips, copyText as copy, PageNav, Segmented, usePhone, useShort } from '../ui.jsx'
+import { Loading } from '../../ui/Loading.jsx'
 import '../guidelines.css'
 
 const PrintColours = lazy(() => import('./PrintColours.jsx').then((module) => ({ default: module.PrintColours })))
@@ -69,7 +70,7 @@ const Palette = ({ brand, entries, onSave }) => {
           <button type="button" className="button button--quiet" onClick={() => download(paletteCsv(brand, entries), `${brand.id}-colours.csv`)}>↓ CSV</button>
         </div>
       </div>
-      {printing && <Suspense fallback={null}><PrintColours brand={brand} entries={entries} onSave={onSave} onClose={() => setPrinting(false)} /></Suspense>}
+      {printing && <Suspense fallback={<Loading shape="line" label="Opening the print colours…" />}><PrintColours brand={brand} entries={entries} onSave={onSave} onClose={() => setPrinting(false)} /></Suspense>}
       <div className="colour-cards" style={{ '--columns': evenColumns(shown.length, 7) }}>
         {shown.map((entry) => <ColourCard key={`${entry.own ? 'role' : 'colour'}-${entry.key}`} brand={brand} entry={entry} />)}
       </div>
